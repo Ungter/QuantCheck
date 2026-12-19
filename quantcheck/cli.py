@@ -1,4 +1,4 @@
-"""quantcheck command line: refpack, run, report, verify-receipt.
+"""quantcheck command line: refpack, run, report, verify-receipt, noise.
 
     python -m quantcheck refpack --model BF16.gguf --prompts prompts.json --out DIR
     python -m quantcheck run --models models.json --workloads a.jsonl ... --out DIR
@@ -243,6 +243,13 @@ def cmd_run(args, argv, emitter=None):
     """`run` subcommand. A caller (the TUI) may pass a fresh events.Emitter to watch
     the run through listeners or subscribe() and to cancel it (emitter.cancel); it
     stays open afterwards. Without one, cmd_run owns an emitter for events.jsonl."""
+    return execute_run(prepare_run(args, argv), emitter)
+
+
+def prepare_run(args, argv):
+    """Validate the `run` arguments and resolve models, thresholds, noise floor,
+    workloads and backends -> run context for execute_run. Raises CliError (exit 2)
+    before anything runs."""
     manifest, ref_path, quants = _resolve_models(args)
     if not Path(args.prompts).is_file():
         raise CliError(f'prompts file not found: {args.prompts}')
@@ -267,11 +274,16 @@ def cmd_run(args, argv, emitter=None):
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     gpu = engine.gpu_info()
-    ctx = {'args': args, 'argv': argv, 'manifest': manifest, 'refPath': ref_path, 'quants': quants,
-           'thresholds': thresholds, 'loaded': loaded, 'noiseFloor': noise_floor,
-           'noiseFloorPath': noise_floor_path, 'threads': threads, 'binary': binary, 'gpu': gpu,
-           'backends': backends,
-           'runCmd': 'python -m quantcheck ' + ' '.join(shlex.quote(a) for a in argv)}
+    return {'args': args, 'argv': argv, 'manifest': manifest, 'refPath': ref_path, 'quants': quants,
+            'thresholds': thresholds, 'loaded': loaded, 'noiseFloor': noise_floor,
+            'noiseFloorPath': noise_floor_path, 'threads': threads, 'binary': binary, 'gpu': gpu,
+            'backends': backends, 'outDir': out_dir,
+            'runCmd': 'python -m quantcheck ' + ' '.join(shlex.quote(a) for a in argv)}
+
+
+def execute_run(ctx, emitter=None):
+    """Run a context from prepare_run on every backend -> exit code (see cmd_run)."""
+    args, out_dir, backends = ctx['args'], ctx['outDir'], ctx['backends']
     owned, writer = emitter is None, None
     if owned:
         emitter = None if args.no_events else events.Emitter(path=out_dir / events.EVENTS_FILE)
@@ -814,6 +826,20 @@ def _load_json(path, what):
         raise CliError(f'{what} {p}: invalid JSON ({exc})') from None
 
 
+def run_commands(run_dir):
+    """Receipt commands recorded in <run>/run.json: the run plus every qc_logits call."""
+    commands = []
+    meta_path = Path(run_dir) / 'run.json'
+    if meta_path.exists():
+        meta = _load_json(meta_path, 'run metadata')
+        if meta.get('command'):
+            commands.append({'label': 'run', 'command': meta['command']})
+        for c in meta.get('toolCommands') or []:
+            commands.append({'label': 'tool: ' + str(c.get('label')), 'env': c.get('env'),
+                             'argv': c.get('argv')})
+    return commands
+
+
 def cmd_report(args, argv):
     run_dir = Path(args.run) if args.run else None
     if args.fidelity:
@@ -838,16 +864,7 @@ def cmd_report(args, argv):
     out_json = Path(args.out) if args.out else (run_dir / 'report.json' if run_dir else Path('report.json'))
     out_html = Path(args.html) if args.html else out_json.with_suffix('.html')
     out_receipt = Path(args.receipt) if args.receipt else out_json.parent / 'receipt.json'
-    commands = []
-    if run_dir is not None:
-        meta_path = run_dir / 'run.json'
-        if meta_path.exists():
-            meta = _load_json(meta_path, 'run metadata')
-            if meta.get('command'):
-                commands.append({'label': 'run', 'command': meta['command']})
-            for c in meta.get('toolCommands') or []:
-                commands.append({'label': 'tool: ' + str(c.get('label')), 'env': c.get('env'),
-                                 'argv': c.get('argv')})
+    commands = run_commands(run_dir) if run_dir is not None else []
     commands.append({'label': 'report', 'command': 'python -m quantcheck '
                      + ' '.join(shlex.quote(a) for a in argv)})
     commands.append({'label': 'verify-receipt',
@@ -903,28 +920,32 @@ def build_parser():
     p.add_argument('--chat', action='store_true', help='apply the GGUF chat template')
     common(p)
 
+    def run_args(p):
+        p.add_argument('--reference', default=None, help='reference GGUF (BF16)')
+        p.add_argument('--models', default=None, help='models manifest JSON (docs/results/quant-check/models.json)')
+        p.add_argument('--quants', default=None, help='comma list of quant names from --models')
+        p.add_argument('--quant', action='append', default=[], metavar='NAME=PATH',
+                       help='quant model (repeatable)')
+        p.add_argument('--prompts', default='tools/lfm3_prompts.json')
+        p.add_argument('--workloads', nargs='+', default=DEFAULT_WORKLOADS)
+        p.add_argument('--out', default='runs/quant-check/run', help='output directory')
+        p.add_argument('--k', type=int, default=engine.DEFAULT_K)
+        p.add_argument('--steps', type=int, default=64)
+        p.add_argument('--gen-k', type=int, default=8, help='top-k kept during free generation')
+        p.add_argument('--chat', action='store_true', help='apply the GGUF chat template for the refpack')
+        p.add_argument('--noise-floor', default=None, metavar='PATH',
+                       help='measured noise floor (quantcheck noise output) for the report step')
+        p.add_argument('--backends', default=None, metavar='LIST',
+                       help='comma list of backends run one after the other (e.g. cuda,cpu): the first '
+                            'writes the results to --out, the others to --out/backends/<name>, '
+                            'devices.json compares them (instead of --backend)')
+        p.add_argument('--no-events', action='store_true', help='do not write events.jsonl')
+        _add_threshold_flags(p)
+        common(p)
+
     p = sub.add_parser('run', help='reference pack + teacher-forced scoring + outcomes')
-    p.add_argument('--reference', default=None, help='reference GGUF (BF16)')
-    p.add_argument('--models', default=None, help='models manifest JSON (docs/results/quant-check/models.json)')
-    p.add_argument('--quants', default=None, help='comma list of quant names from --models')
-    p.add_argument('--quant', action='append', default=[], metavar='NAME=PATH',
-                   help='quant model (repeatable)')
-    p.add_argument('--prompts', default='tools/lfm3_prompts.json')
-    p.add_argument('--workloads', nargs='+', default=DEFAULT_WORKLOADS)
-    p.add_argument('--out', default='runs/quant-check/run', help='output directory')
-    p.add_argument('--k', type=int, default=engine.DEFAULT_K)
-    p.add_argument('--steps', type=int, default=64)
-    p.add_argument('--gen-k', type=int, default=8, help='top-k kept during free generation')
-    p.add_argument('--chat', action='store_true', help='apply the GGUF chat template for the refpack')
-    p.add_argument('--noise-floor', default=None, metavar='PATH',
-                   help='measured noise floor (quantcheck noise output) for the report step')
-    p.add_argument('--backends', default=None, metavar='LIST',
-                   help='comma list of backends run one after the other (e.g. cuda,cpu): the first '
-                        'writes the results to --out, the others to --out/backends/<name>, '
-                        'devices.json compares them (instead of --backend)')
-    p.add_argument('--no-events', action='store_true', help='do not write events.jsonl')
-    _add_threshold_flags(p)
-    common(p)
+    run_args(p)
+
 
     p = sub.add_parser('noise', help='measure the reference-vs-reference noise floor')
     p.add_argument('--model', required=True, help='reference GGUF (BF16)')

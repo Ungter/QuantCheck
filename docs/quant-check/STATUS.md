@@ -231,6 +231,7 @@ A WebGPU browser demo was started and then dropped in favour of a Textual TUI: t
 - gen-mode streaming is per prompt (pos lines are buffered until the prompt ends); force mode is per position.
 - `events.jsonl` is not in the receipt (it is a progress log, not a result); its `run_start.provenance` records command, binary, llama.cpp commit, GPU, workload hashes.
 - A multi-backend run builds one reference pack per backend; CPU free generation dominates its time (outcomes ~4.3 min on CPU vs ~43 s on CUDA here).
+- The fflush rebuild changed `build/bin/qc_logits.exe`, so `verify-receipt` on the committed `docs/results/quant-check/lfm3-cuda/receipt.json` now reports 1 of 16 checks failed (binary sha256 `8f54ca5f…` expected, `bbe9e70d…` found) and `tools/qc_accept.py` shows 7/8; all other acceptance checks pass. The receipt is right to flag it; a fresh `run` + `report` regenerates those artifacts (already listed as stale in phase 5a).
 
 ## Summary
 

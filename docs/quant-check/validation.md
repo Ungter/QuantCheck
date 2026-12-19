@@ -111,7 +111,7 @@ python tools/qc_validate.py --only planted   # one step, other steps reused from
 python -m quantcheck noise --model <BF16.gguf> --out runs/quant-check/noise.json
 ```
 
-Tests: `python -m unittest discover -s test -p "test_*.py"` — 207 tests, 8 skipped
+Tests: `python -m unittest discover -s test -p "test_*.py"` — 273 tests (207 at phase 5a), 8 skipped
 (real-binary checks). `test/test_validation.py` (17) covers the validation logic
 with `test/fake_qc_logits.py` and its new `FAKE_QC_ENV_NOISE` (thread/backend
 jitter) and `FAKE_QC_GEN_NOISE` (gen-vs-force jitter) knobs, so the suite runs

@@ -18,7 +18,8 @@ import time
 from pathlib import Path
 
 from . import config as qconfig
-from . import detok, engine, metrics, noise, outcomes, receipt, refpack, report, scorer, template, workloads
+from . import (detok, engine, export_web, metrics, noise, outcomes, receipt, refpack, report, scorer,
+               template, workloads)
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -617,6 +618,43 @@ def cmd_report(args, argv):
 
 # -------------------------------------------------------------- verify-receipt
 
+def cmd_export_web(args):
+    run = Path(args.run)
+    refpack_dir = Path(args.refpack) if args.refpack else run / 'refpack'
+    forces = {}
+    for item in args.force or []:
+        key, sep, path = item.partition('=')
+        quant, colon, backend = key.partition(':')
+        if not sep or not colon or not quant or backend not in ('cuda', 'cpu') or not path:
+            raise CliError(f'--force expects QUANT:BACKEND=PATH (backend cuda|cpu), got {item!r}')
+        forces[(quant, backend)] = path
+    for quant, backend in export_web.COLUMNS:
+        if (quant, backend) not in forces:
+            forces[(quant, backend)] = run / 'work' / f'score-{quant}-{backend}' / scorer.FORCE_RAW_FILE
+    for (quant, backend), path in forces.items():
+        if not Path(path).is_file():
+            raise CliError(f'force run for {quant}:{backend} not found: {path}')
+    try:
+        doc = export_web.export_web(
+            refpack_dir=refpack_dir, models_path=args.models, config_path=args.config,
+            run_dir=run, workloads=args.workloads, forces=forces, out_path=args.out,
+            case_ids=[tuple(c.split(':', 1)) for c in args.cases] if args.cases else
+            export_web.DEFAULT_CASES)
+        golden = export_web.build_golden(refpack_dir=refpack_dir, forces=forces,
+                                         config_path=args.config, cases=doc['cases'],
+                                         out_path=args.golden)
+    except export_web.ExportError as exc:
+        raise CliError(str(exc)) from None
+    size = Path(args.out).stat().st_size
+    print(f"webcheck: {size} bytes, {len(doc['prompts'])} prompts x {doc['scoring']['positions']} "
+          f"positions, {sum(len(v) for v in doc['devices'].values())} device columns, "
+          f"{len(doc['cases'])} live cases -> {args.out}")
+    golden_cases = sum(len(golden[k]['cases'])
+                       for k in ('flipClass', 'positionKld', 'aggregate', 'checks'))
+    print(f'golden: {golden_cases} cases -> {args.golden}')
+    return EXIT_OK
+
+
 def cmd_verify_receipt(args):
     try:
         res = receipt.verify_receipt(args.receipt, root=args.root)
@@ -704,6 +742,19 @@ def build_parser():
     _add_threshold_flags(p)
     common(p)
 
+    p = sub.add_parser('export-web', help='browser demo data: reference pack, device columns, live cases, golden')
+    p.add_argument('--run', default='runs/quant-check/lfm3-cuda', help='run directory (refpack, outcomes.json, work)')
+    p.add_argument('--refpack', default=None, help='reference pack dir (default <run>/refpack)')
+    p.add_argument('--models', default='docs/results/quant-check/models.json')
+    p.add_argument('--config', default='quantcheck.toml', help='thresholds (quantcheck.toml)')
+    p.add_argument('--workloads', nargs='+', default=['workloads/json-extract.jsonl', 'workloads/tool-calls.jsonl'])
+    p.add_argument('--force', action='append', default=[], metavar='QUANT:BACKEND=PATH',
+                   help='force JSONL per quant and backend (default <run>/work/score-<quant>-<backend>/force.jsonl)')
+    p.add_argument('--cases', nargs='+', default=None, metavar='PRESET:CASE',
+                   help='live outcome cases to export (default: the 4 recorded cases)')
+    p.add_argument('--out', default='web-viewer/src/data/webcheck-lfm3.json')
+    p.add_argument('--golden', default='web-viewer/src/data/webcheck-golden.json')
+
     p = sub.add_parser('verify-receipt', help='re-check every hash in a receipt')
     p.add_argument('--receipt', required=True)
     p.add_argument('--root', default='.')
@@ -729,6 +780,8 @@ def main(argv=None):
             return cmd_report(args, argv)
         if args.cmd == 'verify-receipt':
             return cmd_verify_receipt(args)
+        if args.cmd == 'export-web':
+            return cmd_export_web(args)
         raise CliError(f'unknown command {args.cmd!r}')
     except CliError as exc:
         print(f'error: {exc}', file=sys.stderr)
@@ -736,6 +789,6 @@ def main(argv=None):
     except (refpack.RefpackError, scorer.ScorerError, outcomes.OutcomesError,
             workloads.WorkloadError, template.TemplateError, engine.EngineError,
             detok.DetokError, qconfig.ConfigError, receipt.ReceiptError, noise.NoiseError,
-            report.ReportError, ValueError) as exc:
+            report.ReportError, export_web.ExportError, ValueError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return EXIT_USAGE

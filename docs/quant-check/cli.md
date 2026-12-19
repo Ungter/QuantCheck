@@ -200,3 +200,42 @@ logits (self-check 0 flips / KLD 0), the noise floor measurement (thread/backend
 and gen-vs-force jitter knobs in the fake), the above-floor report gating, the
 receipt noise floor entry, the template gate and the `noise` / `--noise-floor`
 CLI paths.
+`test/test_export_web.py` covers `export-web` with fakes (encodings, structure,
+size budget, refpack/force/outcome mismatches, golden fixtures, CLI).
+
+## export-web (phase 7, browser demo data)
+
+```
+python -m quantcheck export-web [--run runs/quant-check/lfm3-cuda] [--refpack DIR]
+       [--models docs/results/quant-check/models.json] [--config quantcheck.toml]
+       [--workloads workloads/json-extract.jsonl workloads/tool-calls.jsonl]
+       [--force QUANT:BACKEND=PATH ...] [--cases PRESET:CASE ...]
+       [--out web-viewer/src/data/webcheck-lfm3.json]
+       [--golden web-viewer/src/data/webcheck-golden.json]
+```
+
+Writes two files and fails closed (exit 2) on any hash/shape/token mismatch, a
+missing device column or case, or an output over 1,500,000 bytes.
+
+- `webcheck-lfm3.json` (`quantcheck-webcheck/1`): per prompt the label, prompt
+  token ids as fed to the model (chat template applied or not, `bosIncluded`),
+  reference continuation ids and decoded text, per position reference top-k
+  ids/logprobs (k=32), log-sum-exp and top-1 margin; four device columns
+  (Q4_K_M, QAD-Q4_0 x CUDA `QC_NGL=99`, CPU `QC_NGL=0` threads 8) with top-1 id,
+  top-k ids/logprobs, KLD lower bound vs the reference, flip class
+  (agree/near_tie/confident) and the `metrics.py` summary; `tokenText` for
+  display; thresholds from `quantcheck.toml`; 4 live outcome cases (prompt ids,
+  max_tokens, check spec, BF16 text/ids, Q4_K_M and Q3_K_M outputs, check
+  results); provenance (refpack manifest/data sha256, weights sha256, prompts
+  hash, llama.cpp commit, build flags, GPU, driver) and the pinned WebGPU
+  runtime URL (route A, Space sha `3ad7ce87…`; never vendored).
+- `webcheck-golden.json` (`quantcheck-webcheck-golden/1`): parity fixtures for
+  the TypeScript port — synthetic and real inputs with the exact outputs of
+  `metrics.position_kld`, `metrics.flip_class`, `metrics.compute` and
+  `checks.evaluate` (json_schema and tool_call, including the 4 live cases).
+  Floats compare with relative 1e-9 / absolute 1e-12.
+
+Encodings: ids = base64 LEB128 varints; reference logprobs = base64 float32 LE;
+device logprobs = base64 int16 LE (`round(lp*1000)` nats); lse/margin/kld =
+base64 float32 LE. Device column summaries come from `metrics.py` on the
+full-precision runs; the stored arrays are for display and parity.

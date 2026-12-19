@@ -1,0 +1,5076 @@
+{
+ "format": "quantcheck-fidelity/1",
+ "createdUtc": "2026-12-19T14:50:13Z",
+ "model": "LiquidAI/LFM3-1.7B",
+ "repo": "LiquidAI/LFM3-1.7B-GGUF",
+ "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+ "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+ "promptsFile": "tools/lfm3_prompts.json",
+ "k": 32,
+ "steps": 64,
+ "marginThreshold": 0.6931471805599453,
+ "kldMethod": "coarsened lumped-tail lower bound: KLD(p\u0303||q\u0303) <= KLD(p||q); exact when k == vocab",
+ "expectedOrder": [
+  "Q8_0",
+  "Q6_K",
+  "Q5_K_M",
+  "Q4_K_M",
+  "Q3_K_M"
+ ],
+ "overallMeanKld": {
+  "Q8_0": 0.0010967252019376673,
+  "Q6_K": 0.007571072122093002,
+  "Q5_K_M": 0.014279625272709668,
+  "Q4_K_M": 0.03861750460099132,
+  "Q3_K_M": 0.13811075231665948
+ },
+ "overallRanking": {
+  "expectedOrder": [
+   "Q8_0",
+   "Q6_K",
+   "Q5_K_M",
+   "Q4_K_M",
+   "Q3_K_M"
+  ],
+  "observedOrder": [
+   "Q8_0",
+   "Q6_K",
+   "Q5_K_M",
+   "Q4_K_M",
+   "Q3_K_M"
+  ],
+  "holds": true,
+  "violations": []
+ },
+ "variants": [
+  {
+   "chat": false,
+   "referencePack": {
+    "dir": "runs/quant-check/refpack-bf16-plain",
+    "format": "quantcheck-refpack/1",
+    "tool": {
+     "name": "qc_logits",
+     "version": "qc_logits/1"
+    },
+    "model": {
+     "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-BF16.gguf",
+     "sha256": "39158a79f56edb85e0c4252ce6447b8d7883ef82ffedd02f0cda7c84da5e9f68",
+     "bytes": 3466626336,
+     "role": "reference"
+    },
+    "workload": {
+     "promptsFile": "tools/lfm3_prompts.json",
+     "promptsSha256": "1e4ecb63c8bee390a18c1f082933c9d59ff279c63dfe174b001ff68ff8f3ec5a",
+     "promptCount": 16,
+     "steps": 64,
+     "chat": false,
+     "k": 32,
+     "positions": 1024,
+     "promptLabels": [
+      "p0",
+      "p1",
+      "p2",
+      "p3",
+      "p4",
+      "p5",
+      "p6",
+      "p7",
+      "p8",
+      "p9",
+      "p10",
+      "p11",
+      "p12",
+      "p13",
+      "p14",
+      "p15"
+     ]
+    },
+    "engine": {
+     "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+     "buildFlags": {
+      "CMAKE_CUDA_ARCHITECTURES": "86",
+      "CMAKE_GENERATOR": "Visual Studio 17 2022",
+      "GGML_CUDA": "ON"
+     },
+     "tool": {
+      "name": "qc_logits/1",
+      "mode": "gen"
+     },
+     "backend": "CUDA",
+     "n_gpu_layers": 99,
+     "threads": 8,
+     "threadsBatch": 8,
+     "device": "NVIDIA GeForce RTX 3080 Ti",
+     "gpu": "NVIDIA GeForce RTX 3080 Ti",
+     "driver": "621.40"
+    },
+    "data": {
+     "file": "data.npz",
+     "sha256": "8e4a0bdf0176fe3e42d5df46d9b4ab90022a3c94be18261a092dee8e4dd3094e"
+    },
+    "nVocab": 128000,
+    "chatTemplate": true
+   },
+   "quants": {
+    "Q8_0": {
+     "quant": {
+      "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q8_0.gguf",
+      "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
+      "bytes": 1846238496
+     },
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "force"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "metrics": {
+      "positions": 1024,
+      "k": 32,
+      "marginThreshold": 0.6931471805599453,
+      "top1Agreement": {
+       "agree": 1009,
+       "total": 1024,
+       "rate": 0.9853515625
+      },
+      "kld": {
+       "method": "coarsened lumped-tail lower bound: KLD(p\u0303||q\u0303) <= KLD(p||q); exact when k == vocab",
+       "mean": 0.0012845154403298134,
+       "median": 0.00028128180951665714,
+       "p95": 0.004832447490597179,
+       "max": 0.06714146192032255,
+       "infinite": 0,
+       "meanRefTailMass": 0.03516633028330063,
+       "meanQuantTailMass": 0.03511736542173656
+      },
+      "flips": {
+       "total": 15,
+       "nearTie": 15,
+       "confident": 0,
+       "nearTieRate": 1.0,
+       "confidentRateOfPositions": 0.0
+      },
+      "meanRefLogprob": {
+       "quant": -0.34572709263753054,
+       "ref": -0.3438734725260285
+      },
+      "refMargin": {
+       "threshold": 0.6931471805599453,
+       "thresholdRule": "near-tie when ref margin < threshold (ln(p1/p2) in nats); default ln 2",
+       "count": 1024,
+       "mean": 3.884592464210631,
+       "median": 3.6216421125,
+       "p05": 0.20848603246000005,
+       "p25": 1.46089887625,
+       "p75": 5.67540979375,
+       "p95": 8.9949415205,
+       "min": 0.001702308655,
+       "max": 16.85407257,
+       "fractionBelowThreshold": 0.138671875
+      },
+      "perPrompt": [
+       {
+        "prompt": 0,
+        "label": "p0",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.000800303631926278,
+        "maxKld": 0.005997905367874184,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.20842444725728282,
+        "meanRefTop1Logprob": -0.20519853337554375,
+        "firstFlip": 47
+       },
+       {
+        "prompt": 1,
+        "label": "p1",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.0019148015072505413,
+        "maxKld": 0.0349581210631343,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.08346649529166092,
+        "meanRefTop1Logprob": -0.07641175383737499,
+        "firstFlip": null
+       },
+       {
+        "prompt": 2,
+        "label": "p2",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.00020813735476224785,
+        "maxKld": 0.004543393824160881,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.09983374032346672,
+        "meanRefTop1Logprob": -0.10241140948009243,
+        "firstFlip": null
+       },
+       {
+        "prompt": 3,
+        "label": "p3",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.0013600034925724696,
+        "maxKld": 0.00968390448631768,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.5829534238451594,
+        "meanRefTop1Logprob": -0.5766758964104063,
+        "firstFlip": 61
+       },
+       {
+        "prompt": 4,
+        "label": "p4",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.001034222896750164,
+        "maxKld": 0.0060330918222718955,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.4295744945344532,
+        "meanRefTop1Logprob": -0.4307337466934844,
+        "firstFlip": null
+       },
+       {
+        "prompt": 5,
+        "label": "p5",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.0006338323241522083,
+        "maxKld": 0.012143260353490825,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.11167462340514063,
+        "meanRefTop1Logprob": -0.10301258042473438,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 6,
+        "label": "p6",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.0007367648891057144,
+        "maxKld": 0.015052984398091909,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.3798638739162391,
+        "meanRefTop1Logprob": -0.3783966978924578,
+        "firstFlip": null
+       },
+       {
+        "prompt": 7,
+        "label": "p7",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.0014194464837958456,
+        "maxKld": 0.009548316774469537,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.5047158571204906,
+        "meanRefTop1Logprob": -0.5090480740519422,
+        "firstFlip": 26
+       },
+       {
+        "prompt": 8,
+        "label": "p8",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.0014932658210383954,
+        "maxKld": 0.036255837218878616,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.269530252557233,
+        "meanRefTop1Logprob": -0.266540354441793,
+        "firstFlip": 39
+       },
+       {
+        "prompt": 9,
+        "label": "p9",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 60,
+         "total": 64,
+         "rate": 0.9375
+        },
+        "meanKld": 0.00295349598996043,
+        "maxKld": 0.013094778217864155,
+        "flips": {
+         "total": 4,
+         "nearTie": 4,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.8565789801962156,
+        "meanRefTop1Logprob": -0.8507298089024362,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 10,
+        "label": "p10",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.0010520864086282274,
+        "maxKld": 0.003740410226748641,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.7852541032733843,
+        "meanRefTop1Logprob": -0.7882871699532499,
+        "firstFlip": 9
+       },
+       {
+        "prompt": 11,
+        "label": "p11",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.0041078795834926,
+        "maxKld": 0.06714146192032255,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.511414598583125,
+        "meanRefTop1Logprob": -0.5152780388159375,
+        "firstFlip": null
+       },
+       {
+        "prompt": 12,
+        "label": "p12",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.0010892918163352308,
+        "maxKld": 0.010173935417439571,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.2742205830421875,
+        "meanRefTop1Logprob": -0.2626410480379687,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 13,
+        "label": "p13",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.00012419722795742056,
+        "maxKld": 0.0012015785737166512,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.01533396118096578,
+        "meanRefTop1Logprob": -0.016062570700862734,
+        "firstFlip": null
+       },
+       {
+        "prompt": 14,
+        "label": "p14",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.0006733867748595357,
+        "maxKld": 0.016226859719729095,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.09811123142114062,
+        "meanRefTop1Logprob": -0.09426208950484374,
+        "firstFlip": null
+       },
+       {
+        "prompt": 15,
+        "label": "p15",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.0009511308426897029,
+        "maxKld": 0.0063974231274005955,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.32068281625234374,
+        "meanRefTop1Logprob": -0.3262857878933281,
+        "firstFlip": null
+       }
+      ],
+      "flipExamples": [
+       {
+        "prompt": 0,
+        "pos": 47,
+        "refToken": 6398,
+        "quantToken": 4456,
+        "refTokenLabel": 6398,
+        "refMargin": 0.05919837952,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 3,
+        "pos": 61,
+        "refToken": 2083,
+        "quantToken": 21,
+        "refTokenLabel": 2083,
+        "refMargin": 0.001702308655,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 5,
+        "pos": 0,
+        "refToken": 296,
+        "quantToken": 278,
+        "refTokenLabel": 296,
+        "refMargin": 0.05400085449,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 5,
+        "pos": 2,
+        "refToken": 1710,
+        "quantToken": 4386,
+        "refTokenLabel": 1710,
+        "refMargin": 0.1642971039,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 7,
+        "pos": 26,
+        "refToken": 50860,
+        "quantToken": 30220,
+        "refTokenLabel": 50860,
+        "refMargin": 0.06810569763,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 7,
+        "pos": 39,
+        "refToken": 282,
+        "quantToken": 116351,
+        "refTokenLabel": 282,
+        "refMargin": 0.07809829712,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 8,
+        "pos": 39,
+        "refToken": 22,
+        "quantToken": 63908,
+        "refTokenLabel": 22,
+        "refMargin": 0.101776123,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 8,
+        "pos": 50,
+        "refToken": 64650,
+        "quantToken": 22,
+        "refTokenLabel": 64650,
+        "refMargin": 0.01644325256,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 9,
+        "pos": 0,
+        "refToken": 267,
+        "quantToken": 278,
+        "refTokenLabel": 267,
+        "refMargin": 0.08974838257,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 9,
+        "pos": 43,
+        "refToken": 7078,
+        "quantToken": 9219,
+        "refTokenLabel": 7078,
+        "refMargin": 0.3064804077,
+        "class": "near_tie"
+       }
+      ],
+      "flipExamplesTotal": 15
+     }
+    },
+    "Q6_K": {
+     "quant": {
+      "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q6_K.gguf",
+      "sha256": "54e1bd947c77167823d45bf495f1c3e2d226ca7fb242f83cfa141ee3a6ab55c6",
+      "bytes": 1427638304
+     },
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "force"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "metrics": {
+      "positions": 1024,
+      "k": 32,
+      "marginThreshold": 0.6931471805599453,
+      "top1Agreement": {
+       "agree": 999,
+       "total": 1024,
+       "rate": 0.9755859375
+      },
+      "kld": {
+       "method": "coarsened lumped-tail lower bound: KLD(p\u0303||q\u0303) <= KLD(p||q); exact when k == vocab",
+       "mean": 0.010757622246970541,
+       "median": 0.0023415999729118403,
+       "p95": 0.03584265890768987,
+       "max": 2.0556238717648103,
+       "infinite": 0,
+       "meanRefTailMass": 0.03516633028330063,
+       "meanQuantTailMass": 0.034665481482513805
+      },
+      "flips": {
+       "total": 25,
+       "nearTie": 23,
+       "confident": 2,
+       "nearTieRate": 0.92,
+       "confidentRateOfPositions": 0.001953125
+      },
+      "meanRefLogprob": {
+       "quant": -0.352090109193684,
+       "ref": -0.3438734725260285
+      },
+      "refMargin": {
+       "threshold": 0.6931471805599453,
+       "thresholdRule": "near-tie when ref margin < threshold (ln(p1/p2) in nats); default ln 2",
+       "count": 1024,
+       "mean": 3.884592464210631,
+       "median": 3.6216421125,
+       "p05": 0.20848603246000005,
+       "p25": 1.46089887625,
+       "p75": 5.67540979375,
+       "p95": 8.9949415205,
+       "min": 0.001702308655,
+       "max": 16.85407257,
+       "fractionBelowThreshold": 0.138671875
+      },
+      "perPrompt": [
+       {
+        "prompt": 0,
+        "label": "p0",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.003563869129600295,
+        "maxKld": 0.02948149563973709,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.2202852935784297,
+        "meanRefTop1Logprob": -0.20519853337554375,
+        "firstFlip": 47
+       },
+       {
+        "prompt": 1,
+        "label": "p1",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.011667240539213341,
+        "maxKld": 0.23388021449213175,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.0903745546229547,
+        "meanRefTop1Logprob": -0.07641175383737499,
+        "firstFlip": null
+       },
+       {
+        "prompt": 2,
+        "label": "p2",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.004883477553725434,
+        "maxKld": 0.1443532041219472,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.10418019407610753,
+        "meanRefTop1Logprob": -0.10241140948009243,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 3,
+        "label": "p3",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 60,
+         "total": 64,
+         "rate": 0.9375
+        },
+        "meanKld": 0.007719244957564058,
+        "maxKld": 0.04357013630996025,
+        "flips": {
+         "total": 4,
+         "nearTie": 4,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.5936108212458844,
+        "meanRefTop1Logprob": -0.5766758964104063,
+        "firstFlip": 24
+       },
+       {
+        "prompt": 4,
+        "label": "p4",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.0036934844509907755,
+        "maxKld": 0.021931247442093,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.4164145435461875,
+        "meanRefTop1Logprob": -0.4307337466934844,
+        "firstFlip": null
+       },
+       {
+        "prompt": 5,
+        "label": "p5",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.004872934504215536,
+        "maxKld": 0.16180398036342386,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.09113964765304688,
+        "meanRefTop1Logprob": -0.10301258042473438,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 6,
+        "label": "p6",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.003511584805508979,
+        "maxKld": 0.07919095305525634,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.3786747013683469,
+        "meanRefTop1Logprob": -0.3783966978924578,
+        "firstFlip": 11
+       },
+       {
+        "prompt": 7,
+        "label": "p7",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.005558351599319894,
+        "maxKld": 0.06073876395323369,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.5083413617215047,
+        "meanRefTop1Logprob": -0.5090480740519422,
+        "firstFlip": 54
+       },
+       {
+        "prompt": 8,
+        "label": "p8",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.004457446404880408,
+        "maxKld": 0.04832042720988027,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.26597477963009486,
+        "meanRefTop1Logprob": -0.266540354441793,
+        "firstFlip": 50
+       },
+       {
+        "prompt": 9,
+        "label": "p9",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 58,
+         "total": 64,
+         "rate": 0.90625
+        },
+        "meanKld": 0.025556806268592025,
+        "maxKld": 0.10790694591315232,
+        "flips": {
+         "total": 6,
+         "nearTie": 6,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.8787807785299844,
+        "meanRefTop1Logprob": -0.8507298089024362,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 10,
+        "label": "p10",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.004537266210043217,
+        "maxKld": 0.033084283228628907,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.8208475406825204,
+        "meanRefTop1Logprob": -0.7882871699532499,
+        "firstFlip": 9
+       },
+       {
+        "prompt": 11,
+        "label": "p11",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.04539955921070497,
+        "maxKld": 2.0556238717648103,
+        "flips": {
+         "total": 3,
+         "nearTie": 1,
+         "confident": 2
+        },
+        "meanRefLogprob": -0.5926332638779688,
+        "meanRefTop1Logprob": -0.5152780388159375,
+        "firstFlip": 20
+       },
+       {
+        "prompt": 12,
+        "label": "p12",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.03182994270918777,
+        "maxKld": 0.25044584019748317,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.210920539091875,
+        "meanRefTop1Logprob": -0.2626410480379687,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 13,
+        "label": "p13",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.0005611621735267693,
+        "maxKld": 0.0034494543169481906,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.014248579820006924,
+        "meanRefTop1Logprob": -0.016062570700862734,
+        "firstFlip": null
+       },
+       {
+        "prompt": 14,
+        "label": "p14",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.009068232361424285,
+        "maxKld": 0.2570308224641261,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.10233530147667189,
+        "meanRefTop1Logprob": -0.09426208950484374,
+        "firstFlip": null
+       },
+       {
+        "prompt": 15,
+        "label": "p15",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.005241353073030884,
+        "maxKld": 0.052741513651327704,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.34467984617735936,
+        "meanRefTop1Logprob": -0.3262857878933281,
+        "firstFlip": 11
+       }
+      ],
+      "flipExamples": [
+       {
+        "prompt": 11,
+        "pos": 29,
+        "refToken": 124900,
+        "quantToken": 124895,
+        "refTokenLabel": 124900,
+        "refMargin": 1.094611168,
+        "class": "confident"
+       },
+       {
+        "prompt": 11,
+        "pos": 32,
+        "refToken": 2096,
+        "quantToken": 6186,
+        "refTokenLabel": 2096,
+        "refMargin": 1.961097717,
+        "class": "confident"
+       },
+       {
+        "prompt": 0,
+        "pos": 47,
+        "refToken": 6398,
+        "quantToken": 4456,
+        "refTokenLabel": 6398,
+        "refMargin": 0.05919837952,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 2,
+        "pos": 0,
+        "refToken": 21744,
+        "quantToken": 2690,
+        "refTokenLabel": 21744,
+        "refMargin": 0.3988628387,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 3,
+        "pos": 24,
+        "refToken": 5684,
+        "quantToken": 918,
+        "refTokenLabel": 5684,
+        "refMargin": 0.1295909882,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 3,
+        "pos": 32,
+        "refToken": 2913,
+        "quantToken": 1196,
+        "refTokenLabel": 2913,
+        "refMargin": 0.4817390442,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 3,
+        "pos": 60,
+        "refToken": 6359,
+        "quantToken": 20,
+        "refTokenLabel": 6359,
+        "refMargin": 0.009990692139,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 3,
+        "pos": 61,
+        "refToken": 2083,
+        "quantToken": 21,
+        "refTokenLabel": 2083,
+        "refMargin": 0.001702308655,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 5,
+        "pos": 0,
+        "refToken": 296,
+        "quantToken": 267,
+        "refTokenLabel": 296,
+        "refMargin": 0.05400085449,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 6,
+        "pos": 11,
+        "refToken": 1596,
+        "quantToken": 3935,
+        "refTokenLabel": 1596,
+        "refMargin": 0.09657478333,
+        "class": "near_tie"
+       }
+      ],
+      "flipExamplesTotal": 25
+     }
+    },
+    "Q5_K_M": {
+     "quant": {
+      "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q5_K_M.gguf",
+      "sha256": "41e51fb0be5f472d323055f2734d986d5a2429570973508fa6322f3f07f6d7f3",
+      "bytes": 1258663200
+     },
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "force"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "metrics": {
+      "positions": 1024,
+      "k": 32,
+      "marginThreshold": 0.6931471805599453,
+      "top1Agreement": {
+       "agree": 985,
+       "total": 1024,
+       "rate": 0.9619140625
+      },
+      "kld": {
+       "method": "coarsened lumped-tail lower bound: KLD(p\u0303||q\u0303) <= KLD(p||q); exact when k == vocab",
+       "mean": 0.015589141157186423,
+       "median": 0.004374496519032803,
+       "p95": 0.05451845274759907,
+       "max": 1.557821291638046,
+       "infinite": 0,
+       "meanRefTailMass": 0.03516633028330063,
+       "meanQuantTailMass": 0.035279328976871235
+      },
+      "flips": {
+       "total": 39,
+       "nearTie": 36,
+       "confident": 3,
+       "nearTieRate": 0.9230769230769231,
+       "confidentRateOfPositions": 0.0029296875
+      },
+      "meanRefLogprob": {
+       "quant": -0.35599731551193536,
+       "ref": -0.3438734725260285
+      },
+      "refMargin": {
+       "threshold": 0.6931471805599453,
+       "thresholdRule": "near-tie when ref margin < threshold (ln(p1/p2) in nats); default ln 2",
+       "count": 1024,
+       "mean": 3.884592464210631,
+       "median": 3.6216421125,
+       "p05": 0.20848603246000005,
+       "p25": 1.46089887625,
+       "p75": 5.67540979375,
+       "p95": 8.9949415205,
+       "min": 0.001702308655,
+       "max": 16.85407257,
+       "fractionBelowThreshold": 0.138671875
+      },
+      "perPrompt": [
+       {
+        "prompt": 0,
+        "label": "p0",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.009905542136820576,
+        "maxKld": 0.09008974194221667,
+        "flips": {
+         "total": 3,
+         "nearTie": 3,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.22979002102140467,
+        "meanRefTop1Logprob": -0.20519853337554375,
+        "firstFlip": 27
+       },
+       {
+        "prompt": 1,
+        "label": "p1",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.01665885916169591,
+        "maxKld": 0.25071091348668373,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.07549802420123439,
+        "meanRefTop1Logprob": -0.07641175383737499,
+        "firstFlip": null
+       },
+       {
+        "prompt": 2,
+        "label": "p2",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.004364229798759866,
+        "maxKld": 0.10563577124619311,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.10535460430090092,
+        "meanRefTop1Logprob": -0.10241140948009243,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 3,
+        "label": "p3",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.016417716849759956,
+        "maxKld": 0.09972591008085613,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.6039262638112859,
+        "meanRefTop1Logprob": -0.5766758964104063,
+        "firstFlip": 55
+       },
+       {
+        "prompt": 4,
+        "label": "p4",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.014814547141865298,
+        "maxKld": 0.07506031537949275,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.4235847874122969,
+        "meanRefTop1Logprob": -0.4307337466934844,
+        "firstFlip": 3
+       },
+       {
+        "prompt": 5,
+        "label": "p5",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.009476209543067982,
+        "maxKld": 0.31517682979262734,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.08651599658309375,
+        "meanRefTop1Logprob": -0.10301258042473438,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 6,
+        "label": "p6",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.00545130278193797,
+        "maxKld": 0.059848419738461,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.3961448031084875,
+        "meanRefTop1Logprob": -0.3783966978924578,
+        "firstFlip": 11
+       },
+       {
+        "prompt": 7,
+        "label": "p7",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 60,
+         "total": 64,
+         "rate": 0.9375
+        },
+        "meanKld": 0.016484499859659975,
+        "maxKld": 0.27520052469833983,
+        "flips": {
+         "total": 4,
+         "nearTie": 4,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.5265539143306921,
+        "meanRefTop1Logprob": -0.5090480740519422,
+        "firstFlip": 43
+       },
+       {
+        "prompt": 8,
+        "label": "p8",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.015093026063212962,
+        "maxKld": 0.1795456454252275,
+        "flips": {
+         "total": 3,
+         "nearTie": 3,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.28640525055439175,
+        "meanRefTop1Logprob": -0.266540354441793,
+        "firstFlip": 39
+       },
+       {
+        "prompt": 9,
+        "label": "p9",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 54,
+         "total": 64,
+         "rate": 0.84375
+        },
+        "meanKld": 0.02654558120726234,
+        "maxKld": 0.12327967354924807,
+        "flips": {
+         "total": 10,
+         "nearTie": 10,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.8727668312181797,
+        "meanRefTop1Logprob": -0.8507298089024362,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 10,
+        "label": "p10",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 60,
+         "total": 64,
+         "rate": 0.9375
+        },
+        "meanKld": 0.009714392803745425,
+        "maxKld": 0.033043567543610486,
+        "flips": {
+         "total": 4,
+         "nearTie": 4,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.8028670536748719,
+        "meanRefTop1Logprob": -0.7882871699532499,
+        "firstFlip": 6
+       },
+       {
+        "prompt": 11,
+        "label": "p11",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.06644011825489435,
+        "maxKld": 1.557821291638046,
+        "flips": {
+         "total": 3,
+         "nearTie": 1,
+         "confident": 2
+        },
+        "meanRefLogprob": -0.58790697875,
+        "meanRefTop1Logprob": -0.5152780388159375,
+        "firstFlip": 17
+       },
+       {
+        "prompt": 12,
+        "label": "p12",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.015791518042816637,
+        "maxKld": 0.13422168354916314,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.22246236211562498,
+        "meanRefTop1Logprob": -0.2626410480379687,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 13,
+        "label": "p13",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.0032042740353452875,
+        "maxKld": 0.0611809458759449,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.009716152414189064,
+        "meanRefTop1Logprob": -0.016062570700862734,
+        "firstFlip": null
+       },
+       {
+        "prompt": 14,
+        "label": "p14",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.007219016148877331,
+        "maxKld": 0.15479010879912672,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.10069692371381249,
+        "meanRefTop1Logprob": -0.09426208950484374,
+        "firstFlip": null
+       },
+       {
+        "prompt": 15,
+        "label": "p15",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.01184542468526088,
+        "maxKld": 0.22427904300884705,
+        "flips": {
+         "total": 3,
+         "nearTie": 2,
+         "confident": 1
+        },
+        "meanRefLogprob": -0.36576708098050004,
+        "meanRefTop1Logprob": -0.3262857878933281,
+        "firstFlip": 1
+       }
+      ],
+      "flipExamples": [
+       {
+        "prompt": 11,
+        "pos": 32,
+        "refToken": 2096,
+        "quantToken": 16,
+        "refTokenLabel": 2096,
+        "refMargin": 1.961097717,
+        "class": "confident"
+       },
+       {
+        "prompt": 11,
+        "pos": 33,
+        "refToken": 6186,
+        "quantToken": 124900,
+        "refTokenLabel": 6186,
+        "refMargin": 1.055726051,
+        "class": "confident"
+       },
+       {
+        "prompt": 15,
+        "pos": 1,
+        "refToken": 35886,
+        "quantToken": 45698,
+        "refTokenLabel": 35886,
+        "refMargin": 0.8735694885,
+        "class": "confident"
+       },
+       {
+        "prompt": 0,
+        "pos": 27,
+        "refToken": 278,
+        "quantToken": 10749,
+        "refTokenLabel": 278,
+        "refMargin": 0.3379335403,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 0,
+        "pos": 39,
+        "refToken": 10749,
+        "quantToken": 278,
+        "refTokenLabel": 10749,
+        "refMargin": 0.1445636749,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 0,
+        "pos": 47,
+        "refToken": 6398,
+        "quantToken": 4456,
+        "refTokenLabel": 6398,
+        "refMargin": 0.05919837952,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 2,
+        "pos": 0,
+        "refToken": 21744,
+        "quantToken": 2419,
+        "refTokenLabel": 21744,
+        "refMargin": 0.3988628387,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 3,
+        "pos": 55,
+        "refToken": 21068,
+        "quantToken": 309,
+        "refTokenLabel": 21068,
+        "refMargin": 0.4656009674,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 3,
+        "pos": 61,
+        "refToken": 2083,
+        "quantToken": 41,
+        "refTokenLabel": 2083,
+        "refMargin": 0.001702308655,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 4,
+        "pos": 3,
+        "refToken": 17,
+        "quantToken": 207,
+        "refTokenLabel": 17,
+        "refMargin": 0.01216506958,
+        "class": "near_tie"
+       }
+      ],
+      "flipExamplesTotal": 39
+     }
+    },
+    "Q4_K_M": {
+     "quant": {
+      "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q4_K_M.gguf",
+      "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+      "bytes": 1099627808
+     },
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "force"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "metrics": {
+      "positions": 1024,
+      "k": 32,
+      "marginThreshold": 0.6931471805599453,
+      "top1Agreement": {
+       "agree": 967,
+       "total": 1024,
+       "rate": 0.9443359375
+      },
+      "kld": {
+       "method": "coarsened lumped-tail lower bound: KLD(p\u0303||q\u0303) <= KLD(p||q); exact when k == vocab",
+       "mean": 0.03506362837255654,
+       "median": 0.010480823763831231,
+       "p95": 0.14375942061576996,
+       "max": 1.021732775459076,
+       "infinite": 0,
+       "meanRefTailMass": 0.03516633028330063,
+       "meanQuantTailMass": 0.03813114061994952
+      },
+      "flips": {
+       "total": 57,
+       "nearTie": 50,
+       "confident": 7,
+       "nearTieRate": 0.8771929824561403,
+       "confidentRateOfPositions": 0.0068359375
+      },
+      "meanRefLogprob": {
+       "quant": -0.3854219406163022,
+       "ref": -0.3438734725260285
+      },
+      "refMargin": {
+       "threshold": 0.6931471805599453,
+       "thresholdRule": "near-tie when ref margin < threshold (ln(p1/p2) in nats); default ln 2",
+       "count": 1024,
+       "mean": 3.884592464210631,
+       "median": 3.6216421125,
+       "p05": 0.20848603246000005,
+       "p25": 1.46089887625,
+       "p75": 5.67540979375,
+       "p95": 8.9949415205,
+       "min": 0.001702308655,
+       "max": 16.85407257,
+       "fractionBelowThreshold": 0.138671875
+      },
+      "perPrompt": [
+       {
+        "prompt": 0,
+        "label": "p0",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 59,
+         "total": 64,
+         "rate": 0.921875
+        },
+        "meanKld": 0.03586825486078218,
+        "maxKld": 0.3117538273672177,
+        "flips": {
+         "total": 5,
+         "nearTie": 3,
+         "confident": 2
+        },
+        "meanRefLogprob": -0.24612110556455155,
+        "meanRefTop1Logprob": -0.20519853337554375,
+        "firstFlip": 1
+       },
+       {
+        "prompt": 1,
+        "label": "p1",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.01576342020416216,
+        "maxKld": 0.13265393885089877,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.07604243913834374,
+        "meanRefTop1Logprob": -0.07641175383737499,
+        "firstFlip": null
+       },
+       {
+        "prompt": 2,
+        "label": "p2",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.008600775557195328,
+        "maxKld": 0.1677702722443564,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.1126045112107584,
+        "meanRefTop1Logprob": -0.10241140948009243,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 3,
+        "label": "p3",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.0465881256703043,
+        "maxKld": 0.43541611023106863,
+        "flips": {
+         "total": 3,
+         "nearTie": 3,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.6657646636488905,
+        "meanRefTop1Logprob": -0.5766758964104063,
+        "firstFlip": 32
+       },
+       {
+        "prompt": 4,
+        "label": "p4",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.043591240053427543,
+        "maxKld": 0.30031867491006725,
+        "flips": {
+         "total": 3,
+         "nearTie": 3,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.453680998346625,
+        "meanRefTop1Logprob": -0.4307337466934844,
+        "firstFlip": 3
+       },
+       {
+        "prompt": 5,
+        "label": "p5",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.008803432695592422,
+        "maxKld": 0.10078499867811076,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.11790480048223594,
+        "meanRefTop1Logprob": -0.10301258042473438,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 6,
+        "label": "p6",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.038376581343354255,
+        "maxKld": 0.2621983409890115,
+        "flips": {
+         "total": 3,
+         "nearTie": 3,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.3761903021194921,
+        "meanRefTop1Logprob": -0.3783966978924578,
+        "firstFlip": 16
+       },
+       {
+        "prompt": 7,
+        "label": "p7",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 59,
+         "total": 64,
+         "rate": 0.921875
+        },
+        "meanKld": 0.04355571922732817,
+        "maxKld": 0.19627475994544943,
+        "flips": {
+         "total": 5,
+         "nearTie": 4,
+         "confident": 1
+        },
+        "meanRefLogprob": -0.5302332417642235,
+        "meanRefTop1Logprob": -0.5090480740519422,
+        "firstFlip": 1
+       },
+       {
+        "prompt": 8,
+        "label": "p8",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 58,
+         "total": 64,
+         "rate": 0.90625
+        },
+        "meanKld": 0.046900352795522286,
+        "maxKld": 0.7155744689684786,
+        "flips": {
+         "total": 6,
+         "nearTie": 6,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.28992076446199233,
+        "meanRefTop1Logprob": -0.266540354441793,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 9,
+        "label": "p9",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 55,
+         "total": 64,
+         "rate": 0.859375
+        },
+        "meanKld": 0.07438484742715148,
+        "maxKld": 0.4932948868200883,
+        "flips": {
+         "total": 9,
+         "nearTie": 8,
+         "confident": 1
+        },
+        "meanRefLogprob": -0.9124756247613282,
+        "meanRefTop1Logprob": -0.8507298089024362,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 10,
+        "label": "p10",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 56,
+         "total": 64,
+         "rate": 0.875
+        },
+        "meanKld": 0.03660936894761153,
+        "maxKld": 0.2031351238186388,
+        "flips": {
+         "total": 8,
+         "nearTie": 8,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.859584520646403,
+        "meanRefTop1Logprob": -0.7882871699532499,
+        "firstFlip": 11
+       },
+       {
+        "prompt": 11,
+        "label": "p11",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 54,
+         "total": 64,
+         "rate": 0.84375
+        },
+        "meanKld": 0.07978096597150615,
+        "maxKld": 1.021732775459076,
+        "flips": {
+         "total": 10,
+         "nearTie": 7,
+         "confident": 3
+        },
+        "meanRefLogprob": -0.78065364290625,
+        "meanRefTop1Logprob": -0.5152780388159375,
+        "firstFlip": 1
+       },
+       {
+        "prompt": 12,
+        "label": "p12",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.023891803153715207,
+        "maxKld": 0.28048425690119144,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.2220255185614063,
+        "meanRefTop1Logprob": -0.2626410480379687,
+        "firstFlip": null
+       },
+       {
+        "prompt": 13,
+        "label": "p13",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.0033980468313218413,
+        "maxKld": 0.06947436485122581,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.012484388775818079,
+        "meanRefTop1Logprob": -0.016062570700862734,
+        "firstFlip": null
+       },
+       {
+        "prompt": 14,
+        "label": "p14",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.010318983577654513,
+        "maxKld": 0.12590039099735004,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.1313241165844375,
+        "meanRefTop1Logprob": -0.09426208950484374,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 15,
+        "label": "p15",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.04458613564427531,
+        "maxKld": 0.3388969610831643,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.37974041088807814,
+        "meanRefTop1Logprob": -0.3262857878933281,
+        "firstFlip": 31
+       }
+      ],
+      "flipExamples": [
+       {
+        "prompt": 0,
+        "pos": 12,
+        "refToken": 5881,
+        "quantToken": 10749,
+        "refTokenLabel": 5881,
+        "refMargin": 0.9260978699,
+        "class": "confident"
+       },
+       {
+        "prompt": 0,
+        "pos": 20,
+        "refToken": 5177,
+        "quantToken": 10749,
+        "refTokenLabel": 5177,
+        "refMargin": 0.7233009338,
+        "class": "confident"
+       },
+       {
+        "prompt": 7,
+        "pos": 8,
+        "refToken": 6163,
+        "quantToken": 19884,
+        "refTokenLabel": 6163,
+        "refMargin": 1.711902618,
+        "class": "confident"
+       },
+       {
+        "prompt": 9,
+        "pos": 16,
+        "refToken": 2713,
+        "quantToken": 2443,
+        "refTokenLabel": 2713,
+        "refMargin": 0.9459247589,
+        "class": "confident"
+       },
+       {
+        "prompt": 11,
+        "pos": 27,
+        "refToken": 124900,
+        "quantToken": 440,
+        "refTokenLabel": 124900,
+        "refMargin": 0.9080371857,
+        "class": "confident"
+       },
+       {
+        "prompt": 11,
+        "pos": 32,
+        "refToken": 2096,
+        "quantToken": 49,
+        "refTokenLabel": 2096,
+        "refMargin": 1.961097717,
+        "class": "confident"
+       },
+       {
+        "prompt": 11,
+        "pos": 33,
+        "refToken": 6186,
+        "quantToken": 469,
+        "refTokenLabel": 6186,
+        "refMargin": 1.055726051,
+        "class": "confident"
+       },
+       {
+        "prompt": 0,
+        "pos": 1,
+        "refToken": 63908,
+        "quantToken": 20,
+        "refTokenLabel": 63908,
+        "refMargin": 0.2187995911,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 0,
+        "pos": 27,
+        "refToken": 278,
+        "quantToken": 10749,
+        "refTokenLabel": 278,
+        "refMargin": 0.3379335403,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 0,
+        "pos": 47,
+        "refToken": 6398,
+        "quantToken": 4456,
+        "refTokenLabel": 6398,
+        "refMargin": 0.05919837952,
+        "class": "near_tie"
+       }
+      ],
+      "flipExamplesTotal": 57
+     }
+    },
+    "Q3_K_M": {
+     "quant": {
+      "path": "cache/gguf/LFM3-1.7B-Q3_K_M.gguf",
+      "sha256": "8473d37e24b5eb303687da902fbdaacf829e49978009b7d19a3257c21edf0c7d",
+      "bytes": 914905056
+     },
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "force"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "metrics": {
+      "positions": 1024,
+      "k": 32,
+      "marginThreshold": 0.6931471805599453,
+      "top1Agreement": {
+       "agree": 910,
+       "total": 1024,
+       "rate": 0.888671875
+      },
+      "kld": {
+       "method": "coarsened lumped-tail lower bound: KLD(p\u0303||q\u0303) <= KLD(p||q); exact when k == vocab",
+       "mean": 0.11255843901699866,
+       "median": 0.03425815751384724,
+       "p95": 0.40369471265169443,
+       "max": 4.304366419601774,
+       "infinite": 0,
+       "meanRefTailMass": 0.03516633028330063,
+       "meanQuantTailMass": 0.03829163345232158
+      },
+      "flips": {
+       "total": 114,
+       "nearTie": 71,
+       "confident": 43,
+       "nearTieRate": 0.6228070175438597,
+       "confidentRateOfPositions": 0.0419921875
+      },
+      "meanRefLogprob": {
+       "quant": -0.4845770559603231,
+       "ref": -0.3438734725260285
+      },
+      "refMargin": {
+       "threshold": 0.6931471805599453,
+       "thresholdRule": "near-tie when ref margin < threshold (ln(p1/p2) in nats); default ln 2",
+       "count": 1024,
+       "mean": 3.884592464210631,
+       "median": 3.6216421125,
+       "p05": 0.20848603246000005,
+       "p25": 1.46089887625,
+       "p75": 5.67540979375,
+       "p95": 8.9949415205,
+       "min": 0.001702308655,
+       "max": 16.85407257,
+       "fractionBelowThreshold": 0.138671875
+      },
+      "perPrompt": [
+       {
+        "prompt": 0,
+        "label": "p0",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 55,
+         "total": 64,
+         "rate": 0.859375
+        },
+        "meanKld": 0.08332975859624842,
+        "maxKld": 1.1050289573693641,
+        "flips": {
+         "total": 9,
+         "nearTie": 5,
+         "confident": 4
+        },
+        "meanRefLogprob": -0.29576786848451253,
+        "meanRefTop1Logprob": -0.20519853337554375,
+        "firstFlip": 1
+       },
+       {
+        "prompt": 1,
+        "label": "p1",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 60,
+         "total": 64,
+         "rate": 0.9375
+        },
+        "meanKld": 0.21000784204839074,
+        "maxKld": 4.304366419601774,
+        "flips": {
+         "total": 4,
+         "nearTie": 0,
+         "confident": 4
+        },
+        "meanRefLogprob": -0.3168638282140625,
+        "meanRefTop1Logprob": -0.07641175383737499,
+        "firstFlip": 1
+       },
+       {
+        "prompt": 2,
+        "label": "p2",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.06126618553607517,
+        "maxKld": 0.8094884602337589,
+        "flips": {
+         "total": 3,
+         "nearTie": 2,
+         "confident": 1
+        },
+        "meanRefLogprob": -0.16328181767986877,
+        "meanRefTop1Logprob": -0.10241140948009243,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 3,
+        "label": "p3",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 55,
+         "total": 64,
+         "rate": 0.859375
+        },
+        "meanKld": 0.18920720019681125,
+        "maxKld": 1.319256541522507,
+        "flips": {
+         "total": 9,
+         "nearTie": 4,
+         "confident": 5
+        },
+        "meanRefLogprob": -0.84399964234225,
+        "meanRefTop1Logprob": -0.5766758964104063,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 4,
+        "label": "p4",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 56,
+         "total": 64,
+         "rate": 0.875
+        },
+        "meanKld": 0.15848418336529752,
+        "maxKld": 0.8278184789923444,
+        "flips": {
+         "total": 8,
+         "nearTie": 5,
+         "confident": 3
+        },
+        "meanRefLogprob": -0.5082434306883593,
+        "meanRefTop1Logprob": -0.4307337466934844,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 5,
+        "label": "p5",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.02135504890917686,
+        "maxKld": 0.1640236099334454,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.12716862451135938,
+        "meanRefTop1Logprob": -0.10301258042473438,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 6,
+        "label": "p6",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 57,
+         "total": 64,
+         "rate": 0.890625
+        },
+        "meanKld": 0.09852048440773534,
+        "maxKld": 0.5471283841495578,
+        "flips": {
+         "total": 7,
+         "nearTie": 3,
+         "confident": 4
+        },
+        "meanRefLogprob": -0.43922086770964064,
+        "meanRefTop1Logprob": -0.3783966978924578,
+        "firstFlip": 10
+       },
+       {
+        "prompt": 7,
+        "label": "p7",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 58,
+         "total": 64,
+         "rate": 0.90625
+        },
+        "meanKld": 0.11130300448521706,
+        "maxKld": 1.321372197906476,
+        "flips": {
+         "total": 6,
+         "nearTie": 6,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.5635419321376969,
+        "meanRefTop1Logprob": -0.5090480740519422,
+        "firstFlip": 18
+       },
+       {
+        "prompt": 8,
+        "label": "p8",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 58,
+         "total": 64,
+         "rate": 0.90625
+        },
+        "meanKld": 0.11545215691495958,
+        "maxKld": 0.7506322582453708,
+        "flips": {
+         "total": 6,
+         "nearTie": 4,
+         "confident": 2
+        },
+        "meanRefLogprob": -0.35298645804797274,
+        "meanRefTop1Logprob": -0.266540354441793,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 9,
+        "label": "p9",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 42,
+         "total": 64,
+         "rate": 0.65625
+        },
+        "meanKld": 0.22160728493637477,
+        "maxKld": 1.763218642744511,
+        "flips": {
+         "total": 22,
+         "nearTie": 14,
+         "confident": 8
+        },
+        "meanRefLogprob": -1.272017307384539,
+        "meanRefTop1Logprob": -0.8507298089024362,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 10,
+        "label": "p10",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 50,
+         "total": 64,
+         "rate": 0.78125
+        },
+        "meanKld": 0.09007371620011931,
+        "maxKld": 0.432248127814758,
+        "flips": {
+         "total": 14,
+         "nearTie": 13,
+         "confident": 1
+        },
+        "meanRefLogprob": -0.8979043482369338,
+        "meanRefTop1Logprob": -0.7882871699532499,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 11,
+        "label": "p11",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 52,
+         "total": 64,
+         "rate": 0.8125
+        },
+        "meanKld": 0.15012452503964574,
+        "maxKld": 1.9534576437973348,
+        "flips": {
+         "total": 12,
+         "nearTie": 6,
+         "confident": 6
+        },
+        "meanRefLogprob": -0.80001192576375,
+        "meanRefTop1Logprob": -0.5152780388159375,
+        "firstFlip": 3
+       },
+       {
+        "prompt": 12,
+        "label": "p12",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.10235516913388022,
+        "maxKld": 0.3962345029791754,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.3877225703546875,
+        "meanRefTop1Logprob": -0.2626410480379687,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 13,
+        "label": "p13",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.009375320549180166,
+        "maxKld": 0.135501801211044,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.009730967525755937,
+        "meanRefTop1Logprob": -0.016062570700862734,
+        "firstFlip": null
+       },
+       {
+        "prompt": 14,
+        "label": "p14",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 60,
+         "total": 64,
+         "rate": 0.9375
+        },
+        "meanKld": 0.04514842248867545,
+        "maxKld": 0.7907748375706819,
+        "flips": {
+         "total": 4,
+         "nearTie": 1,
+         "confident": 3
+        },
+        "meanRefLogprob": -0.2214068868314375,
+        "meanRefTop1Logprob": -0.09426208950484374,
+        "firstFlip": 0
+       },
+       {
+        "prompt": 15,
+        "label": "p15",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 58,
+         "total": 64,
+         "rate": 0.90625
+        },
+        "meanKld": 0.1333247214641909,
+        "maxKld": 1.2839744973190066,
+        "flips": {
+         "total": 6,
+         "nearTie": 4,
+         "confident": 2
+        },
+        "meanRefLogprob": -0.5533644194523437,
+        "meanRefTop1Logprob": -0.3262857878933281,
+        "firstFlip": 11
+       }
+      ],
+      "flipExamples": [
+       {
+        "prompt": 0,
+        "pos": 5,
+        "refToken": 3888,
+        "quantToken": 278,
+        "refTokenLabel": 3888,
+        "refMargin": 0.9469451904,
+        "class": "confident"
+       },
+       {
+        "prompt": 0,
+        "pos": 12,
+        "refToken": 5881,
+        "quantToken": 6398,
+        "refTokenLabel": 5881,
+        "refMargin": 0.9260978699,
+        "class": "confident"
+       },
+       {
+        "prompt": 0,
+        "pos": 20,
+        "refToken": 5177,
+        "quantToken": 278,
+        "refTokenLabel": 5177,
+        "refMargin": 0.7233009338,
+        "class": "confident"
+       },
+       {
+        "prompt": 0,
+        "pos": 54,
+        "refToken": 10125,
+        "quantToken": 278,
+        "refTokenLabel": 10125,
+        "refMargin": 1.3194561,
+        "class": "confident"
+       },
+       {
+        "prompt": 1,
+        "pos": 1,
+        "refToken": 1031,
+        "quantToken": 654,
+        "refTokenLabel": 1031,
+        "refMargin": 0.7885723114,
+        "class": "confident"
+       },
+       {
+        "prompt": 1,
+        "pos": 40,
+        "refToken": 25,
+        "quantToken": 33,
+        "refTokenLabel": 25,
+        "refMargin": 3.160396576,
+        "class": "confident"
+       },
+       {
+        "prompt": 1,
+        "pos": 52,
+        "refToken": 1131,
+        "quantToken": 1607,
+        "refTokenLabel": 1131,
+        "refMargin": 4.654750824,
+        "class": "confident"
+       },
+       {
+        "prompt": 1,
+        "pos": 60,
+        "refToken": 2698,
+        "quantToken": 2874,
+        "refTokenLabel": 2698,
+        "refMargin": 3.847105026,
+        "class": "confident"
+       },
+       {
+        "prompt": 2,
+        "pos": 22,
+        "refToken": 17,
+        "quantToken": 514,
+        "refTokenLabel": 17,
+        "refMargin": 3.827606201,
+        "class": "confident"
+       },
+       {
+        "prompt": 3,
+        "pos": 0,
+        "refToken": 229,
+        "quantToken": 267,
+        "refTokenLabel": 229,
+        "refMargin": 0.8035697937,
+        "class": "confident"
+       }
+      ],
+      "flipExamplesTotal": 114
+     }
+    }
+   },
+   "kldRanking": {
+    "expectedOrder": [
+     "Q8_0",
+     "Q6_K",
+     "Q5_K_M",
+     "Q4_K_M",
+     "Q3_K_M"
+    ],
+    "observedOrder": [
+     "Q8_0",
+     "Q6_K",
+     "Q5_K_M",
+     "Q4_K_M",
+     "Q3_K_M"
+    ],
+    "holds": true,
+    "violations": []
+   }
+  },
+  {
+   "chat": true,
+   "referencePack": {
+    "dir": "runs/quant-check/refpack-bf16-chat",
+    "format": "quantcheck-refpack/1",
+    "tool": {
+     "name": "qc_logits",
+     "version": "qc_logits/1"
+    },
+    "model": {
+     "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-BF16.gguf",
+     "sha256": "39158a79f56edb85e0c4252ce6447b8d7883ef82ffedd02f0cda7c84da5e9f68",
+     "bytes": 3466626336,
+     "role": "reference"
+    },
+    "workload": {
+     "promptsFile": "tools/lfm3_prompts.json",
+     "promptsSha256": "66f19ba8aa20a2566a7f92c392a1da60a1bd10b2b8cba767c6974dd219649ddf",
+     "promptCount": 16,
+     "steps": 64,
+     "chat": true,
+     "k": 32,
+     "positions": 1024,
+     "promptLabels": [
+      "p0",
+      "p1",
+      "p2",
+      "p3",
+      "p4",
+      "p5",
+      "p6",
+      "p7",
+      "p8",
+      "p9",
+      "p10",
+      "p11",
+      "p12",
+      "p13",
+      "p14",
+      "p15"
+     ]
+    },
+    "engine": {
+     "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+     "buildFlags": {
+      "CMAKE_CUDA_ARCHITECTURES": "86",
+      "CMAKE_GENERATOR": "Visual Studio 17 2022",
+      "GGML_CUDA": "ON"
+     },
+     "tool": {
+      "name": "qc_logits/1",
+      "mode": "gen"
+     },
+     "backend": "CUDA",
+     "n_gpu_layers": 99,
+     "threads": 8,
+     "threadsBatch": 8,
+     "device": "NVIDIA GeForce RTX 3080 Ti",
+     "gpu": "NVIDIA GeForce RTX 3080 Ti",
+     "driver": "621.40"
+    },
+    "data": {
+     "file": "data.npz",
+     "sha256": "b2402fd1aeefe4663ccaa9a26774feabb350e5781fc47822e609bcd0e11ca32f"
+    },
+    "nVocab": 128000,
+    "chatTemplate": true
+   },
+   "quants": {
+    "Q8_0": {
+     "quant": {
+      "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q8_0.gguf",
+      "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
+      "bytes": 1846238496
+     },
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "force"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "metrics": {
+      "positions": 1024,
+      "k": 32,
+      "marginThreshold": 0.6931471805599453,
+      "top1Agreement": {
+       "agree": 1015,
+       "total": 1024,
+       "rate": 0.9912109375
+      },
+      "kld": {
+       "method": "coarsened lumped-tail lower bound: KLD(p\u0303||q\u0303) <= KLD(p||q); exact when k == vocab",
+       "mean": 0.0009089349635455214,
+       "median": 0.00015750989738636697,
+       "p95": 0.003922206084583362,
+       "max": 0.02553432934883528,
+       "infinite": 0,
+       "meanRefTailMass": 0.0015828135380294207,
+       "meanQuantTailMass": 0.0015984066442544485
+      },
+      "flips": {
+       "total": 9,
+       "nearTie": 9,
+       "confident": 0,
+       "nearTieRate": 1.0,
+       "confidentRateOfPositions": 0.0
+      },
+      "meanRefLogprob": {
+       "quant": -0.23418758001053902,
+       "ref": -0.23349551444019917
+      },
+      "refMargin": {
+       "threshold": 0.6931471805599453,
+       "thresholdRule": "near-tie when ref margin < threshold (ln(p1/p2) in nats); default ln 2",
+       "count": 1024,
+       "mean": 5.240338827431426,
+       "median": 3.198524475,
+       "p05": 0.19361286166,
+       "p25": 1.20035791425,
+       "p75": 8.9185414315,
+       "p95": 14.581386661499998,
+       "min": 0.01082420349,
+       "max": 21.36902237,
+       "fractionBelowThreshold": 0.14453125
+      },
+      "perPrompt": [
+       {
+        "prompt": 0,
+        "label": "p0",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.0009314888517580537,
+        "maxKld": 0.008605035542260494,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.2322168417543422,
+        "meanRefTop1Logprob": -0.2249037940369648,
+        "firstFlip": 17
+       },
+       {
+        "prompt": 1,
+        "label": "p1",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.00030380506781041634,
+        "maxKld": 0.0029290764144784703,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.08592581472591392,
+        "meanRefTop1Logprob": -0.08781482813964583,
+        "firstFlip": null
+       },
+       {
+        "prompt": 2,
+        "label": "p2",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.0020307566354597984,
+        "maxKld": 0.02553432934883528,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.22143902097842416,
+        "meanRefTop1Logprob": -0.23302174563739958,
+        "firstFlip": 52
+       },
+       {
+        "prompt": 3,
+        "label": "p3",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.0010713379612718173,
+        "maxKld": 0.009681287165807576,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.2522533950929168,
+        "meanRefTop1Logprob": -0.2504258454260616,
+        "firstFlip": 29
+       },
+       {
+        "prompt": 4,
+        "label": "p4",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.0007391715590561539,
+        "maxKld": 0.004437238602443292,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.24239121674732986,
+        "meanRefTop1Logprob": -0.24462653400056855,
+        "firstFlip": null
+       },
+       {
+        "prompt": 5,
+        "label": "p5",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.0015302781341945833,
+        "maxKld": 0.01721339914232319,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.2946818132066358,
+        "meanRefTop1Logprob": -0.28961630554847895,
+        "firstFlip": 27
+       },
+       {
+        "prompt": 6,
+        "label": "p6",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.0009676463697444276,
+        "maxKld": 0.008266607134594893,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.2610221263658713,
+        "meanRefTop1Logprob": -0.26423895211190973,
+        "firstFlip": 32
+       },
+       {
+        "prompt": 7,
+        "label": "p7",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.0007189698168247168,
+        "maxKld": 0.004512669627968141,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.22353121663454567,
+        "meanRefTop1Logprob": -0.22359739475090026,
+        "firstFlip": null
+       },
+       {
+        "prompt": 8,
+        "label": "p8",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.00037214282312769334,
+        "maxKld": 0.004650596269127859,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.1484235195625878,
+        "meanRefTop1Logprob": -0.14350933638317867,
+        "firstFlip": null
+       },
+       {
+        "prompt": 9,
+        "label": "p9",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.0010398914899165548,
+        "maxKld": 0.00848236874732489,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.2601020749077733,
+        "meanRefTop1Logprob": -0.25302478702954034,
+        "firstFlip": null
+       },
+       {
+        "prompt": 10,
+        "label": "p10",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.0005356638860171047,
+        "maxKld": 0.0050725246435543835,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.24150309255298055,
+        "meanRefTop1Logprob": -0.23546725577086014,
+        "firstFlip": null
+       },
+       {
+        "prompt": 11,
+        "label": "p11",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.0006994605217161134,
+        "maxKld": 0.004732869809060604,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.2103450045337294,
+        "meanRefTop1Logprob": -0.2131523224189371,
+        "firstFlip": null
+       },
+       {
+        "prompt": 12,
+        "label": "p12",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.00100442118867183,
+        "maxKld": 0.0054214642854563885,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.33505978466260655,
+        "meanRefTop1Logprob": -0.3374907850144221,
+        "firstFlip": null
+       },
+       {
+        "prompt": 13,
+        "label": "p13",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.0005656724283661073,
+        "maxKld": 0.005976725369896215,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.24905289728911498,
+        "meanRefTop1Logprob": -0.25010906545235245,
+        "firstFlip": 53
+       },
+       {
+        "prompt": 14,
+        "label": "p14",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.0008420065391874167,
+        "maxKld": 0.009623674755666547,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.28424452827731234,
+        "meanRefTop1Logprob": -0.27943151567457736,
+        "firstFlip": 35
+       },
+       {
+        "prompt": 15,
+        "label": "p15",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.0011902461436055544,
+        "maxKld": 0.011641375516858975,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.20480893287653945,
+        "meanRefTop1Logprob": -0.20549776364738898,
+        "firstFlip": 4
+       }
+      ],
+      "flipExamples": [
+       {
+        "prompt": 0,
+        "pos": 17,
+        "refToken": 5141,
+        "quantToken": 4695,
+        "refTokenLabel": 5141,
+        "refMargin": 0.09658241272,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 2,
+        "pos": 52,
+        "refToken": 432,
+        "quantToken": 3080,
+        "refTokenLabel": 432,
+        "refMargin": 0.01466941833,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 2,
+        "pos": 55,
+        "refToken": 342,
+        "quantToken": 787,
+        "refTokenLabel": 342,
+        "refMargin": 0.1057949066,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 3,
+        "pos": 29,
+        "refToken": 375,
+        "quantToken": 3830,
+        "refTokenLabel": 375,
+        "refMargin": 0.0186882019,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 5,
+        "pos": 27,
+        "refToken": 5908,
+        "quantToken": 9669,
+        "refTokenLabel": 5908,
+        "refMargin": 0.09246063232,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 6,
+        "pos": 32,
+        "refToken": 9905,
+        "quantToken": 3021,
+        "refTokenLabel": 9905,
+        "refMargin": 0.01657485962,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 13,
+        "pos": 53,
+        "refToken": 20,
+        "quantToken": 39,
+        "refTokenLabel": 20,
+        "refMargin": 0.02186203003,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 14,
+        "pos": 35,
+        "refToken": 1186,
+        "quantToken": 12530,
+        "refTokenLabel": 1186,
+        "refMargin": 0.108083725,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 15,
+        "pos": 4,
+        "refToken": 22415,
+        "quantToken": 2345,
+        "refTokenLabel": 22415,
+        "refMargin": 0.05563163757,
+        "class": "near_tie"
+       }
+      ],
+      "flipExamplesTotal": 9
+     }
+    },
+    "Q6_K": {
+     "quant": {
+      "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q6_K.gguf",
+      "sha256": "54e1bd947c77167823d45bf495f1c3e2d226ca7fb242f83cfa141ee3a6ab55c6",
+      "bytes": 1427638304
+     },
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "force"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "metrics": {
+      "positions": 1024,
+      "k": 32,
+      "marginThreshold": 0.6931471805599453,
+      "top1Agreement": {
+       "agree": 1000,
+       "total": 1024,
+       "rate": 0.9765625
+      },
+      "kld": {
+       "method": "coarsened lumped-tail lower bound: KLD(p\u0303||q\u0303) <= KLD(p||q); exact when k == vocab",
+       "mean": 0.0043845219972154644,
+       "median": 0.0008849744943832353,
+       "p95": 0.02130616738913323,
+       "max": 0.06175786502793542,
+       "infinite": 0,
+       "meanRefTailMass": 0.0015828135380294207,
+       "meanQuantTailMass": 0.001717933548866338
+      },
+      "flips": {
+       "total": 24,
+       "nearTie": 24,
+       "confident": 0,
+       "nearTieRate": 1.0,
+       "confidentRateOfPositions": 0.0
+      },
+      "meanRefLogprob": {
+       "quant": -0.23844919467183245,
+       "ref": -0.23349551444019917
+      },
+      "refMargin": {
+       "threshold": 0.6931471805599453,
+       "thresholdRule": "near-tie when ref margin < threshold (ln(p1/p2) in nats); default ln 2",
+       "count": 1024,
+       "mean": 5.240338827431426,
+       "median": 3.198524475,
+       "p05": 0.19361286166,
+       "p25": 1.20035791425,
+       "p75": 8.9185414315,
+       "p95": 14.581386661499998,
+       "min": 0.01082420349,
+       "max": 21.36902237,
+       "fractionBelowThreshold": 0.14453125
+      },
+      "perPrompt": [
+       {
+        "prompt": 0,
+        "label": "p0",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.004283081880775209,
+        "maxKld": 0.048118153064208684,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.23621368605674573,
+        "meanRefTop1Logprob": -0.2249037940369648,
+        "firstFlip": null
+       },
+       {
+        "prompt": 1,
+        "label": "p1",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.0016202076924223185,
+        "maxKld": 0.018383482244354134,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.08142232298757876,
+        "meanRefTop1Logprob": -0.08781482813964583,
+        "firstFlip": null
+       },
+       {
+        "prompt": 2,
+        "label": "p2",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.007599223659892572,
+        "maxKld": 0.049367289874332365,
+        "flips": {
+         "total": 3,
+         "nearTie": 3,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.24784913994070046,
+        "meanRefTop1Logprob": -0.23302174563739958,
+        "firstFlip": 41
+       },
+       {
+        "prompt": 3,
+        "label": "p3",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.004749510963111093,
+        "maxKld": 0.04715194803461374,
+        "flips": {
+         "total": 3,
+         "nearTie": 3,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.25773872044285573,
+        "meanRefTop1Logprob": -0.2504258454260616,
+        "firstFlip": 40
+       },
+       {
+        "prompt": 4,
+        "label": "p4",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.0049817476090890135,
+        "maxKld": 0.039375281036346764,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.23932873429854676,
+        "meanRefTop1Logprob": -0.24462653400056855,
+        "firstFlip": 10
+       },
+       {
+        "prompt": 5,
+        "label": "p5",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.0049556783434921686,
+        "maxKld": 0.05375539311253976,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.2861848102245171,
+        "meanRefTop1Logprob": -0.28961630554847895,
+        "firstFlip": null
+       },
+       {
+        "prompt": 6,
+        "label": "p6",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.004506892086978875,
+        "maxKld": 0.026814750216684502,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.27465728499697717,
+        "meanRefTop1Logprob": -0.26423895211190973,
+        "firstFlip": 32
+       },
+       {
+        "prompt": 7,
+        "label": "p7",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.003002675301837128,
+        "maxKld": 0.02614209603141318,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.22227378003129444,
+        "meanRefTop1Logprob": -0.22359739475090026,
+        "firstFlip": 40
+       },
+       {
+        "prompt": 8,
+        "label": "p8",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.0016109158176166073,
+        "maxKld": 0.02531702308245315,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.15081013246617767,
+        "meanRefTop1Logprob": -0.14350933638317867,
+        "firstFlip": 17
+       },
+       {
+        "prompt": 9,
+        "label": "p9",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.005201437868334626,
+        "maxKld": 0.033187001544186634,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.24733829874933105,
+        "meanRefTop1Logprob": -0.25302478702954034,
+        "firstFlip": 28
+       },
+       {
+        "prompt": 10,
+        "label": "p10",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.0039287382111494705,
+        "maxKld": 0.044461916127125314,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.24956213779797065,
+        "meanRefTop1Logprob": -0.23546725577086014,
+        "firstFlip": 46
+       },
+       {
+        "prompt": 11,
+        "label": "p11",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.0040442476455595285,
+        "maxKld": 0.026690940564852182,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.21398567644535277,
+        "meanRefTop1Logprob": -0.2131523224189371,
+        "firstFlip": null
+       },
+       {
+        "prompt": 12,
+        "label": "p12",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.0055583069091509636,
+        "maxKld": 0.05223204192506606,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.33981686394334787,
+        "meanRefTop1Logprob": -0.3374907850144221,
+        "firstFlip": 34
+       },
+       {
+        "prompt": 13,
+        "label": "p13",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.004516192481269118,
+        "maxKld": 0.05069622440468176,
+        "flips": {
+         "total": 3,
+         "nearTie": 3,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.26173134788210756,
+        "meanRefTop1Logprob": -0.25010906545235245,
+        "firstFlip": 17
+       },
+       {
+        "prompt": 14,
+        "label": "p14",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.005048211367359634,
+        "maxKld": 0.06175786502793542,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.28837438830495754,
+        "meanRefTop1Logprob": -0.27943151567457736,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 15,
+        "label": "p15",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.004545284117409097,
+        "maxKld": 0.036678835867302945,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.2178997901808584,
+        "meanRefTop1Logprob": -0.20549776364738898,
+        "firstFlip": 8
+       }
+      ],
+      "flipExamples": [
+       {
+        "prompt": 2,
+        "pos": 41,
+        "refToken": 20,
+        "quantToken": 310,
+        "refTokenLabel": 20,
+        "refMargin": 0.2900943756,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 2,
+        "pos": 55,
+        "refToken": 342,
+        "quantToken": 787,
+        "refTokenLabel": 342,
+        "refMargin": 0.1057949066,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 2,
+        "pos": 63,
+        "refToken": 1275,
+        "quantToken": 30628,
+        "refTokenLabel": 1275,
+        "refMargin": 0.1374378204,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 3,
+        "pos": 40,
+        "refToken": 4167,
+        "quantToken": 32358,
+        "refTokenLabel": 4167,
+        "refMargin": 0.178440094,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 3,
+        "pos": 50,
+        "refToken": 1389,
+        "quantToken": 1938,
+        "refTokenLabel": 1389,
+        "refMargin": 0.1510066986,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 3,
+        "pos": 57,
+        "refToken": 608,
+        "quantToken": 432,
+        "refTokenLabel": 608,
+        "refMargin": 0.1969223022,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 4,
+        "pos": 10,
+        "refToken": 440,
+        "quantToken": 810,
+        "refTokenLabel": 440,
+        "refMargin": 0.2335605621,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 6,
+        "pos": 32,
+        "refToken": 9905,
+        "quantToken": 3021,
+        "refTokenLabel": 9905,
+        "refMargin": 0.01657485962,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 6,
+        "pos": 39,
+        "refToken": 529,
+        "quantToken": 10652,
+        "refTokenLabel": 529,
+        "refMargin": 0.01201248169,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 7,
+        "pos": 40,
+        "refToken": 22,
+        "quantToken": 13596,
+        "refTokenLabel": 22,
+        "refMargin": 0.3175239563,
+        "class": "near_tie"
+       }
+      ],
+      "flipExamplesTotal": 24
+     }
+    },
+    "Q5_K_M": {
+     "quant": {
+      "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q5_K_M.gguf",
+      "sha256": "41e51fb0be5f472d323055f2734d986d5a2429570973508fa6322f3f07f6d7f3",
+      "bytes": 1258663200
+     },
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "force"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "metrics": {
+      "positions": 1024,
+      "k": 32,
+      "marginThreshold": 0.6931471805599453,
+      "top1Agreement": {
+       "agree": 991,
+       "total": 1024,
+       "rate": 0.9677734375
+      },
+      "kld": {
+       "method": "coarsened lumped-tail lower bound: KLD(p\u0303||q\u0303) <= KLD(p||q); exact when k == vocab",
+       "mean": 0.012970109388232915,
+       "median": 0.0023159219259192,
+       "p95": 0.05607806755668557,
+       "max": 0.3183602544278982,
+       "infinite": 0,
+       "meanRefTailMass": 0.0015828135380294207,
+       "meanQuantTailMass": 0.0015837672265093068
+      },
+      "flips": {
+       "total": 33,
+       "nearTie": 30,
+       "confident": 3,
+       "nearTieRate": 0.9090909090909091,
+       "confidentRateOfPositions": 0.0029296875
+      },
+      "meanRefLogprob": {
+       "quant": -0.24595449825240687,
+       "ref": -0.23349551444019917
+      },
+      "refMargin": {
+       "threshold": 0.6931471805599453,
+       "thresholdRule": "near-tie when ref margin < threshold (ln(p1/p2) in nats); default ln 2",
+       "count": 1024,
+       "mean": 5.240338827431426,
+       "median": 3.198524475,
+       "p05": 0.19361286166,
+       "p25": 1.20035791425,
+       "p75": 8.9185414315,
+       "p95": 14.581386661499998,
+       "min": 0.01082420349,
+       "max": 21.36902237,
+       "fractionBelowThreshold": 0.14453125
+      },
+      "perPrompt": [
+       {
+        "prompt": 0,
+        "label": "p0",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.014605928555970865,
+        "maxKld": 0.13386525895759355,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.23520075051184564,
+        "meanRefTop1Logprob": -0.2249037940369648,
+        "firstFlip": 21
+       },
+       {
+        "prompt": 1,
+        "label": "p1",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.009698327428820102,
+        "maxKld": 0.10696248580618503,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.09427307621621396,
+        "meanRefTop1Logprob": -0.08781482813964583,
+        "firstFlip": 36
+       },
+       {
+        "prompt": 2,
+        "label": "p2",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 59,
+         "total": 64,
+         "rate": 0.921875
+        },
+        "meanKld": 0.01148422708016338,
+        "maxKld": 0.16017628233421616,
+        "flips": {
+         "total": 5,
+         "nearTie": 5,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.24320599447658672,
+        "meanRefTop1Logprob": -0.23302174563739958,
+        "firstFlip": 25
+       },
+       {
+        "prompt": 3,
+        "label": "p3",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.016242258067326733,
+        "maxKld": 0.13796305048729676,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.2714882922156591,
+        "meanRefTop1Logprob": -0.2504258454260616,
+        "firstFlip": 40
+       },
+       {
+        "prompt": 4,
+        "label": "p4",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.017404460295861096,
+        "maxKld": 0.14757100781649657,
+        "flips": {
+         "total": 3,
+         "nearTie": 3,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.2625853115715892,
+        "meanRefTop1Logprob": -0.24462653400056855,
+        "firstFlip": 30
+       },
+       {
+        "prompt": 5,
+        "label": "p5",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.016722091061581998,
+        "maxKld": 0.3183602544278982,
+        "flips": {
+         "total": 2,
+         "nearTie": 1,
+         "confident": 1
+        },
+        "meanRefLogprob": -0.30802659064563176,
+        "meanRefTop1Logprob": -0.28961630554847895,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 6,
+        "label": "p6",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.011593507544742577,
+        "maxKld": 0.06052867338333998,
+        "flips": {
+         "total": 3,
+         "nearTie": 3,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.28264606669879017,
+        "meanRefTop1Logprob": -0.26423895211190973,
+        "firstFlip": 32
+       },
+       {
+        "prompt": 7,
+        "label": "p7",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.01336946683069402,
+        "maxKld": 0.12233044598162308,
+        "flips": {
+         "total": 3,
+         "nearTie": 3,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.23996757044203967,
+        "meanRefTop1Logprob": -0.22359739475090026,
+        "firstFlip": 33
+       },
+       {
+        "prompt": 8,
+        "label": "p8",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.005857838160852729,
+        "maxKld": 0.09692958518116918,
+        "flips": {
+         "total": 1,
+         "nearTie": 0,
+         "confident": 1
+        },
+        "meanRefLogprob": -0.15246946682294615,
+        "meanRefTop1Logprob": -0.14350933638317867,
+        "firstFlip": 47
+       },
+       {
+        "prompt": 9,
+        "label": "p9",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.011832580997979571,
+        "maxKld": 0.1989621209848525,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.24308304868083086,
+        "meanRefTop1Logprob": -0.25302478702954034,
+        "firstFlip": null
+       },
+       {
+        "prompt": 10,
+        "label": "p10",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.010859719082955136,
+        "maxKld": 0.07323467044466539,
+        "flips": {
+         "total": 3,
+         "nearTie": 3,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.26809225712360396,
+        "meanRefTop1Logprob": -0.23546725577086014,
+        "firstFlip": 24
+       },
+       {
+        "prompt": 11,
+        "label": "p11",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 64,
+         "total": 64,
+         "rate": 1.0
+        },
+        "meanKld": 0.016320179585299216,
+        "maxKld": 0.13810841055619508,
+        "flips": {
+         "total": 0,
+         "nearTie": 0,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.20042710080827858,
+        "meanRefTop1Logprob": -0.2131523224189371,
+        "firstFlip": null
+       },
+       {
+        "prompt": 12,
+        "label": "p12",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 63,
+         "total": 64,
+         "rate": 0.984375
+        },
+        "meanKld": 0.012596462379537075,
+        "maxKld": 0.09018988424120895,
+        "flips": {
+         "total": 1,
+         "nearTie": 1,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.3443928557420527,
+        "meanRefTop1Logprob": -0.3374907850144221,
+        "firstFlip": 34
+       },
+       {
+        "prompt": 13,
+        "label": "p13",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 60,
+         "total": 64,
+         "rate": 0.9375
+        },
+        "meanKld": 0.01591420649781365,
+        "maxKld": 0.25572951471545263,
+        "flips": {
+         "total": 4,
+         "nearTie": 4,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.25007774983930536,
+        "meanRefTop1Logprob": -0.25010906545235245,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 14,
+        "label": "p14",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.010614523430295128,
+        "maxKld": 0.08615861546036477,
+        "flips": {
+         "total": 2,
+         "nearTie": 2,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.30837885718049896,
+        "meanRefTop1Logprob": -0.27943151567457736,
+        "firstFlip": 1
+       },
+       {
+        "prompt": 15,
+        "label": "p15",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.012405973211833364,
+        "maxKld": 0.27907509621641347,
+        "flips": {
+         "total": 2,
+         "nearTie": 1,
+         "confident": 1
+        },
+        "meanRefLogprob": -0.2309569830626366,
+        "meanRefTop1Logprob": -0.20549776364738898,
+        "firstFlip": 33
+       }
+      ],
+      "flipExamples": [
+       {
+        "prompt": 5,
+        "pos": 4,
+        "refToken": 4655,
+        "quantToken": 2345,
+        "refTokenLabel": 4655,
+        "refMargin": 1.004566193,
+        "class": "confident"
+       },
+       {
+        "prompt": 8,
+        "pos": 47,
+        "refToken": 9505,
+        "quantToken": 1975,
+        "refTokenLabel": 9505,
+        "refMargin": 0.828874588,
+        "class": "confident"
+       },
+       {
+        "prompt": 15,
+        "pos": 42,
+        "refToken": 496,
+        "quantToken": 13508,
+        "refTokenLabel": 496,
+        "refMargin": 0.9976949692,
+        "class": "confident"
+       },
+       {
+        "prompt": 0,
+        "pos": 21,
+        "refToken": 1938,
+        "quantToken": 1672,
+        "refTokenLabel": 1938,
+        "refMargin": 0.1126022339,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 1,
+        "pos": 36,
+        "refToken": 22,
+        "quantToken": 34,
+        "refTokenLabel": 22,
+        "refMargin": 0.03343200684,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 2,
+        "pos": 25,
+        "refToken": 4655,
+        "quantToken": 4713,
+        "refTokenLabel": 4655,
+        "refMargin": 0.05313110352,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 2,
+        "pos": 27,
+        "refToken": 63908,
+        "quantToken": 22,
+        "refTokenLabel": 63908,
+        "refMargin": 0.1045360565,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 2,
+        "pos": 41,
+        "refToken": 20,
+        "quantToken": 310,
+        "refTokenLabel": 20,
+        "refMargin": 0.2900943756,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 2,
+        "pos": 52,
+        "refToken": 432,
+        "quantToken": 3080,
+        "refTokenLabel": 432,
+        "refMargin": 0.01466941833,
+        "class": "near_tie"
+       },
+       {
+        "prompt": 2,
+        "pos": 55,
+        "refToken": 342,
+        "quantToken": 787,
+        "refTokenLabel": 342,
+        "refMargin": 0.1057949066,
+        "class": "near_tie"
+       }
+      ],
+      "flipExamplesTotal": 33
+     }
+    },
+    "Q4_K_M": {
+     "quant": {
+      "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q4_K_M.gguf",
+      "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+      "bytes": 1099627808
+     },
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "force"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "metrics": {
+      "positions": 1024,
+      "k": 32,
+      "marginThreshold": 0.6931471805599453,
+      "top1Agreement": {
+       "agree": 939,
+       "total": 1024,
+       "rate": 0.9169921875
+      },
+      "kld": {
+       "method": "coarsened lumped-tail lower bound: KLD(p\u0303||q\u0303) <= KLD(p||q); exact when k == vocab",
+       "mean": 0.04217138082942611,
+       "median": 0.008052041650442862,
+       "p95": 0.19378305159720807,
+       "max": 1.2616984039170367,
+       "infinite": 0,
+       "meanRefTailMass": 0.0015828135380294207,
+       "meanQuantTailMass": 0.001820233927277364
+      },
+      "flips": {
+       "total": 85,
+       "nearTie": 65,
+       "confident": 20,
+       "nearTieRate": 0.7647058823529411,
+       "confidentRateOfPositions": 0.01953125
+      },
+      "meanRefLogprob": {
+       "quant": -0.28903590059510953,
+       "ref": -0.23349551444019917
+      },
+      "refMargin": {
+       "threshold": 0.6931471805599453,
+       "thresholdRule": "near-tie when ref margin < threshold (ln(p1/p2) in nats); default ln 2",
+       "count": 1024,
+       "mean": 5.240338827431426,
+       "median": 3.198524475,
+       "p05": 0.19361286166,
+       "p25": 1.20035791425,
+       "p75": 8.9185414315,
+       "p95": 14.581386661499998,
+       "min": 0.01082420349,
+       "max": 21.36902237,
+       "fractionBelowThreshold": 0.14453125
+      },
+      "perPrompt": [
+       {
+        "prompt": 0,
+        "label": "p0",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 59,
+         "total": 64,
+         "rate": 0.921875
+        },
+        "meanKld": 0.05225498699190479,
+        "maxKld": 0.44853622966571677,
+        "flips": {
+         "total": 5,
+         "nearTie": 2,
+         "confident": 3
+        },
+        "meanRefLogprob": -0.3110874433684048,
+        "meanRefTop1Logprob": -0.2249037940369648,
+        "firstFlip": 17
+       },
+       {
+        "prompt": 1,
+        "label": "p1",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 62,
+         "total": 64,
+         "rate": 0.96875
+        },
+        "meanKld": 0.019320407785052805,
+        "maxKld": 0.29031038775940693,
+        "flips": {
+         "total": 2,
+         "nearTie": 1,
+         "confident": 1
+        },
+        "meanRefLogprob": -0.10419879335223703,
+        "meanRefTop1Logprob": -0.08781482813964583,
+        "firstFlip": 36
+       },
+       {
+        "prompt": 2,
+        "label": "p2",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 55,
+         "total": 64,
+         "rate": 0.859375
+        },
+        "meanKld": 0.06585213054288702,
+        "maxKld": 1.0624470863417241,
+        "flips": {
+         "total": 9,
+         "nearTie": 8,
+         "confident": 1
+        },
+        "meanRefLogprob": -0.3318888745225679,
+        "meanRefTop1Logprob": -0.23302174563739958,
+        "firstFlip": 14
+       },
+       {
+        "prompt": 3,
+        "label": "p3",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 53,
+         "total": 64,
+         "rate": 0.828125
+        },
+        "meanKld": 0.06112225804787858,
+        "maxKld": 0.45735235080035835,
+        "flips": {
+         "total": 11,
+         "nearTie": 9,
+         "confident": 2
+        },
+        "meanRefLogprob": -0.3946815904288302,
+        "meanRefTop1Logprob": -0.2504258454260616,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 4,
+        "label": "p4",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 59,
+         "total": 64,
+         "rate": 0.921875
+        },
+        "meanKld": 0.053199199179741814,
+        "maxKld": 0.35655666447576784,
+        "flips": {
+         "total": 5,
+         "nearTie": 2,
+         "confident": 3
+        },
+        "meanRefLogprob": -0.28403760988496685,
+        "meanRefTop1Logprob": -0.24462653400056855,
+        "firstFlip": 9
+       },
+       {
+        "prompt": 5,
+        "label": "p5",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 59,
+         "total": 64,
+         "rate": 0.921875
+        },
+        "meanKld": 0.06626035149902768,
+        "maxKld": 1.2616984039170367,
+        "flips": {
+         "total": 5,
+         "nearTie": 3,
+         "confident": 2
+        },
+        "meanRefLogprob": -0.4236641844667939,
+        "meanRefTop1Logprob": -0.28961630554847895,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 6,
+        "label": "p6",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 59,
+         "total": 64,
+         "rate": 0.921875
+        },
+        "meanKld": 0.0318659285372138,
+        "maxKld": 0.22046587956548133,
+        "flips": {
+         "total": 5,
+         "nearTie": 4,
+         "confident": 1
+        },
+        "meanRefLogprob": -0.28490903125912004,
+        "meanRefTop1Logprob": -0.26423895211190973,
+        "firstFlip": 32
+       },
+       {
+        "prompt": 7,
+        "label": "p7",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 57,
+         "total": 64,
+         "rate": 0.890625
+        },
+        "meanKld": 0.04376126850475349,
+        "maxKld": 0.2869000772271068,
+        "flips": {
+         "total": 7,
+         "nearTie": 4,
+         "confident": 3
+        },
+        "meanRefLogprob": -0.2823684058159952,
+        "meanRefTop1Logprob": -0.22359739475090026,
+        "firstFlip": 8
+       },
+       {
+        "prompt": 8,
+        "label": "p8",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.015723581233619555,
+        "maxKld": 0.2494922737190699,
+        "flips": {
+         "total": 3,
+         "nearTie": 2,
+         "confident": 1
+        },
+        "meanRefLogprob": -0.17629903719449924,
+        "meanRefTop1Logprob": -0.14350933638317867,
+        "firstFlip": 22
+       },
+       {
+        "prompt": 9,
+        "label": "p9",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.044296916300099055,
+        "maxKld": 0.4182012904784601,
+        "flips": {
+         "total": 3,
+         "nearTie": 2,
+         "confident": 1
+        },
+        "meanRefLogprob": -0.27798861152757726,
+        "meanRefTop1Logprob": -0.25302478702954034,
+        "firstFlip": 30
+       },
+       {
+        "prompt": 10,
+        "label": "p10",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.03546836060083014,
+        "maxKld": 0.3892177363163361,
+        "flips": {
+         "total": 3,
+         "nearTie": 3,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.2858851191652989,
+        "meanRefTop1Logprob": -0.23546725577086014,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 11,
+        "label": "p11",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 60,
+         "total": 64,
+         "rate": 0.9375
+        },
+        "meanKld": 0.027447482431678192,
+        "maxKld": 0.16840212244817693,
+        "flips": {
+         "total": 4,
+         "nearTie": 4,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.25158278324325234,
+        "meanRefTop1Logprob": -0.2131523224189371,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 12,
+        "label": "p12",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 55,
+         "total": 64,
+         "rate": 0.859375
+        },
+        "meanKld": 0.0573273434665248,
+        "maxKld": 0.5015596352376233,
+        "flips": {
+         "total": 9,
+         "nearTie": 9,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.4029197461088966,
+        "meanRefTop1Logprob": -0.3374907850144221,
+        "firstFlip": 8
+       },
+       {
+        "prompt": 13,
+        "label": "p13",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 57,
+         "total": 64,
+         "rate": 0.890625
+        },
+        "meanKld": 0.038734706334483414,
+        "maxKld": 0.3229475076792574,
+        "flips": {
+         "total": 7,
+         "nearTie": 6,
+         "confident": 1
+        },
+        "meanRefLogprob": -0.2929617696491623,
+        "meanRefTop1Logprob": -0.25010906545235245,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 14,
+        "label": "p14",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 60,
+         "total": 64,
+         "rate": 0.9375
+        },
+        "meanKld": 0.03572991519191052,
+        "maxKld": 0.22047195135592218,
+        "flips": {
+         "total": 4,
+         "nearTie": 3,
+         "confident": 1
+        },
+        "meanRefLogprob": -0.2967876696010781,
+        "meanRefTop1Logprob": -0.27943151567457736,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 15,
+        "label": "p15",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 61,
+         "total": 64,
+         "rate": 0.953125
+        },
+        "meanKld": 0.02637725662321215,
+        "maxKld": 0.4577830414640837,
+        "flips": {
+         "total": 3,
+         "nearTie": 3,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.22331373993307152,
+        "meanRefTop1Logprob": -0.20549776364738898,
+        "firstFlip": 8
+       }
+      ],
+      "flipExamples": [
+       {
+        "prompt": 0,
+        "pos": 29,
+        "refToken": 17297,
+        "quantToken": 7844,
+        "refTokenLabel": 17297,
+        "refMargin": 1.495950699,
+        "class": "confident"
+       },
+       {
+        "prompt": 0,
+        "pos": 39,
+        "refToken": 432,
+        "quantToken": 22,
+        "refTokenLabel": 432,
+        "refMargin": 1.289524078,
+        "class": "confident"
+       },
+       {
+        "prompt": 0,
+        "pos": 63,
+        "refToken": 41176,
+        "quantToken": 597,
+        "refTokenLabel": 41176,
+        "refMargin": 0.8207702637,
+        "class": "confident"
+       },
+       {
+        "prompt": 1,
+        "pos": 63,
+        "refToken": 20,
+        "quantToken": 66971,
+        "refTokenLabel": 20,
+        "refMargin": 1.743391037,
+        "class": "confident"
+       },
+       {
+        "prompt": 2,
+        "pos": 61,
+        "refToken": 1332,
+        "quantToken": 22,
+        "refTokenLabel": 1332,
+        "refMargin": 1.010185242,
+        "class": "confident"
+       },
+       {
+        "prompt": 3,
+        "pos": 4,
+        "refToken": 4655,
+        "quantToken": 5141,
+        "refTokenLabel": 4655,
+        "refMargin": 1.187911987,
+        "class": "confident"
+       },
+       {
+        "prompt": 3,
+        "pos": 44,
+        "refToken": 10835,
+        "quantToken": 17627,
+        "refTokenLabel": 10835,
+        "refMargin": 0.8076152802,
+        "class": "confident"
+       },
+       {
+        "prompt": 4,
+        "pos": 39,
+        "refToken": 1676,
+        "quantToken": 11615,
+        "refTokenLabel": 1676,
+        "refMargin": 1.28395462,
+        "class": "confident"
+       },
+       {
+        "prompt": 4,
+        "pos": 50,
+        "refToken": 2223,
+        "quantToken": 1976,
+        "refTokenLabel": 2223,
+        "refMargin": 0.9433441162,
+        "class": "confident"
+       },
+       {
+        "prompt": 4,
+        "pos": 63,
+        "refToken": 6986,
+        "quantToken": 2675,
+        "refTokenLabel": 6986,
+        "refMargin": 1.390119553,
+        "class": "confident"
+       }
+      ],
+      "flipExamplesTotal": 85
+     }
+    },
+    "Q3_K_M": {
+     "quant": {
+      "path": "cache/gguf/LFM3-1.7B-Q3_K_M.gguf",
+      "sha256": "8473d37e24b5eb303687da902fbdaacf829e49978009b7d19a3257c21edf0c7d",
+      "bytes": 914905056
+     },
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "force"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "metrics": {
+      "positions": 1024,
+      "k": 32,
+      "marginThreshold": 0.6931471805599453,
+      "top1Agreement": {
+       "agree": 886,
+       "total": 1024,
+       "rate": 0.865234375
+      },
+      "kld": {
+       "method": "coarsened lumped-tail lower bound: KLD(p\u0303||q\u0303) <= KLD(p||q); exact when k == vocab",
+       "mean": 0.1636630656163203,
+       "median": 0.03374659427415811,
+       "p95": 0.6656635928469526,
+       "max": 4.168143898817713,
+       "infinite": 0,
+       "meanRefTailMass": 0.0015828135380294207,
+       "meanQuantTailMass": 0.0020397588270950305
+      },
+      "flips": {
+       "total": 138,
+       "nearTie": 72,
+       "confident": 66,
+       "nearTieRate": 0.5217391304347826,
+       "confidentRateOfPositions": 0.064453125
+      },
+      "meanRefLogprob": {
+       "quant": -0.410038023910301,
+       "ref": -0.23349551444019917
+      },
+      "refMargin": {
+       "threshold": 0.6931471805599453,
+       "thresholdRule": "near-tie when ref margin < threshold (ln(p1/p2) in nats); default ln 2",
+       "count": 1024,
+       "mean": 5.240338827431426,
+       "median": 3.198524475,
+       "p05": 0.19361286166,
+       "p25": 1.20035791425,
+       "p75": 8.9185414315,
+       "p95": 14.581386661499998,
+       "min": 0.01082420349,
+       "max": 21.36902237,
+       "fractionBelowThreshold": 0.14453125
+      },
+      "perPrompt": [
+       {
+        "prompt": 0,
+        "label": "p0",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 54,
+         "total": 64,
+         "rate": 0.84375
+        },
+        "meanKld": 0.27402474093912177,
+        "maxKld": 3.708254384449334,
+        "flips": {
+         "total": 10,
+         "nearTie": 3,
+         "confident": 7
+        },
+        "meanRefLogprob": -0.499762200513024,
+        "meanRefTop1Logprob": -0.2249037940369648,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 1,
+        "label": "p1",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 60,
+         "total": 64,
+         "rate": 0.9375
+        },
+        "meanKld": 0.06435141075194442,
+        "maxKld": 1.4035737563615138,
+        "flips": {
+         "total": 4,
+         "nearTie": 2,
+         "confident": 2
+        },
+        "meanRefLogprob": -0.15665080204924292,
+        "meanRefTop1Logprob": -0.08781482813964583,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 2,
+        "label": "p2",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 49,
+         "total": 64,
+         "rate": 0.765625
+        },
+        "meanKld": 0.19376474810393984,
+        "maxKld": 1.9968875797722028,
+        "flips": {
+         "total": 15,
+         "nearTie": 11,
+         "confident": 4
+        },
+        "meanRefLogprob": -0.47565700950188183,
+        "meanRefTop1Logprob": -0.23302174563739958,
+        "firstFlip": 12
+       },
+       {
+        "prompt": 3,
+        "label": "p3",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 53,
+         "total": 64,
+         "rate": 0.828125
+        },
+        "meanKld": 0.25360336814153883,
+        "maxKld": 3.2910940496082612,
+        "flips": {
+         "total": 11,
+         "nearTie": 4,
+         "confident": 7
+        },
+        "meanRefLogprob": -0.5298263113943834,
+        "meanRefTop1Logprob": -0.2504258454260616,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 4,
+        "label": "p4",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 57,
+         "total": 64,
+         "rate": 0.890625
+        },
+        "meanKld": 0.1853559691549204,
+        "maxKld": 1.1952260869748257,
+        "flips": {
+         "total": 7,
+         "nearTie": 2,
+         "confident": 5
+        },
+        "meanRefLogprob": -0.33279320866107565,
+        "meanRefTop1Logprob": -0.24462653400056855,
+        "firstFlip": 9
+       },
+       {
+        "prompt": 5,
+        "label": "p5",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 52,
+         "total": 64,
+         "rate": 0.8125
+        },
+        "meanKld": 0.250279158367964,
+        "maxKld": 4.168143898817713,
+        "flips": {
+         "total": 12,
+         "nearTie": 6,
+         "confident": 6
+        },
+        "meanRefLogprob": -0.6364964491044247,
+        "meanRefTop1Logprob": -0.28961630554847895,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 6,
+        "label": "p6",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 56,
+         "total": 64,
+         "rate": 0.875
+        },
+        "meanKld": 0.15677121597758897,
+        "maxKld": 1.3701251023964702,
+        "flips": {
+         "total": 8,
+         "nearTie": 5,
+         "confident": 3
+        },
+        "meanRefLogprob": -0.4293596050063827,
+        "meanRefTop1Logprob": -0.26423895211190973,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 7,
+        "label": "p7",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 55,
+         "total": 64,
+         "rate": 0.859375
+        },
+        "meanKld": 0.12656487649731157,
+        "maxKld": 2.0139136068069123,
+        "flips": {
+         "total": 9,
+         "nearTie": 4,
+         "confident": 5
+        },
+        "meanRefLogprob": -0.3864468859776608,
+        "meanRefTop1Logprob": -0.22359739475090026,
+        "firstFlip": 8
+       },
+       {
+        "prompt": 8,
+        "label": "p8",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 59,
+         "total": 64,
+         "rate": 0.921875
+        },
+        "meanKld": 0.11404281726306914,
+        "maxKld": 3.5237911115927285,
+        "flips": {
+         "total": 5,
+         "nearTie": 1,
+         "confident": 4
+        },
+        "meanRefLogprob": -0.25938982989684434,
+        "meanRefTop1Logprob": -0.14350933638317867,
+        "firstFlip": 9
+       },
+       {
+        "prompt": 9,
+        "label": "p9",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 58,
+         "total": 64,
+         "rate": 0.90625
+        },
+        "meanKld": 0.138458993038942,
+        "maxKld": 0.7819001999791463,
+        "flips": {
+         "total": 6,
+         "nearTie": 2,
+         "confident": 4
+        },
+        "meanRefLogprob": -0.37364496289600757,
+        "meanRefTop1Logprob": -0.25302478702954034,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 10,
+        "label": "p10",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 54,
+         "total": 64,
+         "rate": 0.84375
+        },
+        "meanKld": 0.2029960771074082,
+        "maxKld": 2.4571304155176747,
+        "flips": {
+         "total": 10,
+         "nearTie": 4,
+         "confident": 6
+        },
+        "meanRefLogprob": -0.48417760388361336,
+        "meanRefTop1Logprob": -0.23546725577086014,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 11,
+        "label": "p11",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 56,
+         "total": 64,
+         "rate": 0.875
+        },
+        "meanKld": 0.11584786042948919,
+        "maxKld": 1.1299490438628912,
+        "flips": {
+         "total": 8,
+         "nearTie": 4,
+         "confident": 4
+        },
+        "meanRefLogprob": -0.3760396479601232,
+        "meanRefTop1Logprob": -0.2131523224189371,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 12,
+        "label": "p12",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 50,
+         "total": 64,
+         "rate": 0.78125
+        },
+        "meanKld": 0.18587213620031995,
+        "maxKld": 2.531053605300655,
+        "flips": {
+         "total": 14,
+         "nearTie": 11,
+         "confident": 3
+        },
+        "meanRefLogprob": -0.5439481699055044,
+        "meanRefTop1Logprob": -0.3374907850144221,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 13,
+        "label": "p13",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 57,
+         "total": 64,
+         "rate": 0.890625
+        },
+        "meanKld": 0.11068108167817624,
+        "maxKld": 0.7685534151366871,
+        "flips": {
+         "total": 7,
+         "nearTie": 4,
+         "confident": 3
+        },
+        "meanRefLogprob": -0.34403685209322427,
+        "meanRefTop1Logprob": -0.25010906545235245,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 14,
+        "label": "p14",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 56,
+         "total": 64,
+         "rate": 0.875
+        },
+        "meanKld": 0.13354144085000214,
+        "maxKld": 1.7950271096862311,
+        "flips": {
+         "total": 8,
+         "nearTie": 5,
+         "confident": 3
+        },
+        "meanRefLogprob": -0.4166490030767824,
+        "meanRefTop1Logprob": -0.27943151567457736,
+        "firstFlip": 4
+       },
+       {
+        "prompt": 15,
+        "label": "p15",
+        "positions": 64,
+        "top1Agreement": {
+         "agree": 60,
+         "total": 64,
+         "rate": 0.9375
+        },
+        "meanKld": 0.11245315535938805,
+        "maxKld": 0.9385767902348021,
+        "flips": {
+         "total": 4,
+         "nearTie": 4,
+         "confident": 0
+        },
+        "meanRefLogprob": -0.31572984064463927,
+        "meanRefTop1Logprob": -0.20549776364738898,
+        "firstFlip": 8
+       }
+      ],
+      "flipExamples": [
+       {
+        "prompt": 0,
+        "pos": 4,
+        "refToken": 4655,
+        "quantToken": 5141,
+        "refTokenLabel": 4655,
+        "refMargin": 4.423583984,
+        "class": "confident"
+       },
+       {
+        "prompt": 0,
+        "pos": 14,
+        "refToken": 10,
+        "quantToken": 2784,
+        "refTokenLabel": 10,
+        "refMargin": 1.089002609,
+        "class": "confident"
+       },
+       {
+        "prompt": 0,
+        "pos": 15,
+        "refToken": 640,
+        "quantToken": 309,
+        "refTokenLabel": 640,
+        "refMargin": 1.066701889,
+        "class": "confident"
+       },
+       {
+        "prompt": 0,
+        "pos": 29,
+        "refToken": 17297,
+        "quantToken": 7844,
+        "refTokenLabel": 17297,
+        "refMargin": 1.495950699,
+        "class": "confident"
+       },
+       {
+        "prompt": 0,
+        "pos": 37,
+        "refToken": 3021,
+        "quantToken": 3547,
+        "refTokenLabel": 3021,
+        "refMargin": 3.638738632,
+        "class": "confident"
+       },
+       {
+        "prompt": 0,
+        "pos": 56,
+        "refToken": 8369,
+        "quantToken": 34,
+        "refTokenLabel": 8369,
+        "refMargin": 1.17206192,
+        "class": "confident"
+       },
+       {
+        "prompt": 0,
+        "pos": 63,
+        "refToken": 41176,
+        "quantToken": 597,
+        "refTokenLabel": 41176,
+        "refMargin": 0.8207702637,
+        "class": "confident"
+       },
+       {
+        "prompt": 1,
+        "pos": 4,
+        "refToken": 5551,
+        "quantToken": 22415,
+        "refTokenLabel": 5551,
+        "refMargin": 1.912910461,
+        "class": "confident"
+       },
+       {
+        "prompt": 1,
+        "pos": 63,
+        "refToken": 20,
+        "quantToken": 66971,
+        "refTokenLabel": 20,
+        "refMargin": 1.743391037,
+        "class": "confident"
+       },
+       {
+        "prompt": 2,
+        "pos": 12,
+        "refToken": 4116,
+        "quantToken": 6015,
+        "refTokenLabel": 4116,
+        "refMargin": 1.404258728,
+        "class": "confident"
+       }
+      ],
+      "flipExamplesTotal": 138
+     }
+    }
+   },
+   "kldRanking": {
+    "expectedOrder": [
+     "Q8_0",
+     "Q6_K",
+     "Q5_K_M",
+     "Q4_K_M",
+     "Q3_K_M"
+    ],
+    "observedOrder": [
+     "Q8_0",
+     "Q6_K",
+     "Q5_K_M",
+     "Q4_K_M",
+     "Q3_K_M"
+    ],
+    "holds": true,
+    "violations": []
+   }
+  }
+ ]
+}

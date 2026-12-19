@@ -288,7 +288,7 @@ A WebGPU browser demo was started and then dropped in favour of a Textual TUI: t
 - **Differences, CUDA**: the run scores against force-derived reference logits (phase 5a default); `fidelity-lfm3.json` and phase 7 used gen logits. Re-scoring this run's quant outputs against the gen logits in its own refpack (`refpack/gen.jsonl`) reproduces every CUDA number of `fidelity-lfm3.json` (chat off) and the phase 7 CUDA columns exactly; gen vs force moves top-1 by 1–3 positions and KLD by under 2.5 % (near-tie positions change class).
 - **Differences, CPU**: each backend builds its own BF16 reference; the CPU greedy continuation leaves CUDA's in 1 of 16 prompts (1010/1024 positions in the common prefix) and its logits are CPU logits. Phase 7 scored the CPU quant against the CUDA gen pack: doing that for Q4_K_M and QAD-Q4_0 against `runs/quant-check/refpack-bf16-plain` gives 968 · 0.035105 · 49/7 and 949 · 0.079799 · 54/21, the phase 7 numbers exactly.
 - Demo replay `docs/results/quant-check/tui/run-lfm3/` (1,876,923 B): recorded live with `tui ... --exit-on-done --headless` (972 s, exit 0); scope cut to `--steps 14` (224 positions per quant and backend) and agreeing positions trimmed to reference top-1 / quant top-2 (events 2,182,104 → 1,832,628 B). CUDA KLD Q8_0 0.00181, Q5_K_M 0.02164, Q4_K_M 0.0519, Q3_K_M 0.1467, QAD-Q4_0 0.1250: the first 14 positions carry more KLD than the full 64, so Q5_K_M fails `max_kld` on both backends here; outcomes equal the full run; verdict PASS, smallest Q8_0 on both, exit 0; BF16 reference tokens CPU vs CUDA 224/224. Headless replay 0.7 s.
-- Screenshots (`docs/results/quant-check/tui/`, next to the demo replay, from the demo replay at 150×40): `tui-grid.svg` 269 KB / `.png` 483 KB (mid-run during CPU scoring above the final verdict), `tui-flip` 52 / 93 KB (Q4_K_M CUDA p7 pos 8 ` Book` → ` Dead`, margin 1.697 nats), `tui-outcome` 28 / 120 KB (Q3_K_M CUDA `alarm-08`, first divergence at token 9), `tui-devices` 64 / 192 KB (Q3_K_M: 10 positions with a different quant top-1).
+- Screenshots (`docs/results/quant-check/tui/`, next to the demo replay, from the demo replay at 150×40; PNG sizes after the fix-round regeneration, SVG intermediates are local and gitignored since then): `tui-grid.png` 483 KB (mid-run during CPU scoring above the final verdict), `tui-flip.png` 93 KB (Q4_K_M CUDA p7 pos 8 ` Book` → ` Dead`, margin 1.697 nats), `tui-outcome.png` 128 KB (Q3_K_M CUDA `alarm-08`, first divergence at token 9), `tui-devices.png` 192 KB (Q3_K_M: 10 positions with a different quant top-1).
 - `python tools/qc_accept.py`: 9/10; the TUI checks pass (headless replay exit 0 = recorded, no TTY exit 2); the failing one is the stale `lfm3-cuda` receipt (phase 8 stream open issues).
 
 **Open issues**
@@ -346,4 +346,26 @@ Gaps from `runs/accept/tui-review.md` (verdict FAIL), each fixed and checked as 
 
 **Open issues**
 - The python suite failed once inside `qc_accept.py` because a commit landed mid-run (`engine provenance differs ... llamaCommit`: a fake-binary test reads this repo's HEAD); clean re-run passes. Do not commit while the suite runs.
+
+## Phase 8 summary (TUI)
+
+Review after the fix round: `runs/accept/tui-review.md`, **VERDICT: PASS**; its doc notes (old screenshot sizes, test count in `validation.md`) are fixed.
+
+**What works**
+- `run` streams typed events (`quantcheck-events/1`, `<out>/events.jsonl`, cancellable); `--backends cuda,cpu` runs the full check per backend and writes `devices.json`; `quantcheck.replay` validates and replays a recorded run without a GPU.
+- `python -m quantcheck tui`: live (same arguments and exit code as `run`) or `--replay`; grid, token strip, verdict bar, drill-downs into flips, outcome regressions and devices, export of report + receipt, `--headless --exit-on-done` for CI; without Textual or a TTY it exits 2.
+- Committed evidence: demo replay `tui/run-lfm3` (1.88 MB), live CUDA+CPU run `tui/live-lfm3` (both receipts verify, 15 hashes each), 4 PNG screenshots from `tools/qc_tui_shots.py` (README embeds `tui-grid.png`), `lfm3-cuda/` regenerated with the current `qc_logits.exe` (`verify-receipt` OK).
+- Checks: 273 Python tests (8 real-binary skipped; `test_events.py` 31, `test_tui.py` 34), 25 vitest tests + viewer build, `tools/qc_accept.py` 10/10.
+
+**Headline numbers** (LFM3-1.7B, BF16 reference, 16 prompts × 64 positions, k 32, above the measured noise floor)
+- Live CUDA+CPU run (json-extract + tool-calls): **PASS, smallest quant passing on both backends Q8_0**, exit 0 (CUDA alone Q5_K_M; CPU Q5_K_M fails on the `person-08` JSON regression). KLD CUDA / CPU: Q8_0 0.001316 / 0.001628, Q5_K_M 0.015419 / 0.015912, Q4_K_M 0.035083 / 0.034463, Q3_K_M 0.112552 / 0.115235, QAD-Q4_0 0.079854 / 0.079951. 12,924 events in 1029 s (CPU 864 s).
+- `lfm3-cuda` (5 quants, 3 presets, CUDA): KLD 0.001316 / 0.010639 / 0.015419 / 0.035083 / 0.112552, top-1 1010 / 1000 / 983 / 964 / 908 of 1024, **PASS Q5_K_M** (1,258,663,200 B).
+- Demo replay (`--steps 14`, 224 positions per quant and backend): PASS Q8_0 on both backends, BF16 reference tokens CPU vs CUDA 224/224, headless replay 0.7 s.
+
+**Known gaps**
+- Noise floor is BF16-only, so most CUDA-vs-CPU quant top-1 disagreements show as "above floor" on the devices screen; a per-quant device floor needs its own measurement.
+- CPU Q4_K_M breaks the tool-call format in `email-02`/`email-03` where CUDA passes; not investigated.
+- gen-mode streaming is per prompt (refpack and outcome progress move per prompt/case); `events.jsonl` is a progress log, not in the receipt.
+- Only the Textual headless pilot and the no-TTY path were run; no interactive Windows Terminal session.
+- The demo replay is a reduced scope (Q5_K_M fails `max_kld` there); the full events (6.9 MB) stay in `runs/`. Exporting a replay needs the run directory and the hashed files.
 

@@ -318,12 +318,14 @@ class RunState:
                                             f['prompt'], f['index']))
 
     def cases_for(self, key, kind='all'):
-        """Outcome cases of a row, regressions first."""
+        """Outcome cases of a row, regressions first; within a class, cases whose
+        generation diverged from the reference come before identical ones."""
         if kind not in CASE_FILTERS:
             raise ValueError(f'unknown case filter {kind!r}')
         items = [c for c in self.cases.get(key, []) if kind == 'all' or c['class'] == 'regression']
         presets = {p: i for i, p in enumerate(self.presets)}
-        return sorted(items, key=lambda c: (CLASS_ORDER[c['class']], presets.get(c['preset'], 99)))
+        return sorted(items, key=lambda c: (CLASS_ORDER[c['class']], c['firstDivergence'] is None,
+                                            presets.get(c['preset'], 99)))
 
     def context_of(self, pos, limit=240):
         """Reference continuation before a position (same row and prompt)."""

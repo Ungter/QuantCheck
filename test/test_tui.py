@@ -171,6 +171,22 @@ class TestRunState(Cwd, unittest.TestCase):
         regressions = self.st.cases_for(key, 'regressions')
         self.assertEqual(cases[:len(regressions)], regressions)
         self.assertTrue(regressions and all(c['class'] == 'regression' for c in regressions))
+        mixed = 0
+        for k in self.st.order:                                       # diverged before identical
+            order = [(tstate.CLASS_ORDER[c['class']], c['firstDivergence'] is None) for c in self.st.cases_for(k)]
+            self.assertEqual(order, sorted(order), k)
+            mixed += len({(cls, ident) for cls, ident in order if cls == 3}) == 2
+        self.assertTrue(mixed)
+
+    def test_verdict_bar_names_each_backends_pick(self):
+        from quantcheck.tui import render as R
+        v = self.evs[-1]
+        text = plain(R.verdict_bar(self.st, True))
+        self.assertIn('passing on every backend Q8_0', text)
+        for b, x in v['backends'].items():
+            self.assertIn(f"{b} PASS ({x['smallestQuant']})", text)
+        one = plain(R.verdict_bar(folded(single_backend(self.evs)), True))
+        self.assertNotIn('every backend', one)
 
     def test_context_and_token_text(self):
         f = self.st.flips_for(('Q3_K_M', 'cuda'))[0]

@@ -375,12 +375,15 @@ def verdict_bar(state, finished, failure=None):
         t.append(name or '?', style=f'bold {GREEN}')
         t.append(f' ({fmt_bytes(state.smallest_bytes())})', style=MUTED)
         passing = [q for q, r in v['quants'].items() if r['passed']]
-        t.append(f"  ·  passing {', '.join(passing)}", style=MUTED)
+        where = ' on every backend' if v['backends'] else ''
+        t.append(f"  ·  passing{where} {', '.join(passing)}", style=MUTED)
     else:
         t.append(' FAIL ', style='bold #ffffff on #da3633')
         t.append('  no quant meets every threshold', style=RED)
     if v['backends']:
+        # each backend's own verdict and smallest passing quant: why the combined pick can differ
         per = ', '.join(f"{b} {'PASS' if x['passed'] else ('FAIL' if x['passed'] is False else '—')}"
+                        + (f" ({x['smallestQuant']})" if x.get('smallestQuant') else '')
                         for b, x in v['backends'].items())
         t.append(f'  ·  {per}', style=MUTED)
     t.append(f"   exit {v['exitCode']}", style='bold')

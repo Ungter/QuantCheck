@@ -175,6 +175,7 @@ class DevicesScreen(Screen):
         yield DataTable(id='devq', cursor_type='row')
         yield Static(id='subtitle', classes='hint')
         yield DataTable(id='devpos', cursor_type='row')
+        yield Static('↑↓ quant: its positions below · esc back', classes='hint')
         yield Footer()
 
     def on_mount(self):

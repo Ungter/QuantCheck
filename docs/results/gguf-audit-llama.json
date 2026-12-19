@@ -1,0 +1,11 @@
+{
+ "positions": 96,
+ "prompts": 4,
+ "steps": 24,
+ "violations": 0,
+ "pickMismatches": 0,
+ "maxBoundUse": 0.1197,
+ "meanSurvivors": 3.34375,
+ "fallbacks": 0,
+ "seedChanged": 1
+}

@@ -1,0 +1,20 @@
+{
+ "positions": 384,
+ "v": 128000,
+ "d": 2048,
+ "bits": 6,
+ "reference": "NumPy emulation of llama.cpp e922afc quantize_row_q8_K_ref + ggml_vec_dot_q6_K_q8_K_generic",
+ "certificateInput": "Q8_K-reconstructed xhat = d*[b]*qs (the vector the kernel scores)",
+ "violations": 0,
+ "mismatches": 0,
+ "seedErrorsRescued": 7,
+ "meanRowsRescored": 4.330729166666667,
+ "fallbacks": 0,
+ "worstBoundUse": 0.13458843733115952,
+ "maxXhatNormGap": 2.2936541942485253,
+ "nativeCrossCheck": {
+  "checked": 8,
+  "argmaxAgree": 8,
+  "maxAbsDiff": 1.9073486328125e-06
+ }
+}

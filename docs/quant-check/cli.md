@@ -147,6 +147,16 @@ the receipt, and recomputes each workload's canonical case hash. Exit 0 when eve
 receipt are resolved against `--root` (default: current directory), so run it
 from the repo root (models in `cache/`, refpack in `runs/`, binary in `build/bin`).
 
+### `tui` — interactive terminal UI
+
+```
+python -m quantcheck tui <run arguments>            # live
+python -m quantcheck tui --replay <run dir> [--speed N]   # recorded run, no GPU
+```
+
+Same arguments and exit code as `run`; needs Textual and a terminal (exit 2
+otherwise). See [tui.md](tui.md).
+
 ## Thresholds
 
 `quantcheck.toml` (repo root) or any `.toml`/`.json` given with `--config`:

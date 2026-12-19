@@ -1,0 +1,660 @@
+{
+ "format": "quantcheck-receipt/1",
+ "createdUtc": "2026-12-19T15:08:22Z",
+ "model": {
+  "name": "LiquidAI/LFM3-1.7B",
+  "repo": "LiquidAI/LFM3-1.7B-GGUF",
+  "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2"
+ },
+ "models": [
+  {
+   "role": "reference",
+   "name": "BF16",
+   "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-BF16.gguf",
+   "sha256": "39158a79f56edb85e0c4252ce6447b8d7883ef82ffedd02f0cda7c84da5e9f68",
+   "bytes": 3466626336
+  },
+  {
+   "role": "quant",
+   "name": "Q8_0",
+   "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q8_0.gguf",
+   "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
+   "bytes": 1846238496
+  },
+  {
+   "role": "quant",
+   "name": "Q6_K",
+   "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q6_K.gguf",
+   "sha256": "54e1bd947c77167823d45bf495f1c3e2d226ca7fb242f83cfa141ee3a6ab55c6",
+   "bytes": 1427638304
+  },
+  {
+   "role": "quant",
+   "name": "Q5_K_M",
+   "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q5_K_M.gguf",
+   "sha256": "41e51fb0be5f472d323055f2734d986d5a2429570973508fa6322f3f07f6d7f3",
+   "bytes": 1258663200
+  },
+  {
+   "role": "quant",
+   "name": "Q4_K_M",
+   "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q4_K_M.gguf",
+   "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+   "bytes": 1099627808
+  },
+  {
+   "role": "quant",
+   "name": "Q3_K_M",
+   "path": "cache/gguf/LFM3-1.7B-Q3_K_M.gguf",
+   "sha256": "8473d37e24b5eb303687da902fbdaacf829e49978009b7d19a3257c21edf0c7d",
+   "bytes": 914905056
+  }
+ ],
+ "workloads": [
+  {
+   "kind": "prompts",
+   "name": "lfm3_prompts.json",
+   "path": "tools/lfm3_prompts.json",
+   "fileSha256": "c28177565c9ee1016422e2341afd3fd2f4ed331adf80b77cdc26790ddb89df05",
+   "contentSha256": "1e4ecb63c8bee390a18c1f082933c9d59ff279c63dfe174b001ff68ff8f3ec5a"
+  },
+  {
+   "kind": "workload",
+   "name": "qa-exact",
+   "path": "workloads/qa-exact.jsonl",
+   "fileSha256": "56063dd1f854c316b124a1c99c0295844ebb703ba77a335124311cffe30c9690",
+   "contentSha256": "34a0a039ab903968e09bba2a50fab645e57fdfff7a0261d48a500ab50bdc0f79",
+   "promptsSha256": "93dfff1e9926030ff0fe5b58d405a80ecdda8221ceaad7eced2845c8541331f3",
+   "caseCount": 61
+  },
+  {
+   "kind": "workload",
+   "name": "json-extract",
+   "path": "workloads/json-extract.jsonl",
+   "fileSha256": "186357ad49bafac23a5881b213c3cf3f28ce43ff1e8872fa7bdd2ff2bc1eeda7",
+   "contentSha256": "6d73906756f8077ba33d0621e6782065246b919adfd4b2b83205b2dd3f6aaee9",
+   "promptsSha256": "3ee69bd77f4a4073e7ed70b1f2d3a661270bcad27ca78b5c39100d687dd7524c",
+   "caseCount": 53
+  },
+  {
+   "kind": "workload",
+   "name": "tool-calls",
+   "path": "workloads/tool-calls.jsonl",
+   "fileSha256": "e928da116c2e4ed51a37cffec4cc9eeb9a0864ffdb825f26d836207756adb4b1",
+   "contentSha256": "b87f98e0579c1c1d132f1619dc6cb0d7776dad2928b2ef5b40240eb3c8c22248",
+   "promptsSha256": "d36f184d2d1b49e22b066e1d48558f9b58e2ea570ce8d78e271bc69cb4ea00f5",
+   "caseCount": 55
+  }
+ ],
+ "refpack": {
+  "dir": "runs/quant-check/lfm3-cuda/refpack",
+  "format": "quantcheck-refpack/1",
+  "manifestSha256": "37909cfee865a406b2d087b0d957f9ca08815462d6bba2fc22d2e92ac16bb251",
+  "dataFile": "data.npz",
+  "dataSha256": "8e4a0bdf0176fe3e42d5df46d9b4ab90022a3c94be18261a092dee8e4dd3094e",
+  "promptsSha256": "1e4ecb63c8bee390a18c1f082933c9d59ff279c63dfe174b001ff68ff8f3ec5a",
+  "modelSha256": "39158a79f56edb85e0c4252ce6447b8d7883ef82ffedd02f0cda7c84da5e9f68"
+ },
+ "binaries": [
+  {
+   "path": "build/bin/qc_logits.exe",
+   "sha256": "8f54ca5f5d31c8e01ddf1f7d9d8c4420d21f7fac2057974d768096db01c0637f",
+   "bytes": 91136
+  }
+ ],
+ "engine": {
+  "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+  "buildFlags": {
+   "CMAKE_CUDA_ARCHITECTURES": "86",
+   "CMAKE_GENERATOR": "Visual Studio 17 2022",
+   "GGML_CUDA": "ON"
+  },
+  "backend": "CUDA",
+  "n_gpu_layers": 99,
+  "threads": 8,
+  "threadsBatch": 8,
+  "device": "NVIDIA GeForce RTX 3080 Ti",
+  "gpu": "NVIDIA GeForce RTX 3080 Ti",
+  "driver": "621.40"
+ },
+ "environment": {
+  "os": "Windows-11-10.0.26300-SP0",
+  "system": "Windows",
+  "release": "11",
+  "machine": "AMD64",
+  "python": "3.12.2",
+  "cudaVersion": "12.8"
+ },
+ "commands": [
+  {
+   "label": "run",
+   "command": "python -m quantcheck run --models docs/results/quant-check/models.json --quants Q8_0,Q6_K,Q5_K_M,Q4_K_M,Q3_K_M --prompts tools/lfm3_prompts.json --workloads workloads/qa-exact.jsonl workloads/json-extract.jsonl workloads/tool-calls.jsonl --backend cuda --threads 8 --out runs/quant-check/lfm3-cuda --k 32 --steps 64 --gen-k 8"
+  },
+  {
+   "label": "tool: refpack gen",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-BF16.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\refpack\\prompts.gen.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\refpack\\gen.jsonl",
+    "--k",
+    "32",
+    "--steps",
+    "64"
+   ]
+  },
+  {
+   "label": "tool: force Q8_0",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "force",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q8_0.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\score-Q8_0\\prompts.force.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\score-Q8_0\\force.jsonl",
+    "--k",
+    "32"
+   ]
+  },
+  {
+   "label": "tool: force Q6_K",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "force",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q6_K.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\score-Q6_K\\prompts.force.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\score-Q6_K\\force.jsonl",
+    "--k",
+    "32"
+   ]
+  },
+  {
+   "label": "tool: force Q5_K_M",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "force",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q5_K_M.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\score-Q5_K_M\\prompts.force.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\score-Q5_K_M\\force.jsonl",
+    "--k",
+    "32"
+   ]
+  },
+  {
+   "label": "tool: force Q4_K_M",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "force",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q4_K_M.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\score-Q4_K_M\\prompts.force.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\score-Q4_K_M\\force.jsonl",
+    "--k",
+    "32"
+   ]
+  },
+  {
+   "label": "tool: force Q3_K_M",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "force",
+    "--model",
+    "cache/gguf/LFM3-1.7B-Q3_K_M.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\score-Q3_K_M\\prompts.force.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\score-Q3_K_M\\force.jsonl",
+    "--k",
+    "32"
+   ]
+  },
+  {
+   "label": "tool: gen qa-exact BF16 chat",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-BF16.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-qa-exact-BF16\\prompts.chat.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-qa-exact-BF16\\gen.chat.jsonl",
+    "--k",
+    "8",
+    "--no-bos",
+    "--stop-eog"
+   ]
+  },
+  {
+   "label": "tool: gen qa-exact Q8_0 chat",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q8_0.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-qa-exact-Q8_0\\prompts.chat.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-qa-exact-Q8_0\\gen.chat.jsonl",
+    "--k",
+    "8",
+    "--no-bos",
+    "--stop-eog"
+   ]
+  },
+  {
+   "label": "tool: gen qa-exact Q6_K chat",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q6_K.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-qa-exact-Q6_K\\prompts.chat.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-qa-exact-Q6_K\\gen.chat.jsonl",
+    "--k",
+    "8",
+    "--no-bos",
+    "--stop-eog"
+   ]
+  },
+  {
+   "label": "tool: gen qa-exact Q5_K_M chat",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q5_K_M.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-qa-exact-Q5_K_M\\prompts.chat.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-qa-exact-Q5_K_M\\gen.chat.jsonl",
+    "--k",
+    "8",
+    "--no-bos",
+    "--stop-eog"
+   ]
+  },
+  {
+   "label": "tool: gen qa-exact Q4_K_M chat",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q4_K_M.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-qa-exact-Q4_K_M\\prompts.chat.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-qa-exact-Q4_K_M\\gen.chat.jsonl",
+    "--k",
+    "8",
+    "--no-bos",
+    "--stop-eog"
+   ]
+  },
+  {
+   "label": "tool: gen qa-exact Q3_K_M chat",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/LFM3-1.7B-Q3_K_M.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-qa-exact-Q3_K_M\\prompts.chat.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-qa-exact-Q3_K_M\\gen.chat.jsonl",
+    "--k",
+    "8",
+    "--no-bos",
+    "--stop-eog"
+   ]
+  },
+  {
+   "label": "tool: gen json-extract BF16 chat",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-BF16.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-json-extract-BF16\\prompts.chat.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-json-extract-BF16\\gen.chat.jsonl",
+    "--k",
+    "8",
+    "--no-bos",
+    "--stop-eog"
+   ]
+  },
+  {
+   "label": "tool: gen json-extract Q8_0 chat",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q8_0.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-json-extract-Q8_0\\prompts.chat.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-json-extract-Q8_0\\gen.chat.jsonl",
+    "--k",
+    "8",
+    "--no-bos",
+    "--stop-eog"
+   ]
+  },
+  {
+   "label": "tool: gen json-extract Q6_K chat",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q6_K.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-json-extract-Q6_K\\prompts.chat.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-json-extract-Q6_K\\gen.chat.jsonl",
+    "--k",
+    "8",
+    "--no-bos",
+    "--stop-eog"
+   ]
+  },
+  {
+   "label": "tool: gen json-extract Q5_K_M chat",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q5_K_M.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-json-extract-Q5_K_M\\prompts.chat.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-json-extract-Q5_K_M\\gen.chat.jsonl",
+    "--k",
+    "8",
+    "--no-bos",
+    "--stop-eog"
+   ]
+  },
+  {
+   "label": "tool: gen json-extract Q4_K_M chat",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q4_K_M.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-json-extract-Q4_K_M\\prompts.chat.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-json-extract-Q4_K_M\\gen.chat.jsonl",
+    "--k",
+    "8",
+    "--no-bos",
+    "--stop-eog"
+   ]
+  },
+  {
+   "label": "tool: gen json-extract Q3_K_M chat",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/LFM3-1.7B-Q3_K_M.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-json-extract-Q3_K_M\\prompts.chat.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-json-extract-Q3_K_M\\gen.chat.jsonl",
+    "--k",
+    "8",
+    "--no-bos",
+    "--stop-eog"
+   ]
+  },
+  {
+   "label": "tool: gen tool-calls BF16 chat",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-BF16.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-tool-calls-BF16\\prompts.chat.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-tool-calls-BF16\\gen.chat.jsonl",
+    "--k",
+    "8",
+    "--no-bos",
+    "--stop-eog"
+   ]
+  },
+  {
+   "label": "tool: gen tool-calls Q8_0 chat",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q8_0.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-tool-calls-Q8_0\\prompts.chat.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-tool-calls-Q8_0\\gen.chat.jsonl",
+    "--k",
+    "8",
+    "--no-bos",
+    "--stop-eog"
+   ]
+  },
+  {
+   "label": "tool: gen tool-calls Q6_K chat",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q6_K.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-tool-calls-Q6_K\\prompts.chat.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-tool-calls-Q6_K\\gen.chat.jsonl",
+    "--k",
+    "8",
+    "--no-bos",
+    "--stop-eog"
+   ]
+  },
+  {
+   "label": "tool: gen tool-calls Q5_K_M chat",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q5_K_M.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-tool-calls-Q5_K_M\\prompts.chat.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-tool-calls-Q5_K_M\\gen.chat.jsonl",
+    "--k",
+    "8",
+    "--no-bos",
+    "--stop-eog"
+   ]
+  },
+  {
+   "label": "tool: gen tool-calls Q4_K_M chat",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q4_K_M.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-tool-calls-Q4_K_M\\prompts.chat.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-tool-calls-Q4_K_M\\gen.chat.jsonl",
+    "--k",
+    "8",
+    "--no-bos",
+    "--stop-eog"
+   ]
+  },
+  {
+   "label": "tool: gen tool-calls Q3_K_M chat",
+   "env": {
+    "QC_THREADS": "8",
+    "QC_NGL": "99"
+   },
+   "argv": [
+    "build/bin/qc_logits.exe",
+    "--mode",
+    "gen",
+    "--model",
+    "cache/gguf/LFM3-1.7B-Q3_K_M.gguf",
+    "--prompts",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-tool-calls-Q3_K_M\\prompts.chat.json",
+    "--out",
+    "runs\\quant-check\\lfm3-cuda\\work\\gen-tool-calls-Q3_K_M\\gen.chat.jsonl",
+    "--k",
+    "8",
+    "--no-bos",
+    "--stop-eog"
+   ]
+  },
+  {
+   "label": "report",
+   "command": "python -m quantcheck report --run runs/quant-check/lfm3-cuda --config quantcheck.toml --out docs/results/quant-check/lfm3-cuda/report.json --html docs/results/quant-check/lfm3-cuda/report.html --receipt docs/results/quant-check/lfm3-cuda/receipt.json"
+  },
+  {
+   "label": "verify-receipt",
+   "command": "python -m quantcheck verify-receipt --receipt docs/results/quant-check/lfm3-cuda/receipt.json"
+  }
+ ]
+}

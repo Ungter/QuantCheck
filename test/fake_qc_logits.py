@@ -12,6 +12,8 @@ agree with the reference and flip occasionally.
 Behaviour knobs (environment):
   FAKE_QC_VOCAB       vocabulary size (default 64)
   FAKE_QC_NOISE       logit noise added for non-reference models (default 0.6)
+  FAKE_QC_NOISE_MAP   per-model noise NAME=N,... (first NAME contained in the model path
+                      wins over FAKE_QC_NOISE; TUI fixture: Q8_0=0.15,Q3_K_M=1.5)
   FAKE_QC_ENV_NOISE   logit jitter seeded by (threads, n_gpu_layers), all models
                       (default 0): simulates thread/backend rounding
   FAKE_QC_GEN_NOISE   logit jitter applied only in gen mode (default 0): simulates
@@ -169,6 +171,18 @@ def render(argv, env):
     if k > vocab:
         return 1, f'--k {k} exceeds n_vocab {vocab}\n'
     noise = 0.0 if ('BF16' in model or env.get('FAKE_QC_REF')) else float(env.get('FAKE_QC_NOISE', DEFAULT_NOISE))
+    if noise:
+        for item in env.get('FAKE_QC_NOISE_MAP', '').split(','):
+            name, sep, value = item.partition('=')
+            if not sep:
+                continue
+            try:
+                amount = float(value)
+            except ValueError:
+                return 1, f"invalid FAKE_QC_NOISE_MAP entry '{item}': expected NAME=NUMBER\n"
+            if name.strip() and name.strip() in model:
+                noise = amount
+                break
     knobs = {}
     for name in ('FAKE_QC_ENV_NOISE', 'FAKE_QC_GEN_NOISE'):
         raw = env.get(name, '0')

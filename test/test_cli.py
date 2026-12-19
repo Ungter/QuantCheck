@@ -49,7 +49,7 @@ MINI_TMPL = (
 VOCAB = ['<pad>', '<|im_end|>', '<|startoftext|>', 'hello', '\u0120world', '\u010a']
 
 
-def write_mini_gguf(path, template=MINI_TMPL, pad=0):
+def write_mini_gguf(path, template=MINI_TMPL, pad=0, vocab=VOCAB):
     def s(x):
         b = x.encode('utf-8')
         return struct.pack('<Q', len(b)) + b
@@ -57,7 +57,7 @@ def write_mini_gguf(path, template=MINI_TMPL, pad=0):
     kvs = [
         ('general.architecture', 4, struct.pack('<I', 1)),
         ('tokenizer.chat_template', 8, s(template)),
-        ('tokenizer.ggml.tokens', 9, struct.pack('<IQ', 8, len(VOCAB)) + b''.join(s(t) for t in VOCAB)),
+        ('tokenizer.ggml.tokens', 9, struct.pack('<IQ', 8, len(vocab)) + b''.join(s(t) for t in vocab)),
         ('tokenizer.ggml.bos_token_id', 4, struct.pack('<I', 2)),
         ('tokenizer.ggml.eos_token_id', 4, struct.pack('<I', 1)),
     ]

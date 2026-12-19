@@ -1,0 +1,3 @@
+{"id": "fmt0", "prompt": "Write a word:", "max_tokens": 4, "check": {"type": "regex", "pattern": "^[a-p]"}}
+{"id": "fmt1", "prompt": "Another word:", "max_tokens": 4, "check": {"type": "regex", "pattern": "^[a-p]"}}
+{"id": "fmt2", "prompt": "One more:", "max_tokens": 4, "check": {"type": "regex", "pattern": "^[a-p]"}}

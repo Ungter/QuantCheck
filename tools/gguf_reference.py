@@ -9,6 +9,7 @@ Usage: python tools/gguf_reference.py [--gguf PATH] [--meta cache/lfm3/meta.json
 """
 import argparse
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -19,7 +20,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--gguf', default='cache/gguf/LFM3-1.7B-Q4_K_M.gguf')
     ap.add_argument('--meta', default='cache/lfm3/meta.json')
-    ap.add_argument('--bin', default='build/llama_greedy')
+    ap.add_argument('--bin', default='build/bin/llama_greedy' + ('.exe' if os.name == 'nt' else ''))
     ap.add_argument('--out', default='cache/gguf/greedy.json')
     args = ap.parse_args()
     meta = json.loads(Path(args.meta).read_text(encoding='utf-8'))

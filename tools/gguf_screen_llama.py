@@ -48,7 +48,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--gguf', default='cache/gguf/LFM3-1.7B-Q4_K_M.gguf')
     ap.add_argument('--meta', default='cache/lfm3/meta.json')
-    ap.add_argument('--bin', default='build/llama_greedy')
+    ap.add_argument('--bin', default=check.DEFAULT_BIN)
     ap.add_argument('--prompts', type=check.positive_int, default=16)
     ap.add_argument('--steps', type=check.steps_arg, default=24)
     ap.add_argument('--out', default='cache/gguf/screen_llama.json')

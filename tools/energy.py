@@ -13,6 +13,7 @@ range) are raised as ``MeterError`` with a message naming the path.
 from __future__ import annotations
 
 import statistics
+import sys
 from pathlib import Path
 
 DEFAULT_RAPL_ROOT = Path('/sys/class/powercap')
@@ -167,9 +168,11 @@ def open_meter(kind=METER_NONE, rapl_root=None):
     root = DEFAULT_RAPL_ROOT if rapl_root is None else Path(rapl_root)
     packages = find_rapl_packages(root)
     if not packages:
+        hint = (' — RAPL sysfs does not exist on Windows; the rapl meter requires Linux'
+                if sys.platform.startswith('win') else '')
         raise MeterError(
             f'no RAPL CPU-package meter found under {root} '
-            f'(expected intel-rapl*/package-* domains with energy_uj)')
+            f'(expected intel-rapl*/package-* domains with energy_uj){hint}')
     return RaplMeter(packages)
 
 

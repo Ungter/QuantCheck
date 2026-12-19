@@ -134,6 +134,15 @@ class MeterErrorTest(unittest.TestCase):
             self.assertIn('no RAPL CPU-package meter found', str(ctx.exception))
             self.assertIn('absent', str(ctx.exception))
 
+    @unittest.skipIf(sys.platform != 'win32', 'Windows-only: the default RAPL root is absent')
+    def test_windows_request_fails_with_clear_error(self):
+        with self.assertRaises(energy.MeterError) as ctx:
+            energy.open_meter('rapl')
+        msg = str(ctx.exception)
+        self.assertIn('no RAPL CPU-package meter found', msg)
+        self.assertIn('Windows', msg)
+        self.assertIn('requires Linux', msg)
+
     def test_permission_denied_is_reported(self):
         with mock.patch.object(Path, 'read_text',
                                side_effect=PermissionError(13, 'Permission denied')):

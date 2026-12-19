@@ -208,6 +208,43 @@ class TestRunState(Cwd, unittest.TestCase):
             self.assertEqual(d['kldWithinFloor'], d['deltaKld'] <= 1e-4)
         self.assertIsNone(folded(single_backend(self.evs)).devices())
 
+    def test_trim_tops_keeps_what_the_tui_shows(self):
+        trimmed = replay.trim_tops(self.evs)
+        self.assertEqual(replay.parse_events(replay.dump_events(trimmed)), trimmed)
+        self.assertLess(len(replay.dump_events(trimmed)), len(replay.dump_events(self.evs)))
+        st = folded(trimmed)
+        for key, row in self.st.rows.items():
+            other = st.rows[key]
+            self.assertEqual((other.summary, other.positions, other.agree, other.near, other.confident,
+                              other.regressions, other.passed, other.failures),
+                             (row.summary, row.positions, row.agree, row.near, row.confident,
+                              row.regressions, row.passed, row.failures))
+            self.assertEqual(st.flips_for(key), self.st.flips_for(key))       # flips keep their top-5
+            self.assertEqual(st.cases_for(key), self.st.cases_for(key))
+            for prompt in self.st.prompts_of(key):
+                self.assertEqual([tstate.token_text(p) for p in st.positions_of(key, prompt)],
+                                 [tstate.token_text(p) for p in self.st.positions_of(key, prompt)])
+        floor = {'flipMaxMargin': 0.18, 'kldMeanMax': 1e-4}
+        self.assertEqual(st.devices(floor), self.st.devices(floor))           # quant top-2 kept
+        self.assertEqual(st.verdict, self.st.verdict)
+        agree = [e for e in trimmed if e['type'] == 'position' and e['flip'] is None
+                 and e['token'] == e['refToken'] == e['quantToken']]
+        self.assertTrue(agree)
+        self.assertTrue(all(len(e['refTop']['ids']) == 1 and len(e['quantTop']['logprobs']) == 2
+                            for e in agree))
+        with self.assertRaises(events.EventError):
+            replay.trim_tops(self.evs, quant_keep=1)
+
+    def test_gate_text_lists_only_the_run_presets(self):
+        from quantcheck.tui import render as R
+        thr = dict(self.st.thresholds, maxOutcomeRegressions={
+            'default': 0, 'presets': {'qa-exact': 8, 'format-regex': 0, 'tool-calls': 3}})
+        self.st.start = dict(self.st.start, thresholds=thr)
+        text = R.thresholds_text(self.st).plain
+        self.assertIn('regressions ≤ 0 (qa-exact ≤ 8)', text)
+        self.assertNotIn('tool-calls', text)                          # not a preset of this run
+        self.assertNotIn('format-regex ≤', text)                      # same as the default
+
     def test_exit_codes_and_order(self):
         self.assertEqual(folded(failing(self.evs)).exit_code, 1)
         st = folded(variant(self.evs, error_at=40))
@@ -457,6 +494,17 @@ class TestApp(Cwd, unittest.IsolatedAsyncioTestCase):
             self.assertEqual([str(s.style) for s in strip.spans],
                              [R.FLIP_STYLE[p['flip']] for p in positions])   # agree / near-tie / confident
             self.assertIn('fails:', text)
+            # every prompt of the row on one line: marker, label, confident and near-tie counts
+            lines = text.splitlines()
+            head = next(i for i, ln in enumerate(lines) if 'conf near  continuation' in ln)
+            prompts = app.state.prompts_of(key)
+            for p, line in zip(prompts, lines[head + 1:head + 1 + len(prompts)]):
+                pos = app.state.positions_of(key, p)
+                self.assertEqual(line.startswith('▶'), p == prompt)
+                self.assertEqual(line.replace('▶', '').split()[:3],
+                                 [app.state.labels[p], str(sum(x['flip'] == 'confident' for x in pos)),
+                                  str(sum(x['flip'] == 'near_tie' for x in pos))])
+                self.assertIn(R.token_strip(pos).plain.strip()[:20], line)
             await pilot.press('tab')
             self.assertEqual(app.focused.id, 'strip')
             await pilot.press('right')
@@ -729,7 +777,7 @@ class TestTuiCli(Cwd, unittest.TestCase):
                 (write_events(self.dir / 'fail.jsonl', failing(evs)), 1),
                 (write_events(self.dir / 'error.jsonl', variant(evs, error_at=50)), 2))
 
-        def headless(app):
+        def headless(app, **kw):
             quiet(app).run(headless=True, size=(100, 30))
 
         with mock.patch.object(tui, '_has_tty', return_value=True), \
@@ -738,6 +786,60 @@ class TestTuiCli(Cwd, unittest.TestCase):
             for path, code in runs:
                 got, out, err = tc.run_cli(['tui', '--replay', str(path), '--speed', '0', '--exit-on-done'])
                 self.assertEqual(got, code, err)
+
+    @unittest.skipUnless(HAVE_TEXTUAL, 'textual not installed')
+    def test_headless_needs_no_tty(self):
+        evs = fixture_events()
+        runs = ((FIXTURE.parent, 0, 'PASS, smallest passing quant Q8_0 (cuda PASS, cpu PASS)'),
+                (write_events(self.dir / 'fail.jsonl', failing(evs)), 1, 'FAIL'),
+                (write_events(self.dir / 'error.jsonl', variant(evs, error_at=50)), 2,
+                 'ended without a verdict (qc_logits exited with code 3)'))
+        real = tui._run_app
+        seen = []
+
+        def run(app, headless=False):
+            seen.append((headless, app.source.speed, app.opts['exitHold']))
+            real(quiet(app), headless=headless)
+
+        with mock.patch.object(tui, '_run_app', side_effect=run):            # stdout is not a TTY here
+            for path, code, text in runs:
+                got, out, err = tc.run_cli(['tui', '--replay', str(path), '--exit-on-done', '--headless'])
+                self.assertEqual(got, code, err)
+                self.assertIn(f'tui replay: {text}', out)
+                self.assertIn(f'exit {code}', out)
+            self.assertEqual(seen, [(True, None, 0)] * 3)                     # no pauses, no hold
+            got, out, err = tc.run_cli(['tui', '--replay', str(FIXTURE), '--headless'])
+            self.assertEqual(got, 2)
+            self.assertIn('--headless needs --exit-on-done', err)
+            self.assertEqual(len(seen), 3)
+        res = subprocess.run([sys.executable, '-m', 'quantcheck', 'tui', '--replay', 'test/fixtures/tui',
+                              '--exit-on-done', '--headless'], cwd=ROOT, capture_output=True, text=True,
+                             encoding='ascii', timeout=120)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn('tui replay: PASS, smallest passing quant Q8_0', res.stdout)
+
+    @unittest.skipUnless(HAVE_TEXTUAL, 'textual not installed')
+    def test_replay_finds_the_noise_floor_shipped_with_it(self):
+        evs = [dict(e) for e in fixture_events()]
+        evs[0] = dict(evs[0], provenance=dict(evs[0]['provenance'],
+                                              noiseFloor='runs/elsewhere/noise-floor.json'))
+        run = self.dir / 'replay'
+        run.mkdir()
+        write_events(run / events.EVENTS_FILE, evs)
+        argv = ['tui', '--replay', str(run)]
+        args = cli.build_parser().parse_args(argv)
+        _, opts = tui._replay_options(args, argv)
+        self.assertIsNone(opts['noiseFloor'])
+        self.assertIn('runs/elsewhere/noise-floor.json not found', opts['noiseNote'])
+        floor = {'format': 'quantcheck-noise/1',
+                 'floor': {'kldMeanMax': 1e-4, 'kldMaxMax': 0.01, 'flipMaxMargin': 0.18,
+                           'confidentFlipRateMax': 0.0, 'marginThreshold': 0.693},
+                 'configs': [{'label': 'cpu-t8', 'kld': {}, 'flips': {}, 'top1Agreement': {}}]}
+        (run / 'noise-floor.json').write_text(json.dumps(floor), encoding='utf-8')
+        _, opts = tui._replay_options(args, argv)
+        self.assertEqual(opts['noiseFloor']['floor']['flipMaxMargin'], 0.18)
+        self.assertEqual(opts['noiseFloorPath'], (run / 'noise-floor.json').as_posix())
+        self.assertIsNone(opts['noiseNote'])
 
 
 if __name__ == '__main__':

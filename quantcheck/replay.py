@@ -69,6 +69,30 @@ def load_events(path):
     return parse_events(text, str(path))
 
 
+def dump_events(events):
+    """Events -> events.jsonl text (the same encoding as events.EventsWriter)."""
+    return ''.join(json.dumps(ev, ensure_ascii=False, separators=(',', ':'), allow_nan=False) + '\n'
+                   for ev in events)
+
+
+def trim_tops(events, ref_keep=1, quant_keep=2):
+    """Smaller copy of a recorded run for a committed demo replay: positions where
+    forced token, reference top-1 and quant top-1 agree keep only the first
+    `ref_keep` / `quant_keep` entries of refTop / quantTop (quant top-2 is what the
+    device view's quant margin needs); flips and every other field stay as recorded,
+    so the grid, summaries, flips and verdict of the replay are unchanged."""
+    if not (1 <= ref_keep and 2 <= quant_keep):
+        raise EventError('trim_tops keeps at least the reference top-1 and the quant top-2')
+    out = []
+    for ev in check_sequence(list(events)):
+        if ev['type'] == 'position' and ev['flip'] is None \
+                and ev['token'] == ev['refToken'] == ev['quantToken']:
+            ev = dict(ev, refTop={k: v[:ref_keep] for k, v in ev['refTop'].items()},
+                      quantTop={k: v[:quant_keep] for k, v in ev['quantTop'].items()})
+        out.append(ev)
+    return check_sequence(out)
+
+
 def replay(source, *, speed=1.0, max_delay=None, sleep=time.sleep):
     """Yield the events of a recorded run with their timing.
 

@@ -298,7 +298,9 @@ def thresholds_text(state):
     reg = thr.get('maxOutcomeRegressions') or {}
     presets = reg.get('presets') or {}
     if reg.get('default') is not None or presets:
-        extra = ', '.join(f'{k} ≤ {v}' for k, v in presets.items())
+        # only the run's presets whose limit differs from the default
+        extra = ', '.join(f'{k} ≤ {v}' for k, v in presets.items()
+                          if (not state.presets or k in state.presets) and v != reg.get('default'))
         base = f"regressions ≤ {reg['default']}" if reg.get('default') is not None else 'regressions'
         parts.append(base + (f' ({extra})' if extra else ''))
     if thr.get('requireTemplateMatch'):
@@ -443,6 +445,27 @@ def token_strip(positions):
             text = f"⟨{p['token']}⟩"
         t.append(text, style=FLIP_STYLE[p['flip']])
     return t
+
+
+def prompt_overview(items):
+    """Every prompt of the selected row on one line each: confident and near-tie
+    counts, then its continuation cut at the edge. items = [(label, positions,
+    is_current)]."""
+    width = max((len(label) for label, _, _ in items), default=2)
+    head = Text(f"  {'prompt':<{width}}  conf near  continuation", style=MUTED, no_wrap=True,
+                overflow='ellipsis')
+    lines = [head]
+    for label, positions, current in items:
+        conf = sum(1 for p in positions if p['flip'] == 'confident')
+        near = sum(1 for p in positions if p['flip'] == 'near_tie')
+        t = Text(no_wrap=True, overflow='ellipsis')
+        t.append('▶ ' if current else '  ', style=f'bold {BLUE}')
+        t.append(f'{label:<{width}}  ', style='bold' if current else MUTED)
+        t.append(f'{conf:>4}', style=f'bold {RED}' if conf else MUTED)
+        t.append(f'{near:>5}  ', style=AMBER if near else MUTED)
+        t.append_text(token_strip(positions))
+        lines.append(t)
+    return Group(*lines)
 
 
 # --------------------------------------------------------------- drill-down

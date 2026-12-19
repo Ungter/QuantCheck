@@ -959,6 +959,9 @@ def build_parser():
                    help='quit by itself when the run or replay ends (scripted demos)')
     p.add_argument('--export-dir', default=None, metavar='DIR',
                    help='where e writes report.json, report.html and receipt.json (default <run>/export)')
+    p.add_argument('--headless', action='store_true',
+                   help='no screen and no TTY needed (smoke tests, CI); needs --exit-on-done, prints the '
+                        'verdict line; a replay then runs without pauses unless --speed is given')
 
 
     p = sub.add_parser('noise', help='measure the reference-vs-reference noise floor')

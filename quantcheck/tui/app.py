@@ -274,6 +274,11 @@ class QuantCheckApp(App):
             parts.append(R.strip_title(row, self.state.labels.get(prompt, f'p{prompt}'),
                                        prompts.index(prompt), len(prompts), positions))
             parts.append(R.token_strip(positions))
+            if len(prompts) > 1:
+                parts.append(Text(''))
+                parts.append(R.prompt_overview(
+                    [(self.state.labels.get(p, f'p{p}'), self.state.positions_of(key, p), p == prompt)
+                     for p in prompts]))
         strip.update(Group(*parts))
 
     def step_prompt(self, delta):

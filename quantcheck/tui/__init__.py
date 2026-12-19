@@ -10,11 +10,13 @@ import math
 import sys
 from pathlib import Path
 
-TUI_FLAGS = {'--replay': True, '--speed': True, '--exit-on-done': False, '--export-dir': True}
+TUI_FLAGS = {'--replay': True, '--speed': True, '--exit-on-done': False, '--export-dir': True,
+             '--headless': False}
 REPLAY_FLAGS = set(TUI_FLAGS) | {'--noise-floor'}
 REPLAY_SPEED = 1.0       # --replay default: recorded timing
 RERUN_SPEED = 10.0       # r after a live run
 EXIT_HOLD = 1.5          # seconds the final screen stays up with --exit-on-done
+HEADLESS_SIZE = (160, 48)
 
 
 def textual_available():
@@ -29,8 +31,32 @@ def _has_tty():
     return all(bool(getattr(s, 'isatty', None)) and s.isatty() for s in (sys.stdin, sys.stdout))
 
 
-def _run_app(app):
-    app.run()
+def _run_app(app, headless=False):
+    if headless:
+        app.run(headless=True, size=HEADLESS_SIZE)
+    else:
+        app.run()
+
+
+def verdict_line(app):
+    """One ASCII line for stdout after a headless session: verdict and exit code."""
+    state, code = app.state, app.final_exit_code()
+    what = 'live run' if app.source.kind == 'live' else 'replay'
+    v = state.verdict
+    if v is None:
+        msg = (state.error or {}).get('message') or app.stream_failure or 'no verdict'
+        return f'tui {what}: ended without a verdict ({msg}), exit {code}'
+    if not v['gated']:
+        word = 'NO GATE'
+    elif v['passed']:
+        word = f"PASS, smallest passing quant {v['smallestQuant']}"
+    else:
+        word = 'FAIL, no quant meets every threshold'
+    per = ''
+    if v.get('backends'):
+        per = ' (' + ', '.join(f"{b} {'PASS' if x['passed'] else ('FAIL' if x['passed'] is False else '-')}"
+                               for b, x in v['backends'].items()) + ')'
+    return f'tui {what}: {word}{per}, exit {code}'
 
 
 def run_argv(argv):
@@ -63,7 +89,7 @@ def _replay_options(args, argv):
     extra = [a for a in argv[1:] if a.startswith('--') and a.split('=', 1)[0] not in REPLAY_FLAGS]
     if extra:
         raise cli.CliError(f'--replay plays a recorded run; it takes only --speed, --exit-on-done, '
-                           f'--export-dir and --noise-floor (got {extra[0]})')
+                           f'--headless, --export-dir and --noise-floor (got {extra[0]})')
     path = Path(args.replay)
     events_path = path / EVENTS_FILE if path.is_dir() else path
     if not events_path.is_file():
@@ -75,6 +101,9 @@ def _replay_options(args, argv):
         raise cli.CliError(f'cannot replay: {exc}') from None
     run_dir = events_path.parent
     floor_path = args.noise_floor or (evs[0].get('provenance') or {}).get('noiseFloor')
+    if not args.noise_floor and floor_path and not Path(floor_path).is_file() \
+            and (run_dir / Path(floor_path).name).is_file():
+        floor_path = (run_dir / Path(floor_path).name).as_posix()   # a copy shipped with the replay
     floor_doc, floor_note = None, None
     if args.noise_floor:
         floor_doc = cli._load_noise_floor(args.noise_floor)
@@ -87,9 +116,10 @@ def _replay_options(args, argv):
     elif floor_path:
         floor_note = f'recorded noise floor {floor_path} not found'
     start = evs[0]
+    default = None if args.headless else REPLAY_SPEED       # nobody watches a headless replay
     return evs, {
         'mode': 'replay', 'origin': events_path, 'runDir': run_dir,
-        'speed': _speed(args.speed, REPLAY_SPEED), 'rerunSpeed': _speed(args.speed, REPLAY_SPEED),
+        'speed': _speed(args.speed, default), 'rerunSpeed': _speed(args.speed, default),
         'thresholds': start.get('thresholds'), 'binary': (start.get('provenance') or {}).get('binary'),
         'noiseFloor': floor_doc, 'noiseFloorPath': floor_path if floor_doc is not None else None,
         'noiseNote': floor_note,
@@ -125,12 +155,16 @@ def cmd_tui(args, argv):
     if not textual_available():
         raise CliError('the TUI needs Textual: pip install textual (or pip install -r requirements.txt); '
                        'every other quantcheck command works without it')
-    if not _has_tty():
+    if args.headless and not args.exit_on_done:
+        raise CliError('--headless needs --exit-on-done (nothing can quit a headless session)')
+    if not args.headless and not _has_tty():
         raise CliError('the TUI needs an interactive terminal (stdin/stdout is not a TTY); for scripts '
                        'and CI use: python -m quantcheck run ... (same arguments, same exit code)')
-    source, app = build_app(args, argv)
+    source, app = build_app(args, argv, exit_hold=0 if args.headless else None)
     try:
-        _run_app(app)
+        _run_app(app, headless=args.headless)
     finally:
         source.stop(wait=True)
+    if args.headless:
+        print(verdict_line(app))
     return app.final_exit_code()

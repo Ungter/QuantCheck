@@ -36,3 +36,139 @@
 - llama.cpp's vendored cpp-httplib warns "OpenSSL not found" (HTTPS disabled there; unused by our tools).
 - RAPL energy meter is Linux-only; `--energy-meter rapl` fails closed on Windows (message names Linux sysfs).
 - Old Q4_K_M copy under `G:\fireworkswaves\cache\...` is a dangling 0-byte symlink; ignored, Q4_K_M was downloaded fresh.
+
+## Phase 2 · Reference pack + teacher-forced scorer (roadmap 1-2)
+
+**Built**
+- `tools/qc_logits.cpp` → `build/bin/qc_logits.exe` (CMake target `qc_logits`, same flags/link as `llama_greedy`). Uses the non-deprecated `llama_batch_ext` + `llama_process` API. Modes: `gen` (greedy decode per prompt) and `force` (prompt tokens + reference continuation in ONE batched decode per sequence). Flags: `--mode gen|force --model --prompts <file.json> --out <file.jsonl> [--k 32] [--steps 64] [--chat]`; `QC_THREADS` (CERTHEAD_THREADS alias) and `QC_NGL` parsed strictly as in `llama_greedy`, same stderr header. `--chat` formats the string prompt with the GGUF's own template via `llama_chat_apply_template` (chatml detection; LFM3 GGUF carries `chat_template`) and tokenizes without BOS.
+- JSONL: `header` (tool `qc_logits/1`, mode, k, chat, threads, backend, n_gpu_layers, device, n_vocab) → per prompt `prompt` line (id, `prompt_ids`, n_positions, rendered `text` when chat) → one `pos` line per position (`token`, `topk_ids`, `topk_logprobs` in nats, `lse` of the full logits, `margin`; force adds `ref_logprob`, `ref_rank`) → `end` with counts. Definitions: `logprob(i) = logits[i] - lse`, `margin = logprob(top1) - logprob(top2)` (nats), `rank = 1 + #{j: logits[j] > logits[i]}`. Non-finite logit, bad prompt file, out-of-range token id or failed decode exits 1.
+- `quantcheck/`: `engine.py` (run + strict JSONL/stderr-header validation, provenance: llama.cpp commit, CMakeCache build flags, backend, threads, GPU name, driver), `refpack.py` (`build_refpack` via gen, `load_refpack` re-verifies data sha256 and shapes), `scorer.py` (`score` via force, verifies prompt ids, reference tokens and layout against the pack), `metrics.py` (top-1 agreement, KLD lower bound, flip classes, mean reference-token logprob, per-prompt + aggregate, ranking check).
+- Pack format `quantcheck-refpack/1`: `manifest.json` (weights sha256 + bytes, `promptsSha256`, k, steps, chat, positions, tool version, llama.cpp commit + build flags, backend, threads, n_gpu_layers, GPU, driver, data sha256) + `data.npz` + raw `prompts.gen.json` / `gen.jsonl`.
+- `tools/qc_run.py`: builds the BF16 pack(s), scores the five quants, writes `docs/results/quant-check/fidelity-lfm3.json`.
+- Tests: `test/test_quantcheck.py` (40) + `test/fake_qc_logits.py` (fault injection).
+
+**How to run**
+- Build: `scripts\build_windows.cmd` (adds `qc_logits.exe`; incremental ~10 s).
+- Real run: `python tools/qc_run.py --k 32 --steps 64 --threads 8 --ngl 99 --chat both` (packs and raw force output under `runs/quant-check/`).
+- Suite: `python -m unittest discover -s test -p "test_*.py"` (116 tests, 8 skipped). Real binary: `set LLAMA_QC_BIN=build\bin\qc_logits.exe` (+ `LLAMA_QC_GGUF=<bf16.gguf>` for the 1-step smoke).
+
+**Verified** (`docs/results/quant-check/fidelity-lfm3.json`)
+- Suite on native Windows: 116 tests green (40 new for quantcheck; 8 skipped = 6 `LLAMA_GREEDY_BIN` + 2 `LLAMA_QC_BIN` real-binary checks).
+- CUDA run: `QC_NGL=99`, `QC_THREADS=8`, RTX 3080 Ti, driver 621.40, llama.cpp `e922afc6…`, build flags `GGML_CUDA=ON`, `CMAKE_CUDA_ARCHITECTURES=86`, VS 2022 generator. BF16 reference pack from `tools/lfm3_prompts.json`, k=32, 16 prompts × 64 positions = 1024 positions, chat template off and on (2 packs, ~55 s total for both packs + 10 force runs).
+
+| quant | chat off KLD | top-1 | flips (near / confident) | chat on KLD | top-1 | flips (near / confident) |
+|---|---|---|---|---|---|---|
+| Q8_0 | 0.001285 | 1009/1024 | 15 (15 / 0) | 0.000909 | 1015/1024 | 9 (9 / 0) |
+| Q6_K | 0.010758 | 999/1024 | 25 (23 / 2) | 0.004385 | 1000/1024 | 24 (24 / 0) |
+| Q5_K_M | 0.015589 | 985/1024 | 39 (36 / 3) | 0.012970 | 991/1024 | 33 (30 / 3) |
+| Q4_K_M | 0.035064 | 967/1024 | 57 (50 / 7) | 0.042171 | 939/1024 | 85 (65 / 20) |
+| Q3_K_M | 0.112558 | 910/1024 | 114 (71 / 43) | 0.163663 | 886/1024 | 138 (72 / 66) |
+
+- Ranking by mean KLD matches the expected order `Q8_0 < Q6_K < Q5_K_M < Q4_K_M < Q3_K_M` in both variants and on the average over variants (Q8_0 0.00110, Q6_K 0.00757, Q5_K_M 0.01428, Q4_K_M 0.03862, Q3_K_M 0.13811).
+- Mean logprob the quant assigns to the reference token (chat off): Q8_0 −0.3457, Q6_K −0.3521, Q5_K_M −0.3560, Q4_K_M −0.3854, Q3_K_M −0.4846 (reference itself: −0.3439 in gen).
+- Reference margin distribution (chat off, 1024 positions): median 3.62 nats, p05 0.208, 13.9 % below the default threshold ln 2 ≈ 0.693 (top-2 odds under 2:1) — the default sits near the 14th percentile, so most flips above it are real behaviour changes.
+- Self-check (BF16 scored against its own chat-off pack, same backend/threads): 4/1024 top-1 differences, all near-ties (max reference margin 0.023), mean KLD 4.9e-5 — the gen-vs-force rounding floor, not a quant effect.
+
+**Open issues**
+- KLD is a **lower bound** from top-k (k=32) with the tail lumped into one bucket (coarsened `KLD(p̃||q̃) ≤ KLD(p||q)`; exact when k = vocab, unit-tested). A quant whose stored top-k leaves no tail mass has its bucket mass floored at 1e-12 (still a lower bound; documented in `metrics.py`). Raising k tightens it; a full-vocab run is the reference for phase 6's `llama-perplexity` comparison.
+- gen (reference pack) and force (scorer) decode the same tokens in different batch shapes, so BF16 vs its own pack is not exactly 0 (see self-check). Phase 6 should set thresholds above this floor.
+- `--chat` uses llama.cpp's template detection (chatml here), not the HF `chat_template.jinja`; the rendered text is stored per prompt in the pack and results.
+- `llama_greedy.cpp` still uses the deprecated `llama_decode`; `qc_logits.cpp` uses `llama_batch_ext`/`llama_process` and builds warning-free.
+
+## Phase 3 · Free generation + outcome checks + workloads (roadmap 3)
+
+**Built**
+- `tools/qc_logits.cpp` (rebuilt): `--no-bos` (tokenize rendered text without adding BOS), `--stop-eog` (gen ends after an end-of-generation token; the prompt line reports the emitted count), and one `gen_text` line per prompt in gen mode (`{"type":"gen_text","prompt","tokens","text"}`, detokenized with special tokens removed). JSON header now echoes `no_bos`/`stop_eog`; `engine.run` fails closed when the echo is missing (stale binary). `force` mode unchanged.
+- `quantcheck/`: `gguf_meta.py` (minimal GGUF metadata reader, no third-party deps), `template.py` (renders messages+tools through the GGUF's own `tokenizer.chat_template` with jinja2: `trim_blocks`/`lstrip_blocks`/`keep_trailing_newline`, pass-through `{% generation %}` block for HF's extension tag, `enable_thinking` default false), `checks.py` (exact normalized, regex, JSON parse + local JSON-Schema subset, LFM3 tool-call parse + order-insensitive argument AST match, `unit_test` command hook with timeout), `workloads.py` (JSONL loader/validator, workload sha256), `outcomes.py` (answer text = after the last `</think>`, `first_divergence`, 4-way outcome class, `generate` with separate raw/chat runs, `compare`/`summarize`). `engine.py` parses `gen_text` lines.
+- `workloads/qa-exact.jsonl` (61), `workloads/json-extract.jsonl` (53), `workloads/tool-calls.jsonl` (55); format and checks documented in `docs/quant-check/workloads.md`. Tool cases carry OpenAI-style tool schemas that are rendered into the system prompt via the GGUF template (`<tools>` block); the model's `<tool_call>/<function=>/<parameter=>` output is parsed by `checks.parse_tool_calls`.
+- `tools/qc_outcomes.py`: BF16 reference + 5 quants × 3 presets, greedy gen on CUDA, writes `docs/results/quant-check/outcomes-lfm3.json` (provenance: weights sha256, workload sha256, rendered-prompts sha256, template sha256, llama.cpp commit + build flags, backend, threads, GPU, driver).
+- Tests: `test/test_checks.py` (31) + `test/test_outcomes.py` (26) with fakes; `test/fake_qc_logits.py` extended (`--no-bos`, `--stop-eog`, `gen_text`, EOG-stop knob, `stale_header`/`missing_gen_text` faults).
+
+**How to run**
+- Suite: `python -m unittest discover -s test -p "test_*.py"` (173 tests, 8 skipped).
+- Real run: `python tools/qc_outcomes.py --k 8 --threads 8 --ngl 99` (≈2.5 min CUDA; raw gen JSONL under `runs/quant-check/outcomes/<preset>-<model>/`).
+- Calibration only: `python tools/qc_outcomes.py --only BF16` (prints per-case pass/fail reasons).
+
+**Verified** (`docs/results/quant-check/outcomes-lfm3.json`, RTX 3080 Ti, driver 621.40, CUDA `n_gpu_layers=99`, threads 8, llama.cpp `e922afc6…`, greedy, `--stop-eog`, template sha256 `f45005c5…`, 169 cases)
+- BF16 reference passes 169/169 (61 QA + 53 JSON + 55 tool calls). Calibration on BF16 fixed/dropped the cases BF16 itself failed: QA dropped `months-year`, `sides-triangle`, `add-30-40`, `sub-90-40`, `mul-9-6`, `sub-100-45`, `symbol-silver`, `season-after-summer`, `comparative-fast`, `color-sky`, `legs-insect`, `add-146-88`, `sub-500-228`, `div-84-7` (arithmetic/recall errors or rambling echo); `currency-usa` got `usd` added to `accept`; `seq-*` rephrased to "Continue this sequence". Tools: `currency-03/06` rephrased ("British pounds", "Swiss francs"). JSON preset passed 53/53 on first try.
+- Outcomes (unchanged_pass / unchanged_fail / regression / improvement; identical token streams vs BF16):
+
+| quant | QA (61) | JSON (53) | tool calls (55) |
+|---|---|---|---|
+| Q8_0 | 58 / 0 / 3 / 0, identical 56 | 53 / 0 / 0 / 0, identical 53 | 55 / 0 / 0 / 0, identical 53 |
+| Q6_K | 57 / 0 / 4 / 0, identical 54 | 53 / 0 / 0 / 0, identical 53 | 55 / 0 / 0 / 0, identical 55 |
+| Q5_K_M | 54 / 0 / 7 / 0, identical 49 | 53 / 0 / 0 / 0, identical 53 | 55 / 0 / 0 / 0, identical 54 |
+| Q4_K_M | 46 / 0 / 15 / 0, identical 39 | 53 / 0 / 0 / 0, identical 53 | 55 / 0 / 0 / 0, identical 52 |
+| Q3_K_M | 55 / 0 / 6 / 0, identical 49 | 53 / 0 / 0 / 0, identical 46 | 54 / 0 / 1 / 0, identical 45 |
+
+Median first divergence on QA: Q8_0 2, Q6_K 1, Q5_K_M/Q4_K_M/Q3_K_M 0. Example regressions: Q4_K_M `days-week` → "70" (BF16 "7", diverges at token 0); Q3_K_M `alarm-08` → argument `"pick up kids\""` (stray quote); Q3_K_M `past-eat` → "eat" (BF16 "ate").
+- Fail-closed paths exercised: stale header without `no_bos`/`stop_eog`, missing `gen_text`, `gen_text` token-count mismatch, duplicate `gen_text`, pos line after `gen_text`, prompt tokenization mismatch between ref and quant, unknown schema keyword, duplicate case ids, bad JSON with file:line.
+
+**Open issues**
+- QA exact answers are brittle: a single stray character fails the check, and the ranking is non-monotonic (Q3_K_M 6 regressions < Q4_K_M 15). Q3_K_M is the locally derived quant and its QA outputs happened to stay closer to BF16; JSON schema (53/53 for all quants) and tool calls (1 regression total) are the robust presets. Phase 4/6 should not read QA regression counts as a quant ranking.
+- LFM3 with `enable_thinking=false` is prefilled with `<think></think>` and sometimes emits `</think>` itself (even echoing the answer); the checked answer is taken after the last `</think>`. Thinking-on gives natural output but 50-90 tokens per case and was not used for the presets.
+- `tool_call` check requires exactly one call, matching arguments, and no text outside tool-call blocks; a model that calls two tools fails the case by design.
+- `unit_test` hook is implemented and tested (stdin = output, exit 0 = pass, timeout = fail) but no preset uses it yet; `command` must be an argv list (no shell).
+- Real-binary checks (`LLAMA_GREEDY_BIN`/`LLAMA_QC_BIN`) do not cover the new `--no-bos`/`--stop-eog`/`gen_text` path; it is verified by the CUDA run above.
+
+## Phase 4 · CLI, report, receipt, CI exit code (roadmap 4)
+
+**Built**
+- `quantcheck/cli.py` + `quantcheck/__main__.py`: `python -m quantcheck` with `refpack` (BF16 pack), `run` (reference pack + teacher-forced scoring + free generation and checks, backend cpu|cuda = `QC_NGL` 0|99), `report` (JSON + single self-contained HTML + receipt, threshold verdict) and `verify-receipt` (re-hash every entry). Exit codes 0 pass, 1 thresholds failed (or receipt mismatch), 2 usage/validation error; documented in `docs/quant-check/cli.md`.
+- `quantcheck/config.py` + `quantcheck.toml`: thresholds from TOML or JSON (`margin_threshold`, `max_kld`, `max_confident_flip_rate`, `max_outcome_regressions`, `[preset_regressions]`), overridden by `--max-kld`, `--max-confident-flip-rate`, `--max-outcome-regressions`, `--preset-regressions NAME=N`, `--margin-threshold`; unknown keys / bad types / out-of-range fail closed; a report with no `max_*` threshold is exit 2.
+- `quantcheck/report.py`: verdict (gate passes when at least one quant meets every threshold; `smallestQuant` = smallest passing GGUF by bytes), fidelity table + inline SVG (KLD on log scale and confident flip rate, threshold lines), per-preset outcome table, flagged examples (top confident flips and outcome regressions with decoded token/answer text and reference margin), `noiseFloor: {"status": "not measured"}`. HTML has inline CSS/SVG only: no scripts, no external assets, text escaped.
+- `quantcheck/receipt.py`: `quantcheck-receipt/1` — sha256/bytes of every GGUF, workload files (bytes + canonical case hash + prompts hash), refpack (`manifest.json`, `data.npz`), binary; llama.cpp commit + build flags; backend/threads/n_gpu_layers/GPU/driver; CUDA version (nvcc, else CMake), OS, Python; the `run`/`report`/`verify-receipt` commands and every qc_logits command with `QC_THREADS`/`QC_NGL`. `verify_receipt` re-hashes and recomputes workload hashes.
+- `quantcheck/detok.py`: GGUF vocabulary detokenizer (GPT-2 byte-level BPE, SentencePiece `▁`, `<0xXX>`, special tokens verbatim). `outcomes.py`: generation keeps per-position margins; `compare` adds the reference margin at the first divergence token.
+- Tests: `test/test_cli.py` (17) — config, detokenizer, report verdict/HTML escaping, receipt build/verify, and CLI end to end with `test/fake_qc_logits.py`: pass, threshold fail (exit 1), corrupted refpack (exit 2), missing model (exit 2), tampered workload/refpack (verify-receipt exit 1), bad config/usage (exit 2).
+
+**How to run**
+- Suite: `python -m unittest discover -s test -p "test_*.py"` (190 tests, 8 skipped).
+- Full run: `python -m quantcheck run --models docs/results/quant-check/models.json --quants Q8_0,Q6_K,Q5_K_M,Q4_K_M,Q3_K_M --prompts tools/lfm3_prompts.json --workloads workloads/qa-exact.jsonl workloads/json-extract.jsonl workloads/tool-calls.jsonl --backend cuda --threads 8 --out runs/quant-check/lfm3-cuda --k 32 --steps 64 --gen-k 8` (2m57s on CUDA; raw output under `runs/quant-check/lfm3-cuda/work/`).
+- Report + gate: `python -m quantcheck report --run runs/quant-check/lfm3-cuda --config quantcheck.toml --out docs/results/quant-check/lfm3-cuda/report.json --html docs/results/quant-check/lfm3-cuda/report.html --receipt docs/results/quant-check/lfm3-cuda/receipt.json`; `python -m quantcheck verify-receipt --receipt docs/results/quant-check/lfm3-cuda/receipt.json`.
+- `report` also accepts `--fidelity/--outcomes` directly (the phase 2/3 result files give the same verdict).
+
+**Verified** (`docs/results/quant-check/lfm3-cuda/`, RTX 3080 Ti, driver 621.40, CUDA 12.8, `QC_NGL=99`, threads 8, llama.cpp `e922afc6…`)
+- Suite on native Windows: 190 tests green (17 new), 8 skipped (real-binary checks).
+- Full run reproduced the phase 2 chat-off fidelity (KLD Q8_0 0.001285, Q6_K 0.010758, Q5_K_M 0.015589, Q4_K_M 0.035064, Q3_K_M 0.112558; confident flips 0 / 2 / 3 / 7 / 43 of 1024) and the phase 3 outcomes (QA regressions 3 / 4 / 7 / 15 / 6; JSON 0 for all; tool calls 0 except Q3_K_M 1) with the same 61/53/55 reference passes.
+- Verdict with `quantcheck.toml` (`max_kld=0.02`, `max_confident_flip_rate=0.005`, `max_outcome_regressions=0`, `qa-exact=8`): **PASS, smallest quant meeting all thresholds Q5_K_M (1,258,663,200 B)**; passing Q8_0, Q6_K, Q5_K_M. Failures: Q4_K_M kld 0.0351 > 0.02, confident flip rate 0.00684 > 0.005, qa-exact regressions 15 > 8; Q3_K_M kld 0.1126 > 0.02, flip rate 0.0420 > 0.005, tool-calls regressions 1 > 0.
+- Report files: `report.json` 24 KB, `report.html` 27 KB (inline SVG, no `<script>`/`<link>`/`src=`), `receipt.json` 19 KB (6 models, 4 workload entries, refpack manifest+data, `build/bin/qc_logits.exe`, CUDA 12.8, Windows 11, Python 3.12.2, 25 tool commands). `verify-receipt`: 16 hashes verified.
+- Flagged examples: 10 confident flips, e.g. Q3_K_M prompt p1 pos 52 (Fibonacci) reference `11` vs quant `40`, reference margin 4.65 nats; 12 regressions, e.g. Q4_K_M `qa-exact` `days-week` `7` → `70`, reference margin 6.62 nats.
+- Fail-closed paths exercised by the CLI tests: threshold fail exit 1, corrupted `data.npz` exit 2 before any report file is written, missing model/prompts exit 2, unknown config key exit 2, no thresholds exit 2, tampered workload/refpack `verify-receipt` exit 1, unreadable receipt exit 2.
+
+**Open issues**
+- Receipt paths are local (`cache/gguf/…`, `runs/quant-check/lfm3-cuda/refpack`, `build/bin/qc_logits.exe`), so `verify-receipt` passes only where those files exist; a fresh clone must build and download first. `runs/` and `cache/` are gitignored, only `report.json`/`report.html`/`receipt.json` are committed.
+- `run` always rebuilds the reference pack (no reuse flag) and builds a single variant (chat off by default; `--chat` for the templated one). `report` accepts the two-variant phase 2 results and averages KLD and flip rate over variants.
+- Fidelity prompt labels are `p0`…`p15` because `tools/lfm3_prompts.json` entries carry no `id`; the pack manifest stores those labels.
+- Flagged flips are capped at 10 confident + 5 near-tie per quant in the fidelity result (`cli.py`), so the report cannot list flips beyond that; the noise-floor field is `not measured` until phase 5.
+- The HTML report is static (inline SVG + tables); the interactive viewer is phase 5.
+
+## Phase 5a · Validate the tool itself (roadmap 6)
+
+**Built**
+- `quantcheck/refpack.py`: reference logits now come from a second, teacher-forced (`force`) pass over the BF16 greedy tokens (`reference_logits='force'` default; manifest `workload.referenceLogits`, raw `prompts.force.json` / `force.jsonl`). `'gen'` keeps the old incremental logits. `load_refpack` keeps the top-1 token check for gen packs only.
+- `quantcheck/noise.py` (`quantcheck-noise/1`): builds the reference pack with the base configuration, asserts the reference scored against itself is identical (0 flips, KLD 0; otherwise `NoiseError`), then scores BF16 against it at CPU threads 4/8/16/24, on CUDA, and compares gen vs force logits. `floor = {kldMeanMax, kldMaxMax, flipMaxMargin, confidentFlipRateMax, marginThreshold, threads, backends}`; `check_noise_floor` validates the document.
+- `quantcheck/report.py`: `noise_floor` + `noise_ref` inputs; measured floor fills `noiseFloor`, adds per-quant `flipsAboveFloor` / `confidentFlipRateAboveFloor` / `kldMeanAboveFloor`, sets the effective margin threshold to `max(margin_threshold, floor.flipMaxMargin)`, gates `kld_above_floor` / `confident_flip_rate_above_floor`, limits flagged flips to above-floor margins, and renders the floor table in the HTML. `metrics.compute` now stores `flips.refMargins`.
+- Template gate: `config.py` key `require_template_match` (bool, default false; `quantcheck.toml` sets true), `cli.py` records per-quant `chatTemplate: {sha256, referenceSha256, matches}`, `report.py` fails the quant with `chat_template_mismatch` (printed with `!=`).
+- `quantcheck/receipt.py`: `noiseFloor` entry (file + sha256, model sha256, prompts sha256, base, floor values, or `not measured`); `verify-receipt` re-hashes the floor file; a floor measured on a different model than the reference is a receipt error.
+- `quantcheck/cli.py`: new `noise` subcommand (`--model --prompts --out --k --steps --chat --threads-list 4,8,16,24 --base-backend cuda --base-threads 8 --no-cuda`); `run` and `report` accept `--noise-floor PATH` (fail closed on missing/invalid file, exit 2).
+- `tools/qc_validate.py` (+ `--only` to re-run one step): runs all five validation steps and writes `docs/results/quant-check/validation.json` (`quantcheck-validation/1`) with provenance and `checks`/`passed`. `workloads/kl-text.txt` (fixed KLD text) and generated `workloads/speed-200.json` (200 prompts).
+- Tests: `test/test_validation.py` (17) + fake knobs `FAKE_QC_ENV_NOISE` (thread/backend jitter) and `FAKE_QC_GEN_NOISE` (gen-vs-force jitter); one phase-2 test now builds a `gen` pack for the token/top-1 check.
+
+**How to run**
+- Validate: `python tools/qc_validate.py` (~12 min on CUDA; raw under `runs/quant-check/validation/`). Floor only: `python -m quantcheck noise --model <BF16.gguf> --out runs/quant-check/noise.json`. Gate with it: add `--noise-floor runs/quant-check/noise.json` to `run`/`report`.
+- Suite: `python -m unittest discover -s test -p "test_*.py"` (207 tests, 8 skipped).
+
+**Verified** (`docs/results/quant-check/validation.json`, `docs/quant-check/validation.md`; all five checks pass)
+- Ref vs ref: BF16 force pack scored against itself, CUDA t8: 0/1024 flips, KLD 0.0 / 0.0, top-1 1024/1024.
+- Noise floor: gen-vs-force 4 flips (mean KLD 5.06e-5, max 0.0156), CPU t4/t8/t16/t24 vs CUDA pack 3 flips (4.37e-5, max 0.00358; identical across thread counts), CUDA base 0. `flipMaxMargin 0.01528` nats, `confidentFlipRateMax 0` — all noise flips are near-ties.
+- Planted (each CLI exit 1, flagged by thresholds): Q2_K from BF16 KLD 0.543, 179 confident flips, regressions QA 53/61, JSON 53/53, tools 15/55; Q8_0 with `blk.16.ffn_down.weight` int8 signs flipped (gguf-py) KLD 0.316, 99 confident flips, regressions 31/16/43; wrong chat template caught by `chat_template_mismatch` (template sha `ec8ad4a7…` vs `f45005c5…`); wrong reference model (Q3_K_M pack, Q8_0 quant) KLD 0.1087, 29 confident flips.
+- KLD agreement (510 positions, `workloads/kl-text.txt`, `-c 512 -b 512`): llama-perplexity Q4_K_M 0.063116 / 84.902 % same-top, Q8_0 0.001171 / 97.451 %; ours k=32 0.047941 / 0.000920, k=512 0.060872 / 0.001132, same-top identical to 0.01 pp. k=512 gap −3.6 % (Q4_K_M) and −3.3 % (Q8_0); ordering holds.
+- Speed (200 prompts × 32 steps = 6400 positions, threads 8, incl. model load): CUDA 10.3 / 9.2 / 9.1 s and CPU 51.2 / 36.5 / 32.8 s for Q8_0 / Q4_K_M / Q3_K_M; refpack 60 s once. Well inside "minutes on a laptop".
+
+**Open issues**
+- The wrong-template degradation is invisible to fidelity/outcomes (prompts are rendered with the reference template; the quant only tokenizes them); only `require_template_match = true` catches it.
+- Phase 4 artifacts under `docs/results/quant-check/lfm3-cuda/` predate the force-derived reference logits and the template gate (they show `noiseFloor: not measured`); a fresh `run --noise-floor` regenerates them.
+- Noise floor is per machine/build/driver; CPU thread count had no effect on this model, CPU vs CUDA and gen-vs-force dominate.
+- KLD agreement is checked on one 510-position text; the k=32 lower bound is ~24 % (Q4_K_M) / ~21 % (Q8_0) below full-vocab KLD there.
+- Speed covers teacher-forced scoring only; free-generation outcomes are timed per preset (phase 3).
+

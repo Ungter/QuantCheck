@@ -19,6 +19,9 @@
 // stdout is unchanged by the settings; one `llama_greedy: threads=…` line on
 // stderr reports the counts the context actually uses plus the backend
 // (CPU or CUDA), n_gpu_layers and the GPU device name.
+//
+// On Windows the command line is read as UTF-16 and converted to UTF-8, so
+// non-ASCII prompts reach the tokenizer intact (argv alone would be ANSI).
 #include "llama.h"
 
 #include "ggml.h"
@@ -30,6 +33,11 @@
 #include <cstring>
 #include <string>
 #include <vector>
+
+#ifdef _WIN32
+#include <windows.h>
+#include <shellapi.h>
+#endif
 
 #ifndef GGML_MAX_N_THREADS
 #define GGML_MAX_N_THREADS 512
@@ -67,6 +75,31 @@ static bool parse_nonnegative(const char * s, long max, int * out) {
     return true;
 }
 
+// Command-line arguments as UTF-8. On Windows the C runtime hands over argv in
+// the ANSI code page; re-read the wide command line instead so UTF-8 prompts
+// survive (llama_tokenize expects UTF-8).
+static std::vector<std::string> utf8_args(int argc, char ** argv) {
+    std::vector<std::string> out;
+#ifdef _WIN32
+    int wargc = 0;
+    LPWSTR * wargv = CommandLineToArgvW(GetCommandLineW(), &wargc);
+    if (wargv != nullptr && wargc == argc) {
+        out.reserve(argc);
+        for (int i = 0; i < argc; i++) {
+            int len = WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, nullptr, 0, nullptr, nullptr);
+            std::vector<char> buf(len > 0 ? len : 1, '\0');
+            if (len > 0) WideCharToMultiByte(CP_UTF8, 0, wargv[i], -1, buf.data(), len, nullptr, nullptr);
+            out.emplace_back(buf.data());
+        }
+        LocalFree(wargv);
+        return out;
+    }
+    if (wargv != nullptr) LocalFree(wargv);
+#endif
+    for (int i = 0; i < argc; i++) out.push_back(argv[i]);
+    return out;
+}
+
 // "CUDA0" -> "CUDA": the GPU device name without its index (GPU when unknown).
 static std::string gpu_backend_name(const char * dev_name) {
     if (dev_name == nullptr || *dev_name == '\0') return "GPU";
@@ -77,13 +110,15 @@ static std::string gpu_backend_name(const char * dev_name) {
 }
 
 int main(int argc, char ** argv) {
-    if (argc < 4) {
-        fprintf(stderr, "usage: %s model.gguf steps prompt...\n", argv[0]);
+    const std::vector<std::string> args = utf8_args(argc, argv);
+    const int nargs = (int) args.size();
+    if (nargs < 4) {
+        fprintf(stderr, "usage: %s model.gguf steps prompt...\n", args[0].c_str());
         return 1;
     }
     int steps = 0;
-    if (!parse_positive(argv[2], kCtx, &steps)) {
-        fprintf(stderr, "invalid steps '%s': expected an integer in 1..%d\n", argv[2], kCtx);
+    if (!parse_positive(args[2].c_str(), kCtx, &steps)) {
+        fprintf(stderr, "invalid steps '%s': expected an integer in 1..%d\n", args[2].c_str(), kCtx);
         return 1;
     }
     // QC_THREADS first; CERTHEAD_THREADS honoured only when QC_THREADS is unset.
@@ -116,9 +151,9 @@ int main(int argc, char ** argv) {
     }
     llama_model_params mp = llama_model_default_params();
     mp.n_gpu_layers = ngl;
-    llama_model * model = llama_model_load_from_file(argv[1], mp);
+    llama_model * model = llama_model_load_from_file(args[1].c_str(), mp);
     if (!model) {
-        fprintf(stderr, "failed to load %s\n", argv[1]);
+        fprintf(stderr, "failed to load %s\n", args[1].c_str());
         return 1;
     }
     const llama_vocab * vocab = llama_model_get_vocab(model);
@@ -139,8 +174,8 @@ int main(int argc, char ** argv) {
             threads_env != nullptr ? threads_source : "default", kCtx, n_vocab,
             ngl > 0 ? gpu_backend_name(ggml_backend_dev_name(gpu_dev)).c_str() : "CPU", ngl,
             has_gpu ? ggml_backend_dev_description(gpu_dev) : "-");
-    for (int pi = 3; pi < argc; pi++) {
-        const char * prompt = argv[pi];
+    for (int pi = 3; pi < nargs; pi++) {
+        const char * prompt = args[pi].c_str();
         std::vector<llama_token> toks(kCtx);
         int n = llama_tokenize(vocab, prompt, (int) strlen(prompt), toks.data(), (int) toks.size(), true, true);
         if (n < 0) {

@@ -1,7 +1,7 @@
 """Download the LFM3-1.7B GGUF quant set for the quant check (phase 1).
 
-BF16, Q8_0, Q6_K, Q5_K_M and Q4_K_M come from LiquidAI/LFM3-1.7B-GGUF at the
-pinned revision through the Hugging Face cache under cache/gguf/ (kept on G:).
+BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M and QAD-Q4_0 come from LiquidAI/LFM3-1.7B-GGUF at
+the pinned revision through the Hugging Face cache under cache/gguf/ (kept on G:).
 Q3_K_M is derived locally from the BF16 file with llama-quantize. sha256, size
 and source of every file are written to cache/gguf/manifest.json and a tracked
 copy at docs/results/quant-check/models.json.
@@ -25,7 +25,7 @@ from pathlib import Path
 REPO = 'LiquidAI/LFM3-1.7B-GGUF'
 REVISION = 'cd0c74c575b5c416f3011b5b4c298077f26ca8c2'
 MODEL_FILE = 'LFM3-1.7B-{quant}.gguf'
-DOWNLOAD_QUANTS = ('BF16', 'Q8_0', 'Q6_K', 'Q5_K_M', 'Q4_K_M')
+DOWNLOAD_QUANTS = ('BF16', 'Q8_0', 'Q6_K', 'Q5_K_M', 'Q4_K_M', 'QAD-Q4_0')
 DERIVED_QUANTS = {'Q3_K_M': 'BF16'}   # quant -> base quant it is derived from
 ALL_QUANTS = DOWNLOAD_QUANTS + tuple(DERIVED_QUANTS)
 CHUNK = 1 << 20

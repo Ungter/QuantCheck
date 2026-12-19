@@ -77,6 +77,15 @@
    "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
    "source": "LiquidAI/LFM3-1.7B-GGUF",
    "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2"
+  },
+  "QAD-Q4_0": {
+   "quant": "QAD-Q4_0",
+   "file": "LFM3-1.7B-QAD-Q4_0.gguf",
+   "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-QAD-Q4_0.gguf",
+   "bytes": 1049615680,
+   "sha256": "43a7d09a0e9cba91b63eb7052488b9564569bddfd65754d2e426465e572a7452",
+   "source": "LiquidAI/LFM3-1.7B-GGUF",
+   "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2"
   }
  }
 }

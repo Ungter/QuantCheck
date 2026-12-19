@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'test'))
 
 import fake_qc_logits as fake  # noqa: E402
-from quantcheck import engine, events, metrics, outcomes, refpack, scorer  # noqa: E402
+from quantcheck import engine, events, metrics, outcomes, refpack, replay, scorer  # noqa: E402
 
 FAKE_BIN = [sys.executable, str(ROOT / 'test' / 'fake_qc_logits.py')]
 K = 4
@@ -495,6 +495,101 @@ class TestLibraryEvents(TmpDir):
         with self.assertRaises(events.EventError):     # backend is required with an emitter
             outcomes.compare(prepared, ref_plain, q_gen, emitter=events.Emitter(), label='Q4_K_M',
                              preset='mini')
+
+
+# ------------------------------------------------------------------- replay
+
+class TestReplay(TmpDir):
+    def record(self, kinds=None):
+        ticks = iter(float(i) * 0.5 for i in range(100))
+        path = self.dir / events.EVENTS_FILE
+        em = events.Emitter(path=path, clock=lambda: next(ticks))
+        got = []
+        em.add_listener(got.append)
+        for kind, fields in sample_events():
+            if kinds is None or kind in kinds:
+                em.emit(kind, **fields)
+        em.close()
+        return path, got
+
+    def test_round_trip_and_timing(self):
+        path, emitted = self.record()
+        self.assertEqual(replay.load_events(path), emitted)
+        self.assertEqual(list(replay.replay(path, speed=None)), emitted)
+        sleeps = []
+        out = list(replay.replay(path, speed=2.0, sleep=sleeps.append))
+        self.assertEqual(out, emitted)
+        self.assertEqual(sleeps, [0.25] * (len(emitted) - 1))
+        sleeps.clear()
+        list(replay.replay(path, sleep=sleeps.append, max_delay=0.1))
+        self.assertEqual(sleeps, [0.1] * (len(emitted) - 1))
+        sleeps.clear()
+        self.assertEqual(list(replay.replay(emitted, sleep=sleeps.append)), emitted)
+        self.assertEqual(sleeps, [0.5] * (len(emitted) - 1))
+
+    def test_replay_feeds_the_same_listener_api(self):
+        path, emitted = self.record()
+        q = events.Emitter().subscribe()
+        for ev in replay.replay(path, speed=None):
+            q.put(ev)
+        self.assertEqual([q.get_nowait() for _ in emitted], emitted)
+
+    def test_malformed_files_fail_closed(self):
+        path, emitted = self.record()
+        lines = path.read_text(encoding='utf-8').splitlines()
+
+        def write(text):
+            p = self.dir / 'bad.jsonl'
+            p.write_text(text, encoding='utf-8')
+            return p
+
+        def edit(i, **changes):
+            obj = json.loads(lines[i])
+            for key, val in changes.items():
+                if val is KeyError:
+                    obj.pop(key)
+                else:
+                    obj[key] = val
+            out = list(lines)
+            out[i] = json.dumps(obj)
+            return '\n'.join(out) + '\n'
+
+        cases = {
+            'empty': '',
+            'no trailing newline': '\n'.join(lines),
+            'bad json': '\n'.join(lines[:2] + ['{"type":'] + lines[3:]) + '\n',
+            'blank line': '\n'.join(lines[:2] + [''] + lines[2:]) + '\n',
+            'NaN': '\n'.join(lines[:2] + [lines[2].replace('"kld":0.5', '"kld":NaN')] + lines[3:]) + '\n',
+            'unknown type': edit(1, type='heartbeat'),
+            'missing field': edit(1, stage=KeyError),
+            'unknown field': edit(1, colour='red'),
+            'bad value': edit(2, flip='maybe'),
+            'seq gap': edit(3, seq=7),
+            'time backwards': edit(3, t=0.1),
+            'not run_start first': '\n'.join(lines[1:]) + '\n',
+            'second run_start': '\n'.join(lines[:1] + [lines[0]] + lines[1:]) + '\n',
+            'event after verdict': '\n'.join(lines + [json.dumps(dict(json.loads(lines[-1]), seq=len(lines)))]) + '\n',
+            'wrong format': edit(0, format='quantcheck-events/0'),
+        }
+        self.assertIn('"kld":0.5', lines[2])
+        for name, text in cases.items():
+            with self.assertRaises(events.EventError, msg=name):
+                replay.load_events(write(text))
+        with self.assertRaises(events.EventError):
+            replay.load_events(self.dir / 'missing.jsonl')
+        with self.assertRaises(events.EventError):
+            list(replay.replay(path, speed=0))
+        with self.assertRaises(events.EventError):
+            list(replay.replay(path, max_delay=-1))
+        with self.assertRaises(events.EventError):
+            list(replay.replay(emitted[1:]))
+        with self.assertRaises(events.EventError):
+            list(replay.replay([]))
+
+    def test_incomplete_run_still_replays(self):
+        # a run killed without a verdict or error event: every event is still valid
+        path, emitted = self.record(kinds=('run_start', 'stage', 'position'))
+        self.assertEqual([e['type'] for e in replay.load_events(path)], ['run_start', 'stage', 'position'])
 
 
 if __name__ == '__main__':

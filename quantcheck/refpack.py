@@ -1,0 +1,264 @@
+"""Reference pack: BF16 greedy decode stored as manifest.json + data.npz.
+
+A reference pack is a directory:
+  manifest.json  provenance: weights sha256, prompts hash, llama.cpp commit and
+                 build flags, backend, threads, GPU, k, positions, tool version
+  data.npz       per-position arrays: token, topk_ids, topk_logprobs, lse,
+                 margin; per-prompt: labels, prompt token ids, steps
+  prompts.gen.json / gen.jsonl   the exact request and raw binary output
+
+build_refpack() runs qc_logits in gen mode; load_refpack() re-verifies the data
+hash and shapes and raises RefpackError on any mismatch.
+"""
+import hashlib
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+
+from . import engine
+
+REFPACK_FORMAT = 'quantcheck-refpack/1'
+MANIFEST_FILE = 'manifest.json'
+DATA_FILE = 'data.npz'
+GEN_PROMPTS_FILE = 'prompts.gen.json'
+GEN_RAW_FILE = 'gen.jsonl'
+FORCE_PROMPTS_FILE = 'prompts.force.json'
+FORCE_RAW_FILE = 'force.jsonl'
+REFERENCE_LOGITS_MODES = ('gen', 'force')
+REQUIRED_ARRAYS = ('prompt_labels', 'prompt_tokens', 'prompt_offsets', 'prompt_steps',
+                   'prompt_index', 'pos', 'token', 'lse', 'margin', 'topk_ids', 'topk_logprobs')
+CHUNK = 1 << 20
+
+
+class RefpackError(RuntimeError):
+    """A reference pack is missing, malformed or does not match its manifest."""
+
+
+def sha256_file(path):
+    """Streaming sha256 of a file."""
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(CHUNK), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def load_prompts_file(path):
+    """Prompts file -> [{'id','prompt','steps'?}]. Strings or objects accepted."""
+    try:
+        raw = json.loads(Path(path).read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RefpackError(f'cannot read prompts file {path}: {exc}') from None
+    items = raw.get('prompts') if isinstance(raw, dict) else raw
+    if not isinstance(items, list) or not items:
+        raise RefpackError(f'{path}: expected a non-empty "prompts" list')
+    entries = []
+    for i, item in enumerate(items):
+        if isinstance(item, str):
+            entries.append({'id': f'p{i}', 'prompt': item})
+        elif isinstance(item, dict) and isinstance(item.get('prompt'), str):
+            entry = {'id': str(item.get('id', f'p{i}')), 'prompt': item['prompt']}
+            if 'steps' in item:
+                if not isinstance(item['steps'], int) or isinstance(item['steps'], bool) or item['steps'] < 1:
+                    raise RefpackError(f'{path}: prompts[{i}].steps must be a positive integer')
+                entry['steps'] = item['steps']
+            entries.append(entry)
+        else:
+            raise RefpackError(f'{path}: prompts[{i}] must be a string or an object with "prompt"')
+    ids = [e['id'] for e in entries]
+    if len(set(ids)) != len(ids):
+        raise RefpackError(f'{path}: duplicate prompt ids')
+    return entries
+
+
+def prompts_hash(entries, chat, k, steps):
+    """sha256 of the canonical workload (prompts, chat flag, k, default steps)."""
+    payload = {'prompts': entries, 'chat': bool(chat), 'k': int(k), 'steps': int(steps)}
+    blob = json.dumps(payload, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+    return hashlib.sha256(blob.encode('utf-8')).hexdigest()
+
+
+def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BIN, k=engine.DEFAULT_K,
+                  steps=64, chat=False, threads=8, ngl=99, llama_repo='third_party/llama.cpp',
+                  build_dir='build', gpu=None, timeout=None, reference_logits='force'):
+    """Run qc_logits gen on `model_path` and write a reference pack to `out_dir`.
+
+    `reference_logits='force'` (default) takes the stored logits from a second,
+    teacher-forced pass over the greedy tokens, so the reference distribution is
+    computed the same way as every quant (one batched decode per sequence) and
+    the reference scored against itself is exactly 0 flips / 0 KLD.
+    `reference_logits='gen'` stores the incremental-decode logits instead."""
+    if reference_logits not in REFERENCE_LOGITS_MODES:
+        raise RefpackError(f'reference_logits must be one of {REFERENCE_LOGITS_MODES}, '
+                           f'got {reference_logits!r}')
+    if not 1 <= int(k) <= 1000000:
+        raise RefpackError(f'k must be positive, got {k!r}')
+    if not 1 <= int(steps) <= engine.MAX_STEPS:
+        raise RefpackError(f'steps must be in 1..{engine.MAX_STEPS}, got {steps!r}')
+    entries = load_prompts_file(prompts_path)
+    for e in entries:
+        if e.get('steps', steps) > engine.MAX_STEPS:
+            raise RefpackError(f"prompt {e['id']}: steps above {engine.MAX_STEPS}")
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    model_path = Path(model_path)
+    if not model_path.exists():
+        raise RefpackError(f'model not found: {model_path}')
+    model_sha = sha256_file(model_path)
+
+    gen_prompts = out_dir / GEN_PROMPTS_FILE
+    gen_prompts.write_text(json.dumps({'prompts': entries}, ensure_ascii=False, indent=1), encoding='utf-8')
+    raw_path = out_dir / GEN_RAW_FILE
+    try:
+        parsed = engine.run(binary, 'gen', model_path, gen_prompts, raw_path, k=k, steps=steps,
+                            chat=chat, threads=threads, ngl=ngl, timeout=timeout)
+    except engine.EngineError as exc:
+        raise RefpackError(str(exc)) from None
+    hdr = parsed['header']
+    if hdr['k'] != int(k):
+        raise RefpackError(f"header k={hdr['k']} != requested {k}")
+    if bool(hdr['chat']) != bool(chat):
+        raise RefpackError(f"header chat={hdr['chat']} != requested {chat}")
+    if len(parsed['prompts']) != len(entries):
+        raise RefpackError(f"{len(parsed['prompts'])} prompts in output, {len(entries)} requested")
+    for pi, (p, e) in enumerate(zip(parsed['prompts'], entries)):
+        want = int(e.get('steps', steps))
+        if p['nPositions'] != want:
+            raise RefpackError(f"prompt {pi}: {p['nPositions']} positions, expected {want}")
+        if p['chat'] != bool(chat):
+            raise RefpackError(f'prompt {pi}: chat flag mismatch')
+
+    gen_arrays = engine.positions_to_arrays(parsed)
+    if not np.array_equal(gen_arrays['token'], gen_arrays['topk_ids'][:, 0]):
+        raise RefpackError('gen output: emitted token is not the top-1 token')
+    if not np.all(np.diff(gen_arrays['margin']) == np.diff(gen_arrays['margin'])):  # NaN guard
+        raise RefpackError('gen output: non-finite margins')
+
+    prompt_tokens = [list(map(int, p['promptIds'])) for p in parsed['prompts']]
+    arrays = gen_arrays
+    if reference_logits == 'force':
+        gen_tokens = []
+        for pi in range(len(entries)):
+            toks = [int(pos['token']) for pos in parsed['positions'] if pos['prompt'] == pi]
+            if len(toks) != parsed['prompts'][pi]['nPositions']:
+                raise RefpackError(f'prompt {pi}: {len(toks)} gen tokens, prompt line says '
+                                   f"{parsed['prompts'][pi]['nPositions']}")
+            gen_tokens.append(toks)
+        force_prompts = out_dir / FORCE_PROMPTS_FILE
+        force_prompts.write_text(json.dumps({'prompts': [
+            {'id': entries[i]['id'], 'prompt_ids': prompt_tokens[i], 'reference': gen_tokens[i]}
+            for i in range(len(entries))]}, ensure_ascii=False), encoding='utf-8')
+        raw_path = out_dir / FORCE_RAW_FILE
+        try:
+            forced = engine.run(binary, 'force', model_path, force_prompts, raw_path, k=k,
+                                chat=False, threads=threads, ngl=ngl, timeout=timeout)
+        except engine.EngineError as exc:
+            raise RefpackError(str(exc)) from None
+        if len(forced['prompts']) != len(entries):
+            raise RefpackError(f"{len(forced['prompts'])} prompts in force output, {len(entries)} requested")
+        for pi, p in enumerate(forced['prompts']):
+            if p['promptIds'] != prompt_tokens[pi]:
+                raise RefpackError(f'prompt {pi}: force run tokenized the prompt differently from gen')
+            if p['nPositions'] != len(gen_tokens[pi]):
+                raise RefpackError(f'prompt {pi}: force run scored {p["nPositions"]} positions, '
+                                   f'gen emitted {len(gen_tokens[pi])}')
+        arrays = engine.positions_to_arrays(forced)
+        if not np.array_equal(arrays['token'], gen_arrays['token']):
+            raise RefpackError('force run tokens differ from the gen tokens')
+        if (not np.array_equal(arrays['prompt_index'], gen_arrays['prompt_index'])
+                or not np.array_equal(arrays['pos'], gen_arrays['pos'])):
+            raise RefpackError('force run position layout differs from the gen layout')
+
+    offsets = np.cumsum([0] + [len(t) for t in prompt_tokens]).astype(np.int32)
+    flat = np.asarray([t for toks in prompt_tokens for t in toks], dtype=np.int32)
+    labels = np.asarray([e['id'] for e in entries])
+    steps_arr = np.asarray([p['nPositions'] for p in parsed['prompts']], dtype=np.int32)
+    np.savez(out_dir / DATA_FILE,
+             prompt_labels=labels, prompt_tokens=flat, prompt_offsets=offsets, prompt_steps=steps_arr,
+             prompt_index=arrays['prompt_index'], pos=arrays['pos'], token=arrays['token'],
+             lse=arrays['lse'], margin=arrays['margin'], topk_ids=arrays['topk_ids'],
+             topk_logprobs=arrays['topk_logprobs'])
+
+    try:
+        prov = engine.provenance(hdr, hdr['threads'], engine.parse_ngl(ngl), llama_repo=llama_repo,
+                                 build_dir=build_dir, gpu=gpu)
+    except engine.EngineError as exc:
+        raise RefpackError(str(exc)) from None
+    manifest = {
+        'format': REFPACK_FORMAT,
+        'tool': {'name': 'qc_logits', 'version': hdr['tool']},
+        'createdUtc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+        'model': {'path': str(model_path).replace('\\', '/'), 'sha256': model_sha,
+                  'bytes': model_path.stat().st_size, 'role': 'reference'},
+        'workload': {
+            'promptsFile': str(prompts_path).replace('\\', '/'),
+            'promptsSha256': prompts_hash(entries, chat, k, steps),
+            'promptCount': len(entries),
+            'steps': int(steps),
+            'chat': bool(chat),
+            'k': int(k),
+            'positions': int(arrays['token'].size),
+            'promptLabels': [e['id'] for e in entries],
+            'referenceLogits': reference_logits,
+        },
+        'engine': prov,
+        'nVocab': hdr['n_vocab'],
+        'chatTemplate': bool(hdr.get('chat_template', False)),
+        'data': {'file': DATA_FILE, 'sha256': sha256_file(out_dir / DATA_FILE)},
+    }
+    (out_dir / MANIFEST_FILE).write_text(json.dumps(manifest, indent=1) + '\n', encoding='utf-8')
+    return manifest
+
+
+def load_refpack(pack_dir):
+    """Load and verify a reference pack -> (manifest, arrays dict). Fail closed."""
+    pack_dir = Path(pack_dir)
+    mpath = pack_dir / MANIFEST_FILE
+    if not mpath.exists():
+        raise RefpackError(f'no {MANIFEST_FILE} in {pack_dir}')
+    try:
+        manifest = json.loads(mpath.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RefpackError(f'cannot read {mpath}: {exc}') from None
+    if not isinstance(manifest, dict) or manifest.get('format') != REFPACK_FORMAT:
+        raise RefpackError(f'{mpath}: unsupported format {manifest.get("format") if isinstance(manifest, dict) else None!r}')
+    for key in ('tool', 'model', 'workload', 'engine', 'data'):
+        if key not in manifest:
+            raise RefpackError(f'{mpath}: missing section {key!r}')
+    for section, keys in (('model', ('sha256',)), ('workload', ('promptsSha256', 'k', 'promptCount')),
+                          ('engine', ('llamaCommit', 'backend', 'threads')), ('data', ('file', 'sha256'))):
+        for key in keys:
+            if key not in manifest[section]:
+                raise RefpackError(f'{mpath}: missing {section}.{key}')
+    data_path = pack_dir / manifest['data']['file']
+    if not data_path.exists():
+        raise RefpackError(f'data file missing: {data_path}')
+    actual = sha256_file(data_path)
+    if actual != manifest['data']['sha256']:
+        raise RefpackError(f'{data_path}: sha256 {actual} does not match manifest {manifest["data"]["sha256"]}')
+    with np.load(data_path, allow_pickle=False) as npz:
+        missing = [a for a in REQUIRED_ARRAYS if a not in npz.files]
+        if missing:
+            raise RefpackError(f'{data_path}: missing arrays {missing}')
+        arrays = {a: npz[a] for a in npz.files}
+    n = arrays['token'].size
+    if arrays['topk_ids'].ndim != 2 or arrays['topk_ids'].shape != arrays['topk_logprobs'].shape:
+        raise RefpackError(f'{data_path}: topk_ids/topk_logprobs shapes differ')
+    if arrays['topk_ids'].shape[0] != n or arrays['topk_ids'].shape[1] != manifest['workload']['k']:
+        raise RefpackError(f'{data_path}: top-k shape {arrays["topk_ids"].shape} does not match '
+                           f'{n} positions and k={manifest["workload"]["k"]}')
+    if n != manifest['workload'].get('positions', n):
+        raise RefpackError(f'{data_path}: {n} positions, manifest says {manifest["workload"]["positions"]}')
+    if arrays['prompt_labels'].size != manifest['workload']['promptCount']:
+        raise RefpackError(f'{data_path}: {arrays["prompt_labels"].size} prompt labels, '
+                           f'manifest says {manifest["workload"]["promptCount"]}')
+    # gen-derived packs store the emitted (top-1) token; force-derived packs store the
+    # reference token, which may differ from the force pass's own top-1 at a near-tie
+    if manifest['workload'].get('referenceLogits', 'gen') != 'force':
+        if not np.array_equal(arrays['token'], arrays['topk_ids'][:, 0]):
+            raise RefpackError(f'{data_path}: stored token is not the top-1 token')
+    if int(arrays['prompt_index'].max(initial=-1)) >= arrays['prompt_labels'].size:
+        raise RefpackError(f'{data_path}: prompt_index out of range')
+    return manifest, arrays

@@ -1,0 +1,232 @@
+"""Fidelity metrics from stored top-k log-probabilities (roadmap step 2).
+
+KLD(ref || quant) with only the top-k of each distribution is a *lower bound*:
+
+  Let R be the reference top-k set and Q the quant top-k set, M = R ∩ Q. Merge
+  every token outside M into one bucket: p̃ keeps p_i for i ∈ M and gives the
+  bucket mass P = 1 - Σ_{i∈M} p_i; q̃ likewise with Q = 1 - Σ_{i∈M} q_i. Then
+
+      KLD(p || q) = KLD(p̃ || q̃) + Σ_buckets p(b) KLD(p(·|b) || q(·|b))
+                  ≥ KLD(p̃ || q̃)
+                        = Σ_{i∈M} p_i ln(p_i / q_i) + P ln(P / Q)
+
+  (data-processing inequality: coarsening never increases KL). The gap is the
+  within-bucket divergence that the stored top-k cannot see. When k = vocab,
+  M is the whole vocabulary, P = Q = 0 and the bound is the exact KLD.
+  Convention 0 ln 0 = 0. The bucket mass Q is floored at TAIL_ZERO = 1e-12 so
+  a quant whose stored top-k leaves no tail mass gives a large finite value
+  instead of +inf; raising q only lowers the term, so the result stays a lower
+  bound. Reference bucket mass below TAIL_ZERO is numerical noise and adds 0.
+
+Flip classes use the reference top-1 margin, margin = logit(top1) - logit(top2)
+= ln(p1/p2) in nats (see tools/qc_logits.cpp). A top-1 disagreement is a
+*near-tie* when the reference margin is below the threshold and *confident*
+when it is at or above it. The default threshold is ln 2 ≈ 0.693: the reference
+top-2 odds are under 2:1, i.e. the original model itself barely preferred its
+top token. It is configurable per call.
+"""
+import math
+
+import numpy as np
+
+DEFAULT_MARGIN_THRESHOLD = math.log(2.0)   # nats: reference top-2 odds under 2:1
+NEAR_TIE = 'near_tie'
+CONFIDENT = 'confident'
+KLD_METHOD = ('coarsened lumped-tail lower bound: KLD(p̃||q̃) <= KLD(p||q); '
+              'exact when k == vocab')
+EPS = 1e-9
+TAIL_ZERO = 1e-12   # floor for the quant's lumped-bucket mass (see module docstring)
+
+
+def position_kld(ref_ids, ref_lps, quant_ids, quant_lps):
+    """Lower-bound KLD(ref || quant) for one position from top-k ids and log-probs."""
+    if len(ref_ids) != len(ref_lps) or len(quant_ids) != len(quant_lps):
+        raise ValueError('ids and log-probabilities differ in length')
+    if len(set(ref_ids)) != len(ref_ids) or len(set(quant_ids)) != len(quant_ids):
+        raise ValueError('duplicate token ids in a top-k row')
+    ref_p = {int(i): math.exp(float(lp)) for i, lp in zip(ref_ids, ref_lps)}
+    quant_p = {int(i): math.exp(float(lp)) for i, lp in zip(quant_ids, quant_lps)}
+    kl = 0.0
+    sum_p = sum_q = 0.0
+    for tok in ref_p:
+        p = ref_p[tok]
+        if tok not in quant_p:
+            continue
+        q = quant_p[tok]
+        if p > 0.0:
+            if q <= 0.0:
+                return math.inf
+            kl += p * math.log(p / q)
+        sum_p += p
+        sum_q += q
+    p_miss = 1.0 - sum_p
+    q_miss = 1.0 - sum_q
+    if p_miss < 0.0:
+        if p_miss < -1e-6:
+            raise ValueError(f'reference top-k mass exceeds 1 by {-p_miss:.6g}')
+        p_miss = 0.0
+    if q_miss < 0.0:
+        if q_miss < -1e-6:
+            raise ValueError(f'quant top-k mass exceeds 1 by {-q_miss:.6g}')
+        q_miss = 0.0
+    if p_miss > TAIL_ZERO:
+        if q_miss < TAIL_ZERO:
+            q_miss = TAIL_ZERO
+        kl += p_miss * math.log(p_miss / q_miss)
+    return kl
+
+
+def tail_mass(topk_logprobs):
+    """Mass outside the top-k: 1 - sum(exp(logprob)); validated >= 0."""
+    mass = 1.0 - float(np.sum(np.exp(np.asarray(topk_logprobs, dtype=np.float64))))
+    if mass < -1e-6:
+        raise ValueError(f'top-k probabilities sum above 1 (tail {mass:.6g})')
+    return max(mass, 0.0)
+
+
+def flip_class(ref_margin, threshold=DEFAULT_MARGIN_THRESHOLD):
+    """near_tie when the reference margin is below the threshold, else confident."""
+    if not math.isfinite(float(ref_margin)) or ref_margin < 0.0:
+        raise ValueError(f'invalid reference margin {ref_margin!r}')
+    return NEAR_TIE if float(ref_margin) < float(threshold) else CONFIDENT
+
+
+def _percentile(values, q):
+    if len(values) == 0:
+        return None
+    return float(np.percentile(np.asarray(values, dtype=np.float64), q))
+
+
+def margin_summary(margins, threshold=DEFAULT_MARGIN_THRESHOLD):
+    """Distribution of reference margins and where the threshold sits in it."""
+    arr = np.asarray(margins, dtype=np.float64)
+    if arr.size == 0:
+        raise ValueError('no reference margins')
+    if not np.all(np.isfinite(arr)) or np.any(arr < 0.0):
+        raise ValueError('reference margins must be finite and non-negative')
+    return {
+        'threshold': float(threshold),
+        'thresholdRule': 'near-tie when ref margin < threshold (ln(p1/p2) in nats); default ln 2',
+        'count': int(arr.size),
+        'mean': float(arr.mean()),
+        'median': float(np.median(arr)),
+        'p05': _percentile(arr, 5),
+        'p25': _percentile(arr, 25),
+        'p75': _percentile(arr, 75),
+        'p95': _percentile(arr, 95),
+        'min': float(arr.min()),
+        'max': float(arr.max()),
+        'fractionBelowThreshold': float(np.mean(arr < float(threshold))),
+    }
+
+
+def compute(ref, quant, *, margin_threshold=DEFAULT_MARGIN_THRESHOLD, prompt_labels=None):
+    """Per-position and aggregate metrics for one quant against a reference pack.
+
+    `ref` and `quant` are dicts of arrays with the same positions in the same
+    order: token, topk_ids (N,k), topk_logprobs (N,k), margin, prompt_index.
+    `quant` additionally has ref_logprob (log-probability the quant assigns to
+    the reference token) and ref_rank."""
+    ref_tokens = np.asarray(ref['token'], dtype=np.int64)
+    q_tokens = np.asarray(quant['token'], dtype=np.int64)
+    n = int(ref_tokens.size)
+    if n == 0:
+        raise ValueError('no positions to score')
+    if int(q_tokens.size) != n:
+        raise ValueError(f'quant has {q_tokens.size} positions, reference has {n}')
+    if not np.array_equal(ref_tokens, q_tokens):
+        raise ValueError('quant was not scored on the reference tokens (token mismatch)')
+    ref_ids = np.asarray(ref['topk_ids'], dtype=np.int64)
+    ref_lps = np.asarray(ref['topk_logprobs'], dtype=np.float64)
+    q_ids = np.asarray(quant['topk_ids'], dtype=np.int64)
+    q_lps = np.asarray(quant['topk_logprobs'], dtype=np.float64)
+    if ref_ids.shape != q_ids.shape or ref_ids.shape[0] != n or ref_ids.shape[1] < 2:
+        raise ValueError('top-k shapes differ or k < 2')
+    ref_margins = np.asarray(ref['margin'], dtype=np.float64)
+    ref_tail = np.asarray([tail_mass(ref_lps[i]) for i in range(n)])
+    q_tail = np.asarray([tail_mass(q_lps[i]) for i in range(n)])
+    if 'ref_logprob' not in quant:
+        raise ValueError('quant result lacks ref_logprob (run qc_logits in force mode)')
+    ref_lp_quant = np.asarray(quant['ref_logprob'], dtype=np.float64)
+    if not np.all(np.isfinite(ref_lp_quant)):
+        raise ValueError('non-finite ref_logprob')
+
+    kld = np.asarray([position_kld(ref_ids[i], ref_lps[i], q_ids[i], q_lps[i]) for i in range(n)],
+                     dtype=np.float64)
+    agree = ref_ids[:, 0] == q_ids[:, 0]
+    flips = np.flatnonzero(~agree)
+    classes = [flip_class(ref_margins[i], margin_threshold) for i in flips]
+    near = int(sum(1 for c in classes if c == NEAR_TIE))
+    confident = int(len(classes) - near)
+    prompt_index = np.asarray(ref['prompt_index'], dtype=np.int64)
+    ref_own_lp = ref_lps[:, 0]
+    flip_examples = [{
+        'prompt': int(prompt_index[i]), 'pos': int(ref['pos'][i]) if 'pos' in ref else None,
+        'refToken': int(ref_ids[i, 0]), 'quantToken': int(q_ids[i, 0]),
+        'refTokenLabel': int(ref_tokens[i]),
+        'refMargin': float(ref_margins[i]), 'class': flip_class(ref_margins[i], margin_threshold),
+    } for i in flips]
+
+    per_prompt = []
+    for pi in sorted(set(int(x) for x in prompt_index)):
+        sel = prompt_index == pi
+        p_flips = [c for i, c in zip(flips, classes) if prompt_index[i] == pi]
+        p_near = sum(1 for c in p_flips if c == NEAR_TIE)
+        p_kld = kld[sel]
+        p_agree = agree[sel]
+        per_prompt.append({
+            'prompt': pi,
+            'label': (prompt_labels[pi] if prompt_labels is not None else f'p{pi}'),
+            'positions': int(sel.sum()),
+            'top1Agreement': {'agree': int(p_agree.sum()), 'total': int(sel.sum()),
+                              'rate': float(p_agree.mean())},
+            'meanKld': float(np.mean(p_kld)),
+            'maxKld': float(np.max(p_kld)),
+            'flips': {'total': len(p_flips), 'nearTie': p_near, 'confident': len(p_flips) - p_near},
+            'meanRefLogprob': float(np.mean(ref_lp_quant[sel])),
+            'meanRefTop1Logprob': float(np.mean(ref_own_lp[sel])),
+            'firstFlip': int(np.flatnonzero(~p_agree)[0]) if (~p_agree).any() else None,
+        })
+
+    finite_kld = kld[np.isfinite(kld)]
+    return {
+        'positions': n,
+        'k': int(ref_ids.shape[1]),
+        'marginThreshold': float(margin_threshold),
+        'top1Agreement': {'agree': int(agree.sum()), 'total': n, 'rate': float(agree.mean())},
+        'kld': {
+            'method': KLD_METHOD,
+            'mean': float(np.mean(kld)) if np.all(np.isfinite(kld)) else math.inf,
+            'median': float(np.median(finite_kld)) if finite_kld.size else math.inf,
+            'p95': _percentile(finite_kld, 95) if finite_kld.size else math.inf,
+            'max': float(np.max(kld)) if np.all(np.isfinite(kld)) else math.inf,
+            'infinite': int(n - finite_kld.size),
+            'meanRefTailMass': float(ref_tail.mean()),
+            'meanQuantTailMass': float(q_tail.mean()),
+        },
+        'flips': {'total': int(flips.size), 'nearTie': near, 'confident': confident,
+                  'nearTieRate': (near / flips.size) if flips.size else None,
+                  'confidentRateOfPositions': confident / n,
+                  'refMargins': [float(ref_margins[i]) for i in flips]},
+        'meanRefLogprob': {'quant': float(np.mean(ref_lp_quant)), 'ref': float(np.mean(ref_own_lp))},
+        'refMargin': margin_summary(ref_margins, margin_threshold),
+        'perPrompt': per_prompt,
+        'flipExamples': flip_examples,
+    }
+
+
+def check_ranking(kld_by_quant, expected_order):
+    """Compare mean KLD across quants with the expected order (best -> worst).
+
+    -> {'expectedOrder', 'observedOrder', 'holds': bool, 'violations': [...]}."""
+    missing = [q for q in expected_order if q not in kld_by_quant]
+    if missing:
+        raise ValueError(f'missing quants for the ranking check: {missing}')
+    observed = sorted(expected_order, key=lambda q: (kld_by_quant[q], expected_order.index(q)))
+    violations = []
+    for better, worse in zip(expected_order, expected_order[1:]):
+        if kld_by_quant[better] > kld_by_quant[worse]:
+            violations.append({'better': better, 'worse': worse,
+                               'kldBetter': kld_by_quant[better], 'kldWorse': kld_by_quant[worse]})
+    return {'expectedOrder': list(expected_order), 'observedOrder': observed,
+            'holds': not violations, 'violations': violations}

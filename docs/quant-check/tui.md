@@ -6,7 +6,7 @@ and devices and leave with the CI verdict and exit code. It also replays a
 recorded run without a GPU. Needs Textual (`pip install -r requirements.txt`);
 every other command works without it.
 
-![grid mid-run and final verdict](img/tui-grid.png)
+![grid mid-run and final verdict](../results/quant-check/tui/tui-grid.png)
 
 ## Usage
 
@@ -56,7 +56,7 @@ python -m quantcheck tui --replay test/fixtures/tui --speed 2      # committed f
   one line (confident and near-tie counts, continuation).
 - **Footer**: verdict, smallest passing quant, exit code, keys.
 
-![flip detail](img/tui-flip.png)
+![flip detail](../results/quant-check/tui/tui-flip.png)
 
 ## Keys
 
@@ -71,9 +71,9 @@ python -m quantcheck tui --replay test/fixtures/tui --speed 2      # committed f
 | r | replay again |
 | q, esc | quit / back |
 
-![outcome regression](img/tui-outcome.png)
+![outcome regression](../results/quant-check/tui/tui-outcome.png)
 
-![CUDA vs CPU](img/tui-devices.png)
+![CUDA vs CPU](../results/quant-check/tui/tui-devices.png)
 
 ## Exit codes
 
@@ -95,4 +95,5 @@ A replay returns the recorded run's code. No Textual, no TTY without
 - Demo replay: `python tools/qc_tui_demo.py --run <run dir> --out docs/results/quant-check/tui/run-lfm3`
   (trims agreeing positions to reference top-1 / quant top-2, checks the replay
   shows the same numbers, 2 MB limit). Screenshots: `python tools/qc_tui_shots.py`
-  (pilot sessions over that replay, SVG export, PNG through headless Chrome).
+  (pilot sessions over that replay, SVG export, PNG through headless Chrome,
+  written to `docs/results/quant-check/tui/`).

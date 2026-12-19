@@ -8,7 +8,7 @@ with Textual's SVG export, plus PNG copies through headless Chrome:
   tui-outcome.svg  outcome regression drill-down with the first divergence
   tui-devices.svg  CUDA vs CPU comparison judged against the noise floor
 
-    python tools/qc_tui_shots.py [--replay DIR] [--out docs/quant-check/img] [--size 150x40]
+    python tools/qc_tui_shots.py [--replay DIR] [--out docs/results/quant-check/tui] [--size 150x40]
                                  [--chrome PATH] [--no-png]
 
 Exit 1 when a file is over --max-kb or a scene is missing from the replay.
@@ -32,7 +32,7 @@ from quantcheck import cli, tui  # noqa: E402
 from quantcheck.tui.sources import ReplaySource  # noqa: E402
 
 REPLAY = 'docs/results/quant-check/tui/run-lfm3'
-OUT = 'docs/quant-check/img'
+OUT = 'docs/results/quant-check/tui'
 CHROME = r'C:\Program Files\Google\Chrome\Application\chrome.exe'
 MAX_KB = 500
 PNG_SCALES = (1.0, 0.85, 0.75, 0.6)

@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'test'))
 
 import fake_qc_logits as fake  # noqa: E402
-from quantcheck import engine  # noqa: E402
+from quantcheck import engine, events, metrics, outcomes  # noqa: E402
 
 FAKE_BIN = [sys.executable, str(ROOT / 'test' / 'fake_qc_logits.py')]
 K = 4
@@ -200,6 +200,135 @@ class TestEngineStreaming(TmpDir):
             with self.assertRaises(engine.EngineError) as ctx:
                 self.run_gen()
         self.assertIn('FAKE_QC_STREAM_DELAY', str(ctx.exception))
+
+
+# ----------------------------------------------------------------- event model
+
+def sample_events():
+    """One minimal event of every type (fields only, no type/seq/t)."""
+    top = {'ids': [3, 1], 'logprobs': [-0.1, -2.5], 'text': ['a', None]}
+    return [
+        ('run_start', dict(format=events.EVENTS_FORMAT, models={'BF16': {'path': 'm.gguf'}},
+                           reference='BF16', quants=['Q8_0'], backends=['cuda', 'cpu'],
+                           thresholds={'maxKld': 0.02}, provenance={'gpu': 'x'}, out='runs/x')),
+        ('stage', dict(stage='score', status='start', backend='cuda', quant='Q8_0', total=6)),
+        ('position', dict(backend='cuda', quant='Q8_0', prompt=0, label='p0', index=0, token=3,
+                          refToken=3, refText='a', quantToken=1, quantText=None, refMargin=2.4,
+                          flip='confident', kld=0.5, refTop=top, quantTop=top)),
+        ('prompt_done', dict(backend='cuda', quant='Q8_0', prompt=0, label='p0', positions=3, agree=2,
+                             meanKld=0.1, nearTie=0, confident=1)),
+        ('quant_summary', dict(backend='cuda', quant='Q8_0', positions=6, agree=5, agreement=5 / 6,
+                               meanKld=0.05, nearTie=0, confident=1, confidentRate=1 / 6)),
+        ('case', dict(backend='cuda', quant='Q8_0', preset='qa', id='c1', refPass=True, quantPass=False,
+                      **{'class': 'regression'}, firstDivergence=0, divergenceKind='token',
+                      refMargin=1.5, refText='7', quantText='70')),
+        ('verdict', dict(gated=True, passed=False, quants={'Q8_0': {'passed': False, 'failures': [{}]}},
+                         smallestQuant=None, exitCode=1)),
+    ]
+
+
+class TestEventModel(unittest.TestCase):
+    def test_emitter_numbers_validates_and_delivers_in_order(self):
+        ticks = iter([10.0, 10.5, 11.25, 12.0, 12.0, 13.0, 14.0, 15.0, 16.0])
+        em = events.Emitter(clock=lambda: next(ticks))
+        got = []
+        em.add_listener(got.append)
+        q = em.subscribe()
+        for kind, fields in sample_events():
+            em.emit(kind, **fields)
+        em.close()
+        self.assertEqual([e['seq'] for e in got], list(range(len(got))))
+        self.assertEqual([e['t'] for e in got], [0.5, 1.25, 2.0, 2.0, 3.0, 4.0, 5.0])
+        self.assertEqual([e['type'] for e in got], [k for k, _ in sample_events()])
+        # optional fields left out are filled with None; queue ends with None
+        stage = got[1]
+        self.assertIsNone(stage['preset'])
+        self.assertIsNone(stage['elapsed'])
+        self.assertIsNone(got[-1]['backends'])
+        drained = []
+        while True:
+            item = q.get_nowait()
+            if item is None:
+                break
+            drained.append(item)
+        self.assertEqual(drained, got)
+        with self.assertRaises(events.EventError):
+            em.emit('error', message='late', cancelled=False)
+        self.assertIsNone(em.subscribe().get_nowait())
+
+    def test_validation_fails_closed(self):
+        em = events.Emitter()
+        bad = [
+            ('nonsense', {}),
+            ('stage', dict(stage='score', status='start', backend='vulkan')),
+            ('stage', dict(stage='warmup', status='start', backend='cpu')),
+            ('stage', dict(stage='score', status='start', backend='cpu', extra=1)),
+            ('position', dict(sample_events()[2][1], kld=float('nan'))),
+            ('position', dict(sample_events()[2][1], flip='maybe')),
+            ('position', dict(sample_events()[2][1], refTop={'ids': [1], 'logprobs': [0.5], 'text': [None]})),
+            ('position', dict(sample_events()[2][1], index=True)),
+            ('prompt_done', dict(sample_events()[3][1], agree=9)),
+            ('quant_summary', dict(sample_events()[4][1], agreement=1.5)),
+            ('case', dict(sample_events()[5][1], **{'class': 'better'})),
+            ('verdict', dict(sample_events()[6][1], quants={'Q8_0': {'passed': 'no', 'failures': []}})),
+            ('run_start', dict(sample_events()[0][1], format='quantcheck-events/0')),
+            ('run_start', dict(sample_events()[0][1], backends=[])),
+            ('error', dict(message='x')),
+        ]
+        for kind, fields in bad:
+            with self.assertRaises(events.EventError, msg=f'{kind} {fields}'):
+                em.emit(kind, **fields)
+        self.assertEqual(em.emit('error', message='ok', cancelled=False)['seq'], 0)
+        for broken in ({'type': 'error', 'seq': -1, 't': 0, 'message': 'x', 'cancelled': False},
+                       {'type': 'error', 'seq': 0, 't': float('inf'), 'message': 'x', 'cancelled': False},
+                       {'type': 'error', 'seq': 0, 't': 0, 'message': 'x'},
+                       ['error']):
+            with self.assertRaises(events.EventError):
+                events.validate_event(broken)
+
+    def test_emit_is_thread_safe(self):
+        em = events.Emitter()
+        got = []
+        em.add_listener(got.append)
+
+        def worker(n):
+            for i in range(200):
+                em.emit('stage', stage='score', status='progress', backend='cpu', quant=f'q{n}', done=i)
+
+        threads = [threading.Thread(target=worker, args=(n,)) for n in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual([e['seq'] for e in got], list(range(800)))
+        ts = [e['t'] for e in got]
+        self.assertEqual(ts, sorted(ts))
+        for n in range(4):
+            self.assertEqual([e['done'] for e in got if e['quant'] == f'q{n}'], list(range(200)))
+
+    def test_writer_appends_one_json_line_per_event(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'sub' / events.EVENTS_FILE
+            em = events.Emitter(path=path)
+            self.assertEqual(em.path, path)
+            for kind, fields in sample_events():
+                em.emit(kind, **fields)
+            # flushed while the run is still open
+            self.assertEqual(len(path.read_text(encoding='utf-8').splitlines()), len(sample_events()))
+            em.close()
+            lines = path.read_text(encoding='utf-8').splitlines()
+            self.assertEqual([json.loads(ln)['type'] for ln in lines], [k for k, _ in sample_events()])
+            for ln in lines:
+                events.validate_event(json.loads(ln))
+
+    def test_helpers(self):
+        self.assertEqual(events.backend_name(99), 'cuda')
+        self.assertEqual(events.backend_name(0), 'cpu')
+        self.assertEqual(events.clip('x' * 300)[-3:], '...')
+        self.assertEqual(len(events.clip('x' * 300)), events.TEXT_CLIP + 3)
+        self.assertIsNone(events.finite_or_none(float('inf')))
+        self.assertEqual(events.OUTCOME_CLASSES, outcomes.OUTCOME_CLASSES)
+        self.assertEqual(events.FLIP_CLASSES, (metrics.NEAR_TIE, metrics.CONFIDENT))
 
 
 if __name__ == '__main__':

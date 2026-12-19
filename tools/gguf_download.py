@@ -107,16 +107,40 @@ def file_entry(path, quant, source, revision, root='.'):
             'source': source, 'revision': revision}
 
 
-def build_manifest(paths, *, llama_commit, repo=REPO, revision=REVISION, root='.'):
-    """Manifest dict: repo/revision/llamaCommit plus one entry per quant file."""
+def read_build_flags(build_dir='build'):
+    """CMake flags of the local build that produced the derived quants, else {}."""
+    cache = Path(build_dir) / 'CMakeCache.txt'
+    if not cache.is_file():
+        return {}
+    txt = cache.read_text(encoding='utf-8', errors='replace')
+    flags = {}
+    for key in ('CMAKE_GENERATOR', 'GGML_CUDA', 'CMAKE_CUDA_ARCHITECTURES'):
+        for line in txt.splitlines():
+            if line.startswith(key + ':'):
+                flags[key] = line.split('=', 1)[1].strip()
+                break
+    return flags
+
+
+def build_manifest(paths, *, llama_commit, build_flags=None, repo=REPO, revision=REVISION, root='.'):
+    """Manifest dict: repo/revision/llamaCommit/buildFlags plus one entry per quant file.
+
+    Derived quants carry a `derivation` block (tool, llama.cpp commit, build flags) because
+    llama-quantize itself is not recorded anywhere else. backend/threads/gpu/driver do not
+    apply to a weights manifest and are listed in `provenanceNa`."""
     quants = {}
     for quant in sorted(paths):
         base = DERIVED_QUANTS.get(quant)
         source = (f'derived from {quant_file(base)} with llama-quantize (llama.cpp {llama_commit})'
                   if base is not None else repo)
-        quants[quant] = file_entry(paths[quant], quant=quant, source=source, revision=revision, root=root)
+        entry = file_entry(paths[quant], quant=quant, source=source, revision=revision, root=root)
+        if base is not None:
+            entry['derivation'] = {'tool': 'llama-quantize', 'llamaCommit': llama_commit,
+                                   'buildFlags': dict(build_flags or {})}
+        quants[quant] = entry
     return {'model': 'LiquidAI/LFM3-1.7B', 'repo': repo, 'revision': revision,
-            'llamaCommit': llama_commit, 'quants': quants}
+            'llamaCommit': llama_commit, 'buildFlags': dict(build_flags or {}),
+            'provenanceNa': ['backend', 'threads', 'gpu', 'driver'], 'quants': quants}
 
 
 def llama_commit_from_checkout(path='third_party/llama.cpp'):
@@ -146,7 +170,7 @@ def main(argv=None):
     cache.mkdir(parents=True, exist_ok=True)
     paths = download_quants(cache)
     paths.update(derive_quants(paths, cache, args.quantize_bin))
-    manifest = build_manifest(paths, llama_commit=args.llama_commit, root='.')
+    manifest = build_manifest(paths, llama_commit=args.llama_commit, build_flags=read_build_flags(), root='.')
     write_json(cache / 'manifest.json', manifest)
     write_json(Path(args.models_out), manifest)
     for quant, entry in manifest['quants'].items():

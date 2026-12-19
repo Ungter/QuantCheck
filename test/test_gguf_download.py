@@ -129,12 +129,16 @@ class ManifestTest(unittest.TestCase):
             files = {dl.quant_file(q): f'GGUF-{q}'.encode() for q in dl.ALL_QUANTS}
             paths = dl.download_quants(cache, hub=fake_hub(files))
             paths.update(dl.derive_quants(paths, cache, FAKE_QUANTIZE))
-            manifest = dl.build_manifest(paths, llama_commit='abc123', root=root)
+            manifest = dl.build_manifest(paths, llama_commit='abc123',
+                                         build_flags={'GGML_CUDA': 'ON'}, root=root)
             self.assertEqual(manifest['repo'], dl.REPO)
             self.assertEqual(manifest['revision'], dl.REVISION)
             self.assertEqual(manifest['llamaCommit'], 'abc123')
+            self.assertEqual(manifest['buildFlags'], {'GGML_CUDA': 'ON'})
+            self.assertEqual(manifest['provenanceNa'], ['backend', 'threads', 'gpu', 'driver'])
             self.assertEqual(sorted(manifest['quants']), sorted(dl.ALL_QUANTS))
             bf16 = manifest['quants']['BF16']
+            self.assertNotIn('derivation', bf16)
             self.assertEqual(bf16['sha256'], hashlib.sha256(files[dl.quant_file('BF16')]).hexdigest())
             self.assertEqual(bf16['bytes'], len(files[dl.quant_file('BF16')]))
             self.assertEqual(bf16['revision'], dl.REVISION)
@@ -143,6 +147,17 @@ class ManifestTest(unittest.TestCase):
             self.assertIn('derived from LFM3-1.7B-BF16.gguf with llama-quantize', q3['source'])
             self.assertIn('abc123', q3['source'])
             self.assertEqual(q3['sha256'], dl.sha256_file(paths['Q3_K_M']))
+            self.assertEqual(q3['derivation']['tool'], 'llama-quantize')
+            self.assertEqual(q3['derivation']['llamaCommit'], 'abc123')
+            self.assertEqual(q3['derivation']['buildFlags'], {'GGML_CUDA': 'ON'})
+
+    def test_read_build_flags_missing_cache_is_empty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(dl.read_build_flags(tmp), {})
+            (Path(tmp) / 'CMakeCache.txt').write_text('GGML_CUDA:BOOL=ON\nCMAKE_GENERATOR:INTERNAL=Visual Studio 17 2022\n',
+                                                      encoding='utf-8')
+            self.assertEqual(dl.read_build_flags(tmp),
+                             {'CMAKE_GENERATOR': 'Visual Studio 17 2022', 'GGML_CUDA': 'ON'})
 
     def test_main_writes_manifest_and_models_copy(self):
         with tempfile.TemporaryDirectory() as tmp:

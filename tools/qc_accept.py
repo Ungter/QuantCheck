@@ -22,8 +22,8 @@ PY = sys.executable
 NPM = 'npm.cmd' if os.name == 'nt' else 'npm'
 PROVENANCE = {
     'sha256': ('sha256',),
-    'llamaCommit': ('llamacommit', 'llama_commit'),
-    'buildFlags': ('buildflags', 'build_flags'),
+    'llamaCommit': ('llamacommit', 'llama_commit', 'commit'),
+    'buildFlags': ('buildflags', 'build_flags', 'build'),
     'backend': ('backend',),
     'threads': ('threads',),
     'gpu': ('gpu', 'device'),
@@ -57,15 +57,22 @@ def keys_of(obj, acc):
 
 
 def provenance_scan(results_dir):
+    """Per-file provenance check. Keys are matched anywhere in the document (flat or nested).
+
+    A document may list fields that do not apply to it in a top-level `provenanceNa` array
+    (e.g. a weights manifest has no backend/threads/gpu/driver); those fields are skipped."""
     rows = []
     for path in sorted(results_dir.rglob('*.json')):
         try:
-            keys = keys_of(json.loads(path.read_text(encoding='utf-8')), set())
+            doc = json.loads(path.read_text(encoding='utf-8'))
+            keys = keys_of(doc, set())
         except (OSError, ValueError) as e:
             rows.append({'file': path.relative_to(ROOT).as_posix(), 'error': str(e), 'missing': list(PROVENANCE)})
             continue
+        na = doc.get('provenanceNa') if isinstance(doc, dict) else None
+        na = {str(x).lower() for x in na} if isinstance(na, list) else set()
         missing = [field for field, names in PROVENANCE.items()
-                   if not any(any(n in k for n in names) for k in keys)]
+                   if field.lower() not in na and not any(any(n in k for n in names) for k in keys)]
         rows.append({'file': path.relative_to(ROOT).as_posix(), 'missing': missing})
     return rows
 

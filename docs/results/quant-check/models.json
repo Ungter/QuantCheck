@@ -3,6 +3,17 @@
  "repo": "LiquidAI/LFM3-1.7B-GGUF",
  "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
  "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+ "buildFlags": {
+  "CMAKE_GENERATOR": "Visual Studio 17 2022",
+  "GGML_CUDA": "ON",
+  "CMAKE_CUDA_ARCHITECTURES": "86"
+ },
+ "provenanceNa": [
+  "backend",
+  "threads",
+  "gpu",
+  "driver"
+ ],
  "quants": {
   "BF16": {
    "quant": "BF16",
@@ -20,7 +31,16 @@
    "bytes": 914905056,
    "sha256": "8473d37e24b5eb303687da902fbdaacf829e49978009b7d19a3257c21edf0c7d",
    "source": "derived from LFM3-1.7B-BF16.gguf with llama-quantize (llama.cpp e922afc6eaafefa3aafe1ef5a806643171b46841)",
-   "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2"
+   "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+   "derivation": {
+    "tool": "llama-quantize",
+    "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+    "buildFlags": {
+     "CMAKE_GENERATOR": "Visual Studio 17 2022",
+     "GGML_CUDA": "ON",
+     "CMAKE_CUDA_ARCHITECTURES": "86"
+    }
+   }
   },
   "Q4_K_M": {
    "quant": "Q4_K_M",

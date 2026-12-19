@@ -237,7 +237,7 @@ A WebGPU browser demo was started and then dropped in favour of a Textual TUI: t
 
 **What works** (Windows native, CUDA 12.8, RTX 3080 Ti; llama.cpp `e922afc6…`)
 - Build (`scripts\build_windows.cmd`) → `build/bin`: `llama_greedy.exe`, `qc_logits.exe` + stock llama tools; model set in `cache/gguf/` with sha256 manifest (`models.json` records the llama-quantize derivation + build flags).
-- `python -m quantcheck refpack|run|report|verify-receipt|noise`: reference pack, teacher-forced KLD/top-1/flips, free-generation outcome checks, threshold verdict, self-contained HTML report, hashed receipt, measured noise floor. Exit codes 0/1/2, fail closed; 239 Python tests (8 real-binary skipped) with fake binaries, 21 vitest tests, 8/8 acceptance checks (`python tools/qc_accept.py`).
+- `python -m quantcheck refpack|run|report|verify-receipt|noise`: reference pack, teacher-forced KLD/top-1/flips, free-generation outcome checks, threshold verdict, self-contained HTML report, hashed receipt, measured noise floor. Exit codes 0/1/2, fail closed; 239 Python tests (8 real-binary skipped) with fake binaries, 21 vitest tests, acceptance checks (`python tools/qc_accept.py`; 7/8 since the phase 8 rebuild, see its open issues).
 - Live stream (phase 8): `run` streams qc_logits output into typed events (`events.jsonl`, cancellable, GPU-free replay via `quantcheck.replay`); `--backends cuda,cpu` adds a CPU-vs-CUDA comparison (`devices.json`).
 
 **Headline LFM3 results** (`fidelity-lfm3.json`, `outcomes-lfm3.json`, `lfm3-cuda/report.json`)

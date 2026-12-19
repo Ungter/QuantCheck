@@ -35,6 +35,8 @@ REPLAY = 'docs/results/quant-check/tui/run-lfm3'
 OUT = 'docs/quant-check/img'
 CHROME = r'C:\Program Files\Google\Chrome\Application\chrome.exe'
 MAX_KB = 500
+PNG_SCALES = (1.0, 0.85, 0.75, 0.6)
+SETTLE = 0.3             # seconds before an export: pushed screens finish their first render
 ROOT_TAG = re.compile(r'<svg class="rich-terminal" viewBox="0 0 ([\d.]+) ([\d.]+)" '
                       r'xmlns="http://www.w3.org/2000/svg">')
 
@@ -93,6 +95,13 @@ async def wait_for(pilot, cond, what, timeout=60):
     await pilot.pause()
 
 
+async def snap(pilot, app, title):
+    """Export the screen once a pushed screen and its footer have rendered."""
+    await pilot.pause(SETTLE)
+    await pilot.pause()
+    return app.export_screenshot(title=title)
+
+
 async def select(pilot, app, key, prompt=None):
     from textual.widgets import DataTable
     app.query_one('#grid', DataTable).move_cursor(row=app.state.order.index(key))
@@ -132,14 +141,14 @@ async def scene_grid(replay_dir, size):
     async with app.run_test(size=size) as pilot:
         await wait_for(pilot, lambda: len(app.state.events) == hold, 'the mid-run frame')
         await select(pilot, app, key)
-        mid = app.export_screenshot(title='quant check · live grid, mid-run (CPU scoring)')
+        mid = await snap(pilot, app, 'quant check · live grid, mid-run (CPU scoring)')
         source.resume()
         await wait_for(pilot, lambda: app.finished, 'the end of the replay')
         st = app.state
         failing = [k for k in st.order if k[1] == st.backends[0] and st.rows[k].passed is False]
         final_key = failing[0] if failing else st.order[0]
         await select(pilot, app, final_key, busiest_prompt(st, final_key))
-        final = app.export_screenshot(title='quant check · final verdict and exit code')
+        final = await snap(pilot, app, 'quant check · final verdict and exit code')
         await pilot.press('q')
     return {'tui-grid.svg': stack([mid, final])}
 
@@ -159,7 +168,7 @@ async def scene_flip(replay_dir, size):
         await pilot.pause()
         await pilot.press('enter')
         await pilot.pause()
-        shot = app.export_screenshot(title='quant check · confident flip')
+        shot = await snap(pilot, app, 'quant check · confident flip')
         await pilot.press('q')
     return {'tui-flip.svg': shot}
 
@@ -179,7 +188,7 @@ async def scene_outcome(replay_dir, size):
         await pilot.pause()
         await pilot.press('enter')                # regressions sort first
         await pilot.pause()
-        shot = app.export_screenshot(title='quant check · outcome regression')
+        shot = await snap(pilot, app, 'quant check · outcome regression')
         await pilot.press('q')
     return {'tui-outcome.svg': shot}
 
@@ -197,7 +206,7 @@ async def scene_devices(replay_dir, size):
         counts = [len(d['disagreements']) for d in screen.quant_rows]
         screen.query_one('#devq', DataTable).move_cursor(row=counts.index(max(counts)))
         await pilot.pause()
-        shot = app.export_screenshot(title='quant check · CUDA vs CPU')
+        shot = await snap(pilot, app, 'quant check · CUDA vs CPU')
         await pilot.press('q')
     return {'tui-devices.svg': shot}
 
@@ -223,16 +232,20 @@ def svg_size(svg):
     return math.ceil(float(m[1])), math.ceil(float(m[2]))
 
 
-def to_png(svg_path, chrome):
+def to_png(svg_path, chrome, max_kb=MAX_KB):
+    """PNG copy through headless Chrome; renders smaller (down to 0.6x) until it fits max_kb."""
     w, h = svg_size(svg_path.read_text(encoding='utf-8'))
     png = svg_path.with_suffix('.png').resolve()
-    png.unlink(missing_ok=True)
-    res = subprocess.run([chrome, '--headless=new', '--disable-gpu', '--hide-scrollbars',
-                          '--force-device-scale-factor=1', f'--window-size={w},{h}',
-                          f'--screenshot={png}', svg_path.resolve().as_uri()],
-                         capture_output=True, text=True, errors='replace', timeout=180)
-    if not png.is_file():
-        raise ShotError(f'chrome wrote no {png.name} (exit {res.returncode}): {res.stderr.strip()[-300:]}')
+    for scale in PNG_SCALES:
+        png.unlink(missing_ok=True)
+        res = subprocess.run([chrome, '--headless=new', '--disable-gpu', '--hide-scrollbars',
+                              f'--force-device-scale-factor={scale:g}', f'--window-size={w},{h}',
+                              f'--screenshot={png}', svg_path.resolve().as_uri()],
+                             capture_output=True, text=True, errors='replace', timeout=180)
+        if not png.is_file():
+            raise ShotError(f'chrome wrote no {png.name} (exit {res.returncode}): {res.stderr.strip()[-300:]}')
+        if png.stat().st_size <= max_kb * 1024:
+            break
     return png
 
 
@@ -256,14 +269,15 @@ def main(argv=None):
                 path.write_text(svg, encoding='utf-8', newline='\n')
                 written.append(path)
                 if not args.no_png:
-                    written.append(to_png(path, args.chrome))
+                    written.append(to_png(path, args.chrome, args.max_kb))
     except (ShotError, cli.CliError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 1
     over = []
     for path in written:
         kb = path.stat().st_size / 1024
-        print(f'{kb:7.1f} KB  {path.as_posix()}')
+        shown = path.resolve().relative_to(ROOT) if path.resolve().is_relative_to(ROOT) else path
+        print(f'{kb:7.1f} KB  {shown.as_posix()}')
         if kb > args.max_kb:
             over.append(path.name)
     if over:

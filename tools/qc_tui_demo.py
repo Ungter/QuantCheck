@@ -46,6 +46,7 @@ def main(argv=None):
     ap.add_argument('--run', required=True, help='recorded run directory (events.jsonl, report.json, receipt.json)')
     ap.add_argument('--out', required=True, help='demo replay directory to write')
     ap.add_argument('--max-bytes', type=int, default=MAX_BYTES)
+    ap.add_argument('--note', action='append', default=[], help='extra README bullet (repeatable)')
     args = ap.parse_args(argv)
     run, out = Path(args.run), Path(args.out)
     try:
@@ -85,7 +86,8 @@ def main(argv=None):
         '# TUI demo replay (LFM3-1.7B)\n\n'
         '`python -m quantcheck tui --replay docs/results/quant-check/tui/run-lfm3` plays this run without a '
         'GPU or models (`--speed 10` faster, `--headless --exit-on-done` for CI).\n\n'
-        f"- Recorded: `{prov.get('command')}` ({prov.get('createdUtc')}, "
+        f"- Recorded (the equivalent `run` command a live `tui` stores): `{prov.get('command')}` "
+        f"({prov.get('createdUtc')}, "
         f"{(prov.get('gpu') or {}).get('name')}, driver {(prov.get('gpu') or {}).get('driver')}, "
         f"llama.cpp `{(prov.get('llamaCommit') or '')[:12]}`).\n"
         f"- {len(evs):,} events, {positions:,} scored positions; verdict {verdict}.\n"
@@ -94,7 +96,8 @@ def main(argv=None):
         'quant top-2 only; flips keep their top-5. Every other field is as recorded.\n'
         '- `report.json`, `receipt.json`: the first backend\'s report and receipt as `run` wrote them '
         '(receipt paths point at the recording machine). '
-        + (f'`{Path(floor).name}`: the noise floor the run used.\n' if floor else '\n'))
+        + (f'`{Path(floor).name}`: the noise floor the run used.\n' if floor else '\n')
+        + ''.join(f'- {note}\n' for note in args.note))
     (out / 'README.md').write_text(readme, encoding='utf-8', newline='\n')
     sizes = {p.name: p.stat().st_size for p in sorted(out.iterdir()) if p.is_file()}
     total = sum(sizes.values())

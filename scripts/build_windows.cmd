@@ -43,5 +43,9 @@ if not exist "build\bin\llama_greedy.exe" (
     echo error: build\bin\llama_greedy.exe missing after build
     exit /b 1
 )
-echo Build OK: build\bin\llama_greedy.exe ^(llama.cpp %LLAMA_COMMIT%, CUDA sm_86^)
+if not exist "build\bin\qc_logits.exe" (
+    echo error: build\bin\qc_logits.exe missing after build
+    exit /b 1
+)
+echo Build OK: build\bin\llama_greedy.exe + build\bin\qc_logits.exe ^(llama.cpp %LLAMA_COMMIT%, CUDA sm_86^)
 exit /b 0

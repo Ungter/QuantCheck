@@ -42,3 +42,17 @@ endif()
 if(WIN32)
     target_link_libraries(llama_greedy PRIVATE shell32)  # CommandLineToArgvW
 endif()
+
+add_executable(qc_logits tools/qc_logits.cpp)
+target_include_directories(qc_logits PRIVATE
+    third_party/llama.cpp/include
+    third_party/llama.cpp/ggml/include)
+target_link_libraries(qc_logits PRIVATE llama)
+target_compile_features(qc_logits PRIVATE cxx_std_17)
+target_compile_definitions(qc_logits PRIVATE _CRT_SECURE_NO_WARNINGS)
+if(MSVC)
+    target_compile_options(qc_logits PRIVATE /utf-8 /W4)
+endif()
+if(WIN32)
+    target_link_libraries(qc_logits PRIVATE shell32)  # CommandLineToArgvW
+endif()

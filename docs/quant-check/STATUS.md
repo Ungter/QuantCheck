@@ -206,11 +206,38 @@ A WebGPU browser demo was started and then dropped in favour of a Textual TUI: t
 
 **Removed** (recoverable from history): the spike harness and data (`744f916`, `d42cc89`, `8b9a1ca`, `f89b69b`, reverted in `d9ea6b6`) and `export-web` (`6ac3704`, reverted in `2305ee5`).
 
+## Phase 8 · stream (live events under the TUI)
+
+**Built** (`3362587`, `6d53f80`, `49a9458`, `a2f1546`, `2fc91d0`, `1ba0d27`)
+- `tools/qc_logits.cpp`: every output line is flushed (`write_text` + `fflush`, header/prompt/end included); rebuilt with `scripts\build_windows.cmd`, warning-free. gen mode still writes a prompt's pos lines together (the prompt line needs the emitted count), force mode line by line.
+- `engine.run(..., on_record=, cancel=)`: Popen + tail of `--out`; each complete line is validated by the same checks as `parse_jsonl` (now split into `_check_header` / `_check_end` / `_Body`) and passed on as a flat record. Cancel, timeout, a bad line or a callback error terminate the process; a non-zero exit raises `EngineError` before the rest is read; the finished file is then parsed and header-checked exactly as before. A stale `--out` is removed first. Without the new arguments the old `subprocess.run` path is unchanged.
+- `quantcheck/events.py` (`quantcheck-events/1`): `run_start`, `stage`, `position`, `prompt_done`, `quant_summary`, `case`, `verdict`, `error`; strict per-field validation (unknown type/field, non-finite number, bad enum fail closed). `Emitter`: seq + run-relative `t` under a lock, listeners, `subscribe()` queues (None at close), `cancel` event; `EventsWriter` → `<run>/events.jsonl`.
+- Wiring (all optional, default off): `build_refpack` / `outcomes.generate` emit stage start/progress/done per finished prompt; `scorer.score` streams one `position` per forced position (forced token, reference and quant top-1 + text, reference margin, flip class, KLD, top-5 ids/logprobs/text) plus `prompt_done` and `quant_summary`; `outcomes.compare` emits one `case` per case. `emitter.cancel` stops the running qc_logits.
+- `cli run`: writes `events.jsonl` (`--no-events` skips it), `cmd_run(..., emitter=)` lets a caller watch and cancel. `--backends cuda,cpu` runs the full check per backend (first → `--out`, others → `--out/backends/<name>/`, each a complete run with its own receipt) and writes `devices.json` (`quantcheck-devices/1`: reference greedy tokens per prompt, per-quant KLD/top-1/flips/regressions per backend, outcome class agreement, combined verdict: pass when a quant passes on every backend). `--backend` unchanged.
+- `quantcheck/replay.py`: `load_events` validates the whole file first (bad JSON, truncated line, seq gap, time going backwards, missing `run_start`, event after the verdict); `replay(path, speed=1.0|N|None, max_delay=)`.
+- Tests: `test/test_events.py` (31); fake `FAKE_QC_STREAM_DELAY` and fault `crash_mid`.
+
+**How to run**
+- `python -m quantcheck run ... --backends cuda,cpu --config quantcheck.toml` (events in `<out>/events.jsonl`, comparison in `<out>/devices.json`).
+- Replay: `for ev in quantcheck.replay.replay('runs/.../events.jsonl', speed=20): ...`.
+- Suite: `python -m unittest discover -s test -p "test_*.py"` (239 tests, 8 skipped).
+
+**Verified**
+- Suite: 239 green, 8 skipped (real-binary checks). Single-backend `run` output (28 files: packs, raw JSONL, fidelity/outcomes/run/report/receipt) is byte-identical between `9c78e08` and the new code with events on (frozen clock); tests also pin on/off identity for packs, raw output and the CLI.
+- Real binary, CUDA: Q4_K_M gen 16 prompts × 32 steps streamed 546 records (first prompt 0.98 s, end 2.97 s); force 530 records over 0.8–1.3 s.
+- `run --quants Q8_0,Q4_K_M --workloads workloads/json-extract.jsonl --backends cuda,cpu --steps 32 --config quantcheck.toml` (6m15s; `runs/quant-check/stream-devices/`, not committed): CPU and CUDA BF16 greedy tokens identical (512/512, 16/16 prompts). Q8_0 KLD 0.001522 / 0.001454, top-1 504 / 506 of 512, flips 8 / 6 (all near-tie); Q4_K_M 0.042929 / 0.042660, 477 / 476, flips 35 (30/5) / 36 (32/4); JSON outcomes 53/53 same class on both. Verdict PASS, smallest Q8_0 on both backends (Q4_K_M fails kld and confident flip rate on both), exit 0. `events.jsonl` 2,736 events (2,048 positions, 212 cases), 1.4 MB, loads in 0.03 s, replays at ×1000 in 0.6 s; both receipts verify (9 hashes each).
+
+**Open issues**
+- gen-mode streaming is per prompt (pos lines are buffered until the prompt ends); force mode is per position.
+- `events.jsonl` is not in the receipt (it is a progress log, not a result); its `run_start.provenance` records command, binary, llama.cpp commit, GPU, workload hashes.
+- A multi-backend run builds one reference pack per backend; CPU free generation dominates its time (outcomes ~4.3 min on CPU vs ~43 s on CUDA here).
+
 ## Summary
 
 **What works** (Windows native, CUDA 12.8, RTX 3080 Ti; llama.cpp `e922afc6…`)
 - Build (`scripts\build_windows.cmd`) → `build/bin`: `llama_greedy.exe`, `qc_logits.exe` + stock llama tools; model set in `cache/gguf/` with sha256 manifest (`models.json` records the llama-quantize derivation + build flags).
-- `python -m quantcheck refpack|run|report|verify-receipt|noise`: reference pack, teacher-forced KLD/top-1/flips, free-generation outcome checks, threshold verdict, self-contained HTML report, hashed receipt, measured noise floor. Exit codes 0/1/2, fail closed; 208 Python tests (8 real-binary skipped) with fake binaries, 21 vitest tests, 8/8 acceptance checks (`python tools/qc_accept.py`).
+- `python -m quantcheck refpack|run|report|verify-receipt|noise`: reference pack, teacher-forced KLD/top-1/flips, free-generation outcome checks, threshold verdict, self-contained HTML report, hashed receipt, measured noise floor. Exit codes 0/1/2, fail closed; 239 Python tests (8 real-binary skipped) with fake binaries, 21 vitest tests, 8/8 acceptance checks (`python tools/qc_accept.py`).
+- Live stream (phase 8): `run` streams qc_logits output into typed events (`events.jsonl`, cancellable, GPU-free replay via `quantcheck.replay`); `--backends cuda,cpu` adds a CPU-vs-CUDA comparison (`devices.json`).
 
 **Headline LFM3 results** (`fidelity-lfm3.json`, `outcomes-lfm3.json`, `lfm3-cuda/report.json`)
 - Ranking by mean KLD matches the expected order in both chat variants: Q8_0 0.00110 < Q6_K 0.00757 < Q5_K_M 0.01428 < Q4_K_M 0.03862 < Q3_K_M 0.13811.

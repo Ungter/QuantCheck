@@ -301,7 +301,7 @@ A WebGPU browser demo was started and then dropped in favour of a Textual TUI: t
 
 **What works** (Windows native, CUDA 12.8, RTX 3080 Ti; llama.cpp `e922afc6…`)
 - Build (`scripts\build_windows.cmd`) → `build/bin`: `llama_greedy.exe`, `qc_logits.exe` + stock llama tools; model set in `cache/gguf/` with sha256 manifest (`models.json` records the llama-quantize derivation + build flags).
-- `python -m quantcheck refpack|run|report|verify-receipt|noise`: reference pack, teacher-forced KLD/top-1/flips, free-generation outcome checks, threshold verdict, self-contained HTML report, hashed receipt, measured noise floor. Exit codes 0/1/2, fail closed; 270 Python tests (8 real-binary skipped) with fake binaries, 21 vitest tests, acceptance checks (`python tools/qc_accept.py`; 9/10, the stale `lfm3-cuda` receipt fails since the phase 8 rebuild, see its open issues).
+- `python -m quantcheck refpack|run|report|verify-receipt|noise`: reference pack, teacher-forced KLD/top-1/flips, free-generation outcome checks, threshold verdict, self-contained HTML report, hashed receipt, measured noise floor. Exit codes 0/1/2, fail closed; 273 Python tests (8 real-binary skipped) with fake binaries, 25 vitest tests, 10 acceptance checks (`python tools/qc_accept.py`).
 - Live stream (phase 8): `run` streams qc_logits output into typed events (`events.jsonl`, cancellable, GPU-free replay via `quantcheck.replay`); `--backends cuda,cpu` adds a CPU-vs-CUDA comparison (`devices.json`).
 - TUI (phase 8): `python -m quantcheck tui` watches a run live (same arguments and exit code as `run`) or replays one without a GPU; drill-downs into flips, regressions and devices, export of report + receipt (`docs/quant-check/tui.md`). GPU-free demo: `python -m quantcheck tui --replay docs/results/quant-check/tui/run-lfm3`; live LFM3 CUDA+CPU run in `docs/results/quant-check/tui/live-lfm3/` (PASS, smallest quant passing on both backends Q8_0, exit 0).
 
@@ -309,7 +309,8 @@ A WebGPU browser demo was started and then dropped in favour of a Textual TUI: t
 - Ranking by mean KLD matches the expected order in both chat variants: Q8_0 0.00110 < Q6_K 0.00757 < Q5_K_M 0.01428 < Q4_K_M 0.03862 < Q3_K_M 0.13811.
 - Flips by class (chat off, 1024 positions, near / confident): Q8_0 15 (15/0), Q6_K 25 (23/2), Q5_K_M 39 (36/3), Q4_K_M 57 (50/7), Q3_K_M 114 (71/43); chat on: 9 (9/0), 24 (24/0), 33 (30/3), 85 (65/20), 138 (72/66).
 - Regressions (QA / JSON / tool calls, 61/53/55 cases; BF16 passes 169/169): Q8_0 3/0/0, Q6_K 4/0/0, Q5_K_M 7/0/0, Q4_K_M 15/0/0, Q3_K_M 6/0/1. QA is brittle (non-monotonic); JSON and tool calls are the robust presets.
-- Verdict with `quantcheck.toml` (`max_kld 0.02`, `max_confident_flip_rate 0.005`, `max_outcome_regressions 0`, `qa-exact=8`): **PASS, smallest passing quant Q5_K_M (1,258,663,200 B)**; Q4_K_M and Q3_K_M fail.
+- Full CLI run `lfm3-cuda/report.json` (regenerated in the TUI fix round: current `qc_logits.exe`, force-derived reference logits, gated above the measured noise floor; chat off, 1024 positions): KLD Q8_0 0.001316, Q6_K 0.010639, Q5_K_M 0.015419, Q4_K_M 0.035083, Q3_K_M 0.112552; top-1 1010 / 1000 / 983 / 964 / 908; flips (near / confident) 14 (14/0), 24 (22/2), 41 (38/3), 60 (53/7), 116 (74/42); regressions as above.
+- Verdict with `quantcheck.toml` (`max_kld 0.02`, `max_confident_flip_rate 0.005`, `max_outcome_regressions 0`, `qa-exact=8`) above the noise floor: **PASS, smallest passing quant Q5_K_M (1,258,663,200 B)**; Q4_K_M fails KLD above floor 0.0350, confident flip rate above floor 0.00684 and qa-exact 15 > 8; Q3_K_M fails 0.1125, 0.0410 and tool-calls 1 > 0.
 - Noise floor: gen-vs-force 4 near-tie flips, mean KLD 5.06e-5, max 0.0156; CPU t4/t8/t16/t24 vs CUDA 3 flips (4.37e-5); `flipMaxMargin 0.01528` nats, confident flip rate 0; ref-vs-ref 0 flips.
 - KLD vs `llama-perplexity` (510 positions, `workloads/kl-text.txt`): ours k=512 0.060872 / 0.001132 vs 0.063116 / 0.001171 (Q4_K_M / Q8_0) — within 3.6 % / 3.3 %, same-top agreement identical to 0.01 pp; k=32 lower bound is ~24 % / ~21 % below.
 - Speed (200 prompts × 32 steps, incl. load): CUDA 10.3 / 9.2 / 9.1 s and CPU 51.2 / 36.5 / 32.8 s for Q8_0 / Q4_K_M / Q3_K_M; full `run` 2m57s on CUDA.
@@ -317,12 +318,12 @@ A WebGPU browser demo was started and then dropped in favour of a Textual TUI: t
 
 **Known gaps**
 - KLD is a top-k lower bound (k=32 default; k=512 within 3.6 % of full-vocab here).
-- Phase-4 artifacts under `docs/results/quant-check/lfm3-cuda/` predate force-derived reference logits and the template gate (`noiseFloor: not measured`); a fresh `run --noise-floor` regenerates them.
+- `fidelity-lfm3.json` (phase 2) still uses gen reference logits; `lfm3-cuda/` and the TUI runs use force-derived ones (gen vs force moves top-1 by 1–3 positions, KLD by under 2.5 %).
 - Wrong-template degradation is caught only by `require_template_match = true`, not by fidelity/outcomes.
 - Noise floor is per machine/build/driver; CPU thread count had no effect on this model.
 - QA exact-answer regressions are brittle and not a ranking; `unit_test` check type is unused by the presets; `llama_greedy.cpp` still uses deprecated `llama_decode`; RAPL energy is Linux-only.
 - Receipt paths are local, so `verify-receipt` needs the built binaries and `cache/gguf/` (build + download first).
-- Viewer shows recorded provenance only; it does not re-hash files.
+- Viewer shows recorded provenance only; it does not re-hash files. It recomputes the above-floor gate but not the chat-template gate (a report with a `chat_template_mismatch` failure does not parse there).
 - Backends are CPU and CUDA only; Vulkan/Metal and CertHead pieces are out of scope.
 - Acceptance follow-up (done): `README.md` viewer row/wiring note and `build/bin` list updated; `web-viewer/README.md` added; `models.json` carries build flags + derivation provenance and `provenanceNa`; the provenance scan accepts nested provenance keys and per-file N/A fields.
 

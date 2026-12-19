@@ -25,8 +25,8 @@ const noteHas = (notes: readonly string[], needle: string) => notes.some((n) => 
 describe('bundled LFM3 report', () => {
   it('parses and every recomputed number agrees with the stored summary', () => {
     const facts = recompute(bundled())
-    expect(facts.agrees).toBe(true)
     expect(facts.notes).toEqual([])
+    expect(facts.agrees).toBe(true)
     expect(facts.rows.map((r) => r.quant)).toEqual(['Q8_0', 'Q6_K', 'Q5_K_M', 'Q4_K_M', 'Q3_K_M'])
     expect(facts.report.fidelity.positions).toBe(1024)
   })
@@ -34,19 +34,35 @@ describe('bundled LFM3 report', () => {
   it('recomputes agreement, KLD and flips per quant', () => {
     const rows = recompute(bundled()).rows
     const q8 = rows[0]!
-    expect(q8.kldMean).toBeCloseTo(0.0012845154403298134, 12)
-    expect(q8.agree).toBe(1009)
+    expect(q8.kldMean).toBeCloseTo(0.0013161925853908973, 12)
+    expect(q8.agree).toBe(1010)
     expect(q8.total).toBe(1024)
-    expect(q8.top1Rate).toBeCloseTo(1009 / 1024, 12)
+    expect(q8.top1Rate).toBeCloseTo(1010 / 1024, 12)
     expect(q8.confidentFlips).toBe(0)
-    expect(q8.nearTieFlips).toBe(15)
-    expect(q8.flipsTotal).toBe(15)
+    expect(q8.nearTieFlips).toBe(14)
+    expect(q8.flipsTotal).toBe(14)
     const q3 = rows[4]!
-    expect(q3.kldMean).toBeCloseTo(0.11255843901699866, 12)
-    expect(q3.agree).toBe(910)
+    expect(q3.kldMean).toBeCloseTo(0.11255175559454339, 12)
+    expect(q3.agree).toBe(908)
     expect(q3.confidentFlips + q3.nearTieFlips).toBe(q3.flipsTotal)
-    expect(q3.confidentFlipRate).toBeCloseTo(43 / 1024, 12)
+    expect(q3.confidentFlipRate).toBeCloseTo(42 / 1024, 12)
     expect(q3.passed).toBe(false)
+  })
+
+  it('recomputes the above-floor values the measured noise floor gates', () => {
+    const facts = recompute(bundled())
+    const floor = facts.report.noiseFloor
+    expect(floor.status).toBe('measured')
+    expect(floor.kldMeanMax).toBeCloseTo(5.063035165919415e-5, 15)
+    expect(floor.flipMaxMargin).toBeCloseTo(0.01528358459, 12)
+    for (const r of facts.rows) {
+      expect(r.kldMeanAboveFloor).toBeCloseTo(Math.max(0, r.kldMean - floor.kldMeanMax!), 15)
+      expect(r.confidentFlipRateAboveFloor).toBeCloseTo(r.flipsAboveFloor! / r.positions, 15)
+      expect(r.gatedKld).toBe(r.kldMeanAboveFloor)
+      expect(r.gatedConfidentFlipRate).toBe(r.confidentFlipRateAboveFloor)
+    }
+    expect(facts.rows.map((r) => r.flipsAboveFloor)).toEqual([0, 2, 3, 7, 42])
+    expect(facts.rows[3]!.kldMeanAboveFloor).toBeCloseTo(0.03503191495782005, 15)
   })
 
   it('recomputes the threshold verdict and the smallest passing quant', () => {
@@ -57,11 +73,11 @@ describe('bundled LFM3 report', () => {
     expect(facts.verdict.smallestQuantBytes).toBe(1258663200)
     expect(facts.verdict.failures).toHaveLength(6)
     const keys = facts.verdict.failures.map((f) => `${f.quant}:${f.metric}:${f.preset ?? ''}`)
-    expect(keys).toContain('Q4_K_M:kld:')
-    expect(keys).toContain('Q4_K_M:confident_flip_rate:')
+    expect(keys).toContain('Q4_K_M:kld_above_floor:')
+    expect(keys).toContain('Q4_K_M:confident_flip_rate_above_floor:')
     expect(keys).toContain('Q4_K_M:outcome_regressions:qa-exact')
-    expect(keys).toContain('Q3_K_M:kld:')
-    expect(keys).toContain('Q3_K_M:confident_flip_rate:')
+    expect(keys).toContain('Q3_K_M:kld_above_floor:')
+    expect(keys).toContain('Q3_K_M:confident_flip_rate_above_floor:')
     expect(keys).toContain('Q3_K_M:outcome_regressions:tool-calls')
   })
 
@@ -89,6 +105,7 @@ describe('bundled LFM3 report', () => {
     expect(facts.flips.every((f) => f.refMargin >= facts.report.fidelity.marginThreshold)).toBe(true)
     expect(facts.flips.every((f) => (f.refText ?? '').length > 0 && (f.quantText ?? '').length > 0)).toBe(true)
     expect(facts.flipCounts.get('Q3_K_M')!.confident).toBe(7)
+    expect(facts.flips.every((f) => f.refMargin > facts.report.fidelity.effectiveMarginThreshold!)).toBe(true)
     expect(facts.flipCounts.get('Q8_0')).toEqual({ near_tie: 0, confident: 0 })
   })
 })
@@ -168,6 +185,33 @@ describe('mismatch detection', () => {
     expect(noteHas(facts.notes, 'exceed the recorded total')).toBe(true)
   })
 
+  it('flags changed above-floor values and an above-floor count beyond the confident flips', () => {
+    const raw = clone()
+    raw.fidelity.perQuant[3].kldMeanAboveFloor += 0.001
+    raw.fidelity.perQuant[4].flipsAboveFloor = 43
+    raw.fidelity.effectiveMarginThreshold = 0.5
+    const facts = recompute(parse(raw))
+    expect(noteHas(facts.notes, 'Q4_K_M.kldMeanAboveFloor')).toBe(true)
+    expect(noteHas(facts.notes, 'Q3_K_M.confidentFlipRateAboveFloor')).toBe(true)
+    expect(noteHas(facts.notes, 'Q3_K_M.flipsAboveFloor: 43 > confident flips 42')).toBe(true)
+    expect(noteHas(facts.notes, 'effectiveMarginThreshold')).toBe(true)
+  })
+
+  it('gates the raw values when the floor is not measured', () => {
+    const raw = clone()
+    raw.noiseFloor = { status: 'not measured', note: null }
+    for (const q of raw.fidelity.perQuant) {
+      delete q.kldMeanAboveFloor
+      delete q.flipsAboveFloor
+      delete q.confidentFlipRateAboveFloor
+    }
+    raw.fidelity.effectiveMarginThreshold = raw.thresholds.marginThreshold
+    const facts = recompute(parse(raw))
+    expect(facts.rows.every((r) => r.gatedKld === r.kldMean && r.kldMeanAboveFloor === null)).toBe(true)
+    expect(facts.verdict.failures.map((f) => f.metric)).toContain('kld')
+    expect(noteHas(facts.notes, 'kld_above_floor| value')).toBe(true) // stored above-floor failures differ
+  })
+
   it('flags a stored outcome row that disagrees with its classes', () => {
     const raw = clone()
     raw.outcomes.presets[0].perQuant[0].unchangedPass = 1
@@ -209,6 +253,21 @@ describe('fail closed', () => {
     noThr.thresholds.maxConfidentFlipRate = null
     noThr.thresholds.maxOutcomeRegressions = { default: null, presets: {} }
     expect(() => parse(noThr)).toThrow(/no max_\* threshold/)
+  })
+
+  it('rejects a measured floor without above-floor values and an unknown floor status', () => {
+    const missing = clone()
+    delete missing.fidelity.perQuant[2].flipsAboveFloor
+    expect(() => parse(missing)).toThrow(/perQuant\[2\]: measured noise floor but no above-floor values/)
+    const noMax = clone()
+    delete noMax.noiseFloor.kldMeanMax
+    expect(() => parse(noMax)).toThrow(/noiseFloor.kldMeanMax/)
+    const status = clone()
+    status.noiseFloor.status = 'guessed'
+    expect(() => parse(status)).toThrow(/noiseFloor.status/)
+    const stray = clone()
+    stray.noiseFloor = { status: 'not measured', note: null }
+    expect(() => parse(stray)).toThrow(/above-floor values without a measured noise floor/)
   })
 
   it('rejects invalid JSON text', () => {

@@ -24,6 +24,7 @@ const agrees = (row: FidelityRow) => row.notes.length === 0
 export function FidelityTab({ facts }: { facts: QuantCheckFacts }) {
   const { report, rows, verdict } = facts
   const thr = report.thresholds
+  const floor = report.noiseFloor
   return (
     <div className="gg">
       <div className="stat-grid gg-stats">
@@ -47,7 +48,10 @@ export function FidelityTab({ facts }: { facts: QuantCheckFacts }) {
           <div className="v" style={{ fontSize: 15 }}>
             KLD ≤ {fmtKld(thr.maxKld ?? NaN)}
           </div>
-          <div className="sub">conf. flips ≤ {fmtPct(thr.maxConfidentFlipRate ?? NaN)}, regressions ≤ preset limits</div>
+          <div className="sub">
+            conf. flips ≤ {fmtPct(thr.maxConfidentFlipRate ?? NaN)}, regressions ≤ preset limits
+            {floor.kldMeanMax !== null ? ', gated above the measured noise floor' : ''}
+          </div>
         </div>
       </div>
 
@@ -84,11 +88,15 @@ export function FidelityTab({ facts }: { facts: QuantCheckFacts }) {
                 <tr key={r.quant} className={r.passed ? 'hl-ok' : 'hl-bad'}>
                   <td className="mono">{r.quant}</td>
                   <td className="num">{fmtBytes(r.bytes)}</td>
-                  <td className="num" style={{ color: thr.maxKld !== null && r.kldMean > thr.maxKld ? 'var(--bad)' : undefined }}>
+                  <td className="num" style={{ color: thr.maxKld !== null && r.gatedKld > thr.maxKld ? 'var(--bad)' : undefined }}>
                     {fmtKld(r.kldMean)}
+                    {r.kldMeanAboveFloor !== null && <div className="sub">above floor {fmtKld(r.kldMeanAboveFloor)}</div>}
                   </td>
-                  <td className="num" style={{ color: thr.maxConfidentFlipRate !== null && r.confidentFlipRate > thr.maxConfidentFlipRate ? 'var(--bad)' : undefined }}>
+                  <td className="num" style={{ color: thr.maxConfidentFlipRate !== null && r.gatedConfidentFlipRate > thr.maxConfidentFlipRate ? 'var(--bad)' : undefined }}>
                     {fmtPct(r.confidentFlipRate)}
+                    {r.confidentFlipRateAboveFloor !== null && (
+                      <div className="sub">above floor {fmtPct(r.confidentFlipRateAboveFloor)}</div>
+                    )}
                   </td>
                   <td className="num">{fmtPct(r.nearTieRate)}</td>
                   <td className="num">

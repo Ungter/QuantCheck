@@ -13,6 +13,9 @@
  *   flip class         = refMargin < marginThreshold ? near_tie : confident
  *   per-preset gate    = regression <= (presets[stem] ?? default)
  *   smallestQuant      = smallest passing GGUF by bytes (order breaks ties)
+ *   measured floor     = gate kldMeanAboveFloor = max(0, kldMean - kldMeanMax) and
+ *                        confidentFlipRateAboveFloor = flipsAboveFloor / positions
+ *                        (metrics kld_above_floor, confident_flip_rate_above_floor)
  */
 
 export class ReportError extends Error {
@@ -64,6 +67,10 @@ export interface QuantFidelity {
   confidentFlips: number
   nearTieFlips: number
   flipsTotal: number
+  /** set when the report has a measured noise floor (report.build_report) */
+  kldMeanAboveFloor: number | null
+  flipsAboveFloor: number | null
+  confidentFlipRateAboveFloor: number | null
   engine: EngineInfo | null
   failures: Failure[]
   passed: boolean
@@ -146,6 +153,16 @@ export interface Verdict {
   failures: Failure[]
 }
 
+export interface NoiseFloor {
+  /** 'measured' or 'not measured' */
+  status: string
+  note: string | null
+  source: string | null
+  /** measured floor only */
+  kldMeanMax: number | null
+  flipMaxMargin: number | null
+}
+
 export interface Report {
   format: string
   createdUtc: string
@@ -154,9 +171,17 @@ export interface Report {
   revision: string
   run: RunInfo
   thresholds: Thresholds
-  fidelity: { positions: number; k: number; marginThreshold: number; kldMethod: string; perQuant: QuantFidelity[] }
+  fidelity: {
+    positions: number
+    k: number
+    marginThreshold: number
+    /** max(marginThreshold, noise floor flipMaxMargin); null in reports without it */
+    effectiveMarginThreshold: number | null
+    kldMethod: string
+    perQuant: QuantFidelity[]
+  }
   outcomes: { presets: PresetOutcomes[] }
-  noiseFloor: { status: string; note: string | null }
+  noiseFloor: NoiseFloor
   flagged: { confidentFlips: FlaggedFlip[]; regressions: FlaggedRegression[] }
   verdict: Verdict
   receipt: { file: string; sha256: string } | null
@@ -308,6 +333,9 @@ function parseQuantFidelity(v: unknown, what: string): QuantFidelity {
     confidentFlips: int(o, 'confidentFlips', what),
     nearTieFlips: int(o, 'nearTieFlips', what),
     flipsTotal: int(o, 'flipsTotal', what),
+    kldMeanAboveFloor: numOrNull(o, 'kldMeanAboveFloor', what),
+    flipsAboveFloor: intOrNull(o, 'flipsAboveFloor', what),
+    confidentFlipRateAboveFloor: numOrNull(o, 'confidentFlipRateAboveFloor', what),
     engine: parseEngine(o['engine'], `${what}.engine`),
     failures: arr(o['failures'], `${what}.failures`).map((f, i) => parseFailure(f, `${what}.failures[${i}]`)),
     passed: bool(o, 'passed', what),
@@ -437,6 +465,27 @@ export function parseReport(json: unknown): Report {
   if (perQuant.length === 0) throw new ReportError('report.fidelity.perQuant: no quants')
   const outO = obj(o['outcomes'], 'report.outcomes')
   const noiseO = obj(o['noiseFloor'], 'report.noiseFloor')
+  const noiseStatus = str(noiseO, 'status', 'report.noiseFloor')
+  if (noiseStatus !== 'measured' && noiseStatus !== 'not measured') {
+    throw new ReportError(`report.noiseFloor.status: expected 'measured' or 'not measured', got ${JSON.stringify(noiseStatus)}`)
+  }
+  const measured = noiseStatus === 'measured'
+  const noiseFloor: NoiseFloor = {
+    status: noiseStatus,
+    note: strOrNull(noiseO, 'note', 'report.noiseFloor'),
+    source: strOrNull(noiseO, 'source', 'report.noiseFloor'),
+    kldMeanMax: measured ? num(noiseO, 'kldMeanMax', 'report.noiseFloor') : null,
+    flipMaxMargin: measured ? num(noiseO, 'flipMaxMargin', 'report.noiseFloor') : null,
+  }
+  perQuant.forEach((q, i) => {
+    const above = [q.kldMeanAboveFloor, q.flipsAboveFloor, q.confidentFlipRateAboveFloor]
+    if (measured && above.some((v) => v === null)) {
+      throw new ReportError(`report.fidelity.perQuant[${i}]: measured noise floor but no above-floor values`)
+    }
+    if (!measured && above.some((v) => v !== null)) {
+      throw new ReportError(`report.fidelity.perQuant[${i}]: above-floor values without a measured noise floor`)
+    }
+  })
   const flaggedO = obj(o['flagged'], 'report.flagged')
   let receipt: Report['receipt'] = null
   if (o['receipt'] !== null && o['receipt'] !== undefined) {
@@ -455,13 +504,14 @@ export function parseReport(json: unknown): Report {
       positions: int(fidO, 'positions', 'report.fidelity', 1),
       k: int(fidO, 'k', 'report.fidelity', 1),
       marginThreshold: num(fidO, 'marginThreshold', 'report.fidelity'),
+      effectiveMarginThreshold: numOrNull(fidO, 'effectiveMarginThreshold', 'report.fidelity'),
       kldMethod: str(fidO, 'kldMethod', 'report.fidelity'),
       perQuant,
     },
     outcomes: {
       presets: arr(outO['presets'], 'report.outcomes.presets').map((p, i) => parsePreset(p, `report.outcomes.presets[${i}]`)),
     },
-    noiseFloor: { status: str(noiseO, 'status', 'report.noiseFloor'), note: strOrNull(noiseO, 'note', 'report.noiseFloor') },
+    noiseFloor,
     flagged: {
       confidentFlips: arr(flaggedO['confidentFlips'], 'report.flagged.confidentFlips').map((f, i) => parseFlaggedFlip(f, `report.flagged.confidentFlips[${i}]`)),
       regressions: arr(flaggedO['regressions'], 'report.flagged.regressions').map((r, i) => parseFlaggedRegression(r, `report.flagged.regressions[${i}]`)),
@@ -518,6 +568,15 @@ export interface FidelityRow {
   agree: number
   total: number
   top1Rate: number
+  /** measured noise floor only: max(0, kldMean - floor.kldMeanMax) */
+  kldMeanAboveFloor: number | null
+  /** measured noise floor only: stored flips with a reference margin above the effective threshold */
+  flipsAboveFloor: number | null
+  /** flipsAboveFloor / positions */
+  confidentFlipRateAboveFloor: number | null
+  /** the values the thresholds gate: above-floor ones when the floor is measured */
+  gatedKld: number
+  gatedConfidentFlipRate: number
   passed: boolean
   engine: EngineInfo | null
   notes: string[]
@@ -558,6 +617,19 @@ export function fidelityRows(report: Report): FidelityRow[] {
     const top1Rate = total === 0 ? NaN : agree / total
     note('top1Agreement.rate', q.top1Agreement.rate, top1Rate)
     if (q.k !== report.fidelity.k) notes.push(`${q.quant}.k: stored ${q.k}, report ${report.fidelity.k}`)
+    // measured noise floor (report.build_report): KLD above the floor's mean, flips above max(threshold, flipMaxMargin)
+    const floorKld = report.noiseFloor.kldMeanMax
+    const kldMeanAboveFloor = floorKld === null ? null : Math.max(0, kldMean - floorKld)
+    if (kldMeanAboveFloor !== null) note('kldMeanAboveFloor', q.kldMeanAboveFloor, kldMeanAboveFloor)
+    const flipsAboveFloor = q.flipsAboveFloor
+    const confidentFlipRateAboveFloor = flipsAboveFloor === null ? null : flipsAboveFloor / q.positions
+    if (flipsAboveFloor !== null && confidentFlipRateAboveFloor !== null) {
+      note('confidentFlipRateAboveFloor', q.confidentFlipRateAboveFloor, confidentFlipRateAboveFloor)
+      // the effective threshold is never below marginThreshold, so these flips are a subset of the confident ones
+      if (flipsAboveFloor > q.confidentFlips) {
+        notes.push(`${q.quant}.flipsAboveFloor: ${flipsAboveFloor} > confident flips ${q.confidentFlips}`)
+      }
+    }
     return {
       quant: q.quant,
       bytes: q.bytes,
@@ -575,6 +647,11 @@ export function fidelityRows(report: Report): FidelityRow[] {
       agree,
       total,
       top1Rate,
+      kldMeanAboveFloor,
+      flipsAboveFloor,
+      confidentFlipRateAboveFloor,
+      gatedKld: kldMeanAboveFloor ?? kldMean,
+      gatedConfidentFlipRate: confidentFlipRateAboveFloor ?? confidentFlipRate,
       passed: true, // filled by verdictFacts
       engine: q.engine,
       notes,
@@ -598,13 +675,21 @@ export function verdictFacts(report: Report, rows: FidelityRow[]): VerdictFacts 
   const failures: Failure[] = []
   const perQuantPassed = new Map<string, boolean>()
   const perQuantFailures = new Map<string, Failure[]>()
+  const measured = report.noiseFloor.status === 'measured'
+  const floor = report.noiseFloor.flipMaxMargin
+  const effective = floor === null ? report.thresholds.marginThreshold : Math.max(report.thresholds.marginThreshold, floor)
+  const storedEffective = report.fidelity.effectiveMarginThreshold
+  if (storedEffective !== null && !close(effective, storedEffective)) {
+    notes.push(`fidelity.effectiveMarginThreshold: stored ${storedEffective}, recomputed ${effective}`)
+  }
+  const suffix = measured ? '_above_floor' : ''
   for (const row of rows) {
     const qf: Failure[] = []
-    if (report.thresholds.maxKld !== null && row.kldMean > report.thresholds.maxKld) {
-      qf.push({ quant: row.quant, metric: 'kld', value: row.kldMean, threshold: report.thresholds.maxKld })
+    if (report.thresholds.maxKld !== null && row.gatedKld > report.thresholds.maxKld) {
+      qf.push({ quant: row.quant, metric: `kld${suffix}`, value: row.gatedKld, threshold: report.thresholds.maxKld })
     }
-    if (report.thresholds.maxConfidentFlipRate !== null && row.confidentFlipRate > report.thresholds.maxConfidentFlipRate) {
-      qf.push({ quant: row.quant, metric: 'confident_flip_rate', value: row.confidentFlipRate, threshold: report.thresholds.maxConfidentFlipRate })
+    if (report.thresholds.maxConfidentFlipRate !== null && row.gatedConfidentFlipRate > report.thresholds.maxConfidentFlipRate) {
+      qf.push({ quant: row.quant, metric: `confident_flip_rate${suffix}`, value: row.gatedConfidentFlipRate, threshold: report.thresholds.maxConfidentFlipRate })
     }
     perQuantFailures.set(row.quant, qf)
     failures.push(...qf)

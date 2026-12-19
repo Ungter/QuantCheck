@@ -40,6 +40,10 @@ function Provenance({ facts }: { facts: QuantCheckFacts }) {
         <dt>noise floor</dt>
         <dd className="mono">
           {report.noiseFloor.status}
+          {report.noiseFloor.kldMeanMax !== null && report.noiseFloor.flipMaxMargin !== null
+            ? ` · mean KLD ≤ ${report.noiseFloor.kldMeanMax.toExponential(3)} · flip margin ≤ ${report.noiseFloor.flipMaxMargin.toFixed(4)} nats`
+            : ''}
+          {report.noiseFloor.source ? ` · ${report.noiseFloor.source}` : ''}
           {report.noiseFloor.note ? ` — ${report.noiseFloor.note}` : ''}
         </dd>
         <dt>thresholds</dt>

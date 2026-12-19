@@ -128,6 +128,6 @@ without a GPU.
   ~24 % below full-vocab KLD for Q4_K_M and ~21 % for Q8_0 on it.
 - Speed covers teacher-forced scoring only; free generation is timed per preset in
   phase 3 runs.
-- `docs/results/quant-check/lfm3-cuda/` (phase 4) predates the force-derived
-  reference logits and the template gate; its report shows `noiseFloor: not
-  measured`. Regenerating it is a normal `quantcheck run --noise-floor …`.
+- `docs/results/quant-check/lfm3-cuda/` was regenerated with the force-derived
+  reference logits, the template gate and this noise floor (fix round TUI in
+  STATUS.md); `fidelity-lfm3.json` (phase 2) still uses gen logits.

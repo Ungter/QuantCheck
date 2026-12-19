@@ -1,6 +1,6 @@
 {
  "format": "quantcheck-receipt/1",
- "createdUtc": "2026-12-19T15:08:22Z",
+ "createdUtc": "2026-12-19T19:01:46Z",
  "model": {
   "name": "LiquidAI/LFM3-1.7B",
   "repo": "LiquidAI/LFM3-1.7B-GGUF",
@@ -89,16 +89,16 @@
  "refpack": {
   "dir": "runs/quant-check/lfm3-cuda/refpack",
   "format": "quantcheck-refpack/1",
-  "manifestSha256": "37909cfee865a406b2d087b0d957f9ca08815462d6bba2fc22d2e92ac16bb251",
+  "manifestSha256": "54bd5481e8b449d249220a8ac5f14009215923bd94aa5b66d17a2f4a945fe8bb",
   "dataFile": "data.npz",
-  "dataSha256": "8e4a0bdf0176fe3e42d5df46d9b4ab90022a3c94be18261a092dee8e4dd3094e",
+  "dataSha256": "ded423372009b7f95a1a81ab835cc590a731ac6209e7ca45f03930941f7b77af",
   "promptsSha256": "1e4ecb63c8bee390a18c1f082933c9d59ff279c63dfe174b001ff68ff8f3ec5a",
   "modelSha256": "39158a79f56edb85e0c4252ce6447b8d7883ef82ffedd02f0cda7c84da5e9f68"
  },
  "binaries": [
   {
    "path": "build/bin/qc_logits.exe",
-   "sha256": "8f54ca5f5d31c8e01ddf1f7d9d8c4420d21f7fac2057974d768096db01c0637f",
+   "sha256": "bbe9e70d1164515c3acbea2c578f4313dc4c03d4a06f5a3bafac8d6bd5f4c3dc",
    "bytes": 91136
   }
  ],
@@ -125,10 +125,37 @@
   "python": "3.12.2",
   "cudaVersion": "12.8"
  },
+ "noiseFloor": {
+  "status": "measured",
+  "file": "runs/quant-check/validation/noise-floor.json",
+  "sha256": "229112dd443bb3cea8c84c571d585a8b1e86f809400c190d0c7682cd0e44aa95",
+  "modelSha256": "39158a79f56edb85e0c4252ce6447b8d7883ef82ffedd02f0cda7c84da5e9f68",
+  "promptsSha256": "1e4ecb63c8bee390a18c1f082933c9d59ff279c63dfe174b001ff68ff8f3ec5a",
+  "base": {
+   "backend": "cuda",
+   "threads": 8,
+   "ngl": 99
+  },
+  "kldMeanMax": 5.063035165919415e-05,
+  "kldMaxMax": 0.015562704667357357,
+  "flipMaxMargin": 0.01528358459,
+  "confidentFlipRateMax": 0.0,
+  "marginThreshold": 0.6931471805599453,
+  "threads": [
+   4,
+   8,
+   16,
+   24
+  ],
+  "backends": [
+   "cpu",
+   "cuda"
+  ]
+ },
  "commands": [
   {
    "label": "run",
-   "command": "python -m quantcheck run --models docs/results/quant-check/models.json --quants Q8_0,Q6_K,Q5_K_M,Q4_K_M,Q3_K_M --prompts tools/lfm3_prompts.json --workloads workloads/qa-exact.jsonl workloads/json-extract.jsonl workloads/tool-calls.jsonl --backend cuda --threads 8 --out runs/quant-check/lfm3-cuda --k 32 --steps 64 --gen-k 8"
+   "command": "python -m quantcheck run --models docs/results/quant-check/models.json --quants Q8_0,Q6_K,Q5_K_M,Q4_K_M,Q3_K_M --prompts tools/lfm3_prompts.json --workloads workloads/qa-exact.jsonl workloads/json-extract.jsonl workloads/tool-calls.jsonl --backend cuda --threads 8 --config quantcheck.toml --noise-floor runs/quant-check/validation/noise-floor.json --out runs/quant-check/lfm3-cuda --k 32 --steps 64 --gen-k 8"
   },
   {
    "label": "tool: refpack gen",
@@ -650,7 +677,7 @@
   },
   {
    "label": "report",
-   "command": "python -m quantcheck report --run runs/quant-check/lfm3-cuda --config quantcheck.toml --out docs/results/quant-check/lfm3-cuda/report.json --html docs/results/quant-check/lfm3-cuda/report.html --receipt docs/results/quant-check/lfm3-cuda/receipt.json"
+   "command": "python -m quantcheck report --run runs/quant-check/lfm3-cuda --config quantcheck.toml --noise-floor runs/quant-check/validation/noise-floor.json --out docs/results/quant-check/lfm3-cuda/report.json --html docs/results/quant-check/lfm3-cuda/report.html --receipt docs/results/quant-check/lfm3-cuda/receipt.json"
   },
   {
    "label": "verify-receipt",

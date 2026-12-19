@@ -1,6 +1,6 @@
 {
  "format": "quantcheck-report/1",
- "createdUtc": "2026-12-19T15:08:23Z",
+ "createdUtc": "2026-12-19T19:01:46Z",
  "model": "LiquidAI/LFM3-1.7B",
  "repo": "LiquidAI/LFM3-1.7B-GGUF",
  "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
@@ -33,12 +33,14 @@
     "json-extract": 0,
     "tool-calls": 0
    }
-  }
+  },
+  "requireTemplateMatch": true
  },
  "fidelity": {
   "positions": 1024,
   "k": 32,
   "marginThreshold": 0.6931471805599453,
+  "effectiveMarginThreshold": 0.6931471805599453,
   "kldMethod": "coarsened lumped-tail lower bound: KLD(p\u0303||q\u0303) <= KLD(p||q); exact when k == vocab",
   "perQuant": [
    {
@@ -47,22 +49,27 @@
     "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
     "positions": 1024,
     "k": 32,
-    "kldMean": 0.0012845154403298134,
+    "kldMean": 0.0013161925853908973,
     "kldByVariant": [
-     0.0012845154403298134
+     0.0013161925853908973
     ],
     "confidentFlipRate": 0.0,
     "confidentFlipRateByVariant": [
      0.0
     ],
     "top1Agreement": {
-     "agree": 1009,
+     "agree": 1010,
      "total": 1024,
-     "rate": 0.9853515625
+     "rate": 0.986328125
     },
     "confidentFlips": 0,
-    "nearTieFlips": 15,
-    "flipsTotal": 15,
+    "nearTieFlips": 14,
+    "flipsTotal": 14,
+    "chatTemplate": {
+     "sha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "referenceSha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "matches": true
+    },
     "engine": {
      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
      "buildFlags": {
@@ -83,6 +90,9 @@
      "driver": "621.40"
     },
     "failures": [],
+    "flipsAboveFloor": 0,
+    "confidentFlipRateAboveFloor": 0.0,
+    "kldMeanAboveFloor": 0.001265562233731703,
     "passed": true
    },
    {
@@ -91,22 +101,27 @@
     "sha256": "54e1bd947c77167823d45bf495f1c3e2d226ca7fb242f83cfa141ee3a6ab55c6",
     "positions": 1024,
     "k": 32,
-    "kldMean": 0.010757622246970541,
+    "kldMean": 0.010639432547412965,
     "kldByVariant": [
-     0.010757622246970541
+     0.010639432547412965
     ],
     "confidentFlipRate": 0.001953125,
     "confidentFlipRateByVariant": [
      0.001953125
     ],
     "top1Agreement": {
-     "agree": 999,
+     "agree": 1000,
      "total": 1024,
-     "rate": 0.9755859375
+     "rate": 0.9765625
     },
     "confidentFlips": 2,
-    "nearTieFlips": 23,
-    "flipsTotal": 25,
+    "nearTieFlips": 22,
+    "flipsTotal": 24,
+    "chatTemplate": {
+     "sha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "referenceSha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "matches": true
+    },
     "engine": {
      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
      "buildFlags": {
@@ -127,6 +142,9 @@
      "driver": "621.40"
     },
     "failures": [],
+    "flipsAboveFloor": 2,
+    "confidentFlipRateAboveFloor": 0.001953125,
+    "kldMeanAboveFloor": 0.01058880219575377,
     "passed": true
    },
    {
@@ -135,22 +153,27 @@
     "sha256": "41e51fb0be5f472d323055f2734d986d5a2429570973508fa6322f3f07f6d7f3",
     "positions": 1024,
     "k": 32,
-    "kldMean": 0.015589141157186423,
+    "kldMean": 0.015419484127944994,
     "kldByVariant": [
-     0.015589141157186423
+     0.015419484127944994
     ],
     "confidentFlipRate": 0.0029296875,
     "confidentFlipRateByVariant": [
      0.0029296875
     ],
     "top1Agreement": {
-     "agree": 985,
+     "agree": 983,
      "total": 1024,
-     "rate": 0.9619140625
+     "rate": 0.9599609375
     },
     "confidentFlips": 3,
-    "nearTieFlips": 36,
-    "flipsTotal": 39,
+    "nearTieFlips": 38,
+    "flipsTotal": 41,
+    "chatTemplate": {
+     "sha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "referenceSha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "matches": true
+    },
     "engine": {
      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
      "buildFlags": {
@@ -171,6 +194,9 @@
      "driver": "621.40"
     },
     "failures": [],
+    "flipsAboveFloor": 3,
+    "confidentFlipRateAboveFloor": 0.0029296875,
+    "kldMeanAboveFloor": 0.0153688537762858,
     "passed": true
    },
    {
@@ -179,22 +205,27 @@
     "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
     "positions": 1024,
     "k": 32,
-    "kldMean": 0.03506362837255654,
+    "kldMean": 0.03508254530947924,
     "kldByVariant": [
-     0.03506362837255654
+     0.03508254530947924
     ],
     "confidentFlipRate": 0.0068359375,
     "confidentFlipRateByVariant": [
      0.0068359375
     ],
     "top1Agreement": {
-     "agree": 967,
+     "agree": 964,
      "total": 1024,
-     "rate": 0.9443359375
+     "rate": 0.94140625
     },
     "confidentFlips": 7,
-    "nearTieFlips": 50,
-    "flipsTotal": 57,
+    "nearTieFlips": 53,
+    "flipsTotal": 60,
+    "chatTemplate": {
+     "sha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "referenceSha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "matches": true
+    },
     "engine": {
      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
      "buildFlags": {
@@ -217,13 +248,13 @@
     "failures": [
      {
       "quant": "Q4_K_M",
-      "metric": "kld",
-      "value": 0.03506362837255654,
+      "metric": "kld_above_floor",
+      "value": 0.03503191495782005,
       "threshold": 0.02
      },
      {
       "quant": "Q4_K_M",
-      "metric": "confident_flip_rate",
+      "metric": "confident_flip_rate_above_floor",
       "value": 0.0068359375,
       "threshold": 0.005
      },
@@ -235,6 +266,9 @@
       "threshold": 8
      }
     ],
+    "flipsAboveFloor": 7,
+    "confidentFlipRateAboveFloor": 0.0068359375,
+    "kldMeanAboveFloor": 0.03503191495782005,
     "passed": false
    },
    {
@@ -243,22 +277,27 @@
     "sha256": "8473d37e24b5eb303687da902fbdaacf829e49978009b7d19a3257c21edf0c7d",
     "positions": 1024,
     "k": 32,
-    "kldMean": 0.11255843901699866,
+    "kldMean": 0.11255175559454339,
     "kldByVariant": [
-     0.11255843901699866
+     0.11255175559454339
     ],
-    "confidentFlipRate": 0.0419921875,
+    "confidentFlipRate": 0.041015625,
     "confidentFlipRateByVariant": [
-     0.0419921875
+     0.041015625
     ],
     "top1Agreement": {
-     "agree": 910,
+     "agree": 908,
      "total": 1024,
-     "rate": 0.888671875
+     "rate": 0.88671875
     },
-    "confidentFlips": 43,
-    "nearTieFlips": 71,
-    "flipsTotal": 114,
+    "confidentFlips": 42,
+    "nearTieFlips": 74,
+    "flipsTotal": 116,
+    "chatTemplate": {
+     "sha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "referenceSha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "matches": true
+    },
     "engine": {
      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
      "buildFlags": {
@@ -281,14 +320,14 @@
     "failures": [
      {
       "quant": "Q3_K_M",
-      "metric": "kld",
-      "value": 0.11255843901699866,
+      "metric": "kld_above_floor",
+      "value": 0.11250112524288419,
       "threshold": 0.02
      },
      {
       "quant": "Q3_K_M",
-      "metric": "confident_flip_rate",
-      "value": 0.0419921875,
+      "metric": "confident_flip_rate_above_floor",
+      "value": 0.041015625,
       "threshold": 0.005
      },
      {
@@ -299,6 +338,9 @@
       "threshold": 0
      }
     ],
+    "flipsAboveFloor": 42,
+    "confidentFlipRateAboveFloor": 0.041015625,
+    "kldMeanAboveFloor": 0.11250112524288419,
     "passed": false
    }
   ]
@@ -515,8 +557,143 @@
   ]
  },
  "noiseFloor": {
-  "status": "not measured",
-  "note": "reference-vs-reference noise floor across threads and backends is measured in phase 5; until then flips above the margin threshold are reported without subtracting a floor"
+  "status": "measured",
+  "note": "flips and KLD are reported and gated above this floor: flips with a reference margin above flipMaxMargin, mean KLD above kldMeanMax",
+  "source": "runs/quant-check/validation/noise-floor.json",
+  "sha256": "229112dd443bb3cea8c84c571d585a8b1e86f809400c190d0c7682cd0e44aa95",
+  "modelSha256": "39158a79f56edb85e0c4252ce6447b8d7883ef82ffedd02f0cda7c84da5e9f68",
+  "promptsSha256": "1e4ecb63c8bee390a18c1f082933c9d59ff279c63dfe174b001ff68ff8f3ec5a",
+  "base": {
+   "backend": "cuda",
+   "threads": 8,
+   "ngl": 99
+  },
+  "kldMeanMax": 5.063035165919415e-05,
+  "kldMaxMax": 0.015562704667357357,
+  "flipMaxMargin": 0.01528358459,
+  "confidentFlipRateMax": 0.0,
+  "marginThreshold": 0.6931471805599453,
+  "threads": [
+   4,
+   8,
+   16,
+   24
+  ],
+  "backends": [
+   "cpu",
+   "cuda"
+  ],
+  "selfCheck": {
+   "label": "cuda-t8",
+   "mode": "force",
+   "backend": "cuda",
+   "threads": 8,
+   "ngl": 99,
+   "positions": 1024,
+   "kld": {
+    "mean": 0.0,
+    "max": 0.0
+   },
+   "top1Agreement": {
+    "agree": 1024,
+    "total": 1024,
+    "rate": 1.0
+   },
+   "flips": {
+    "total": 0,
+    "nearTie": 0,
+    "confident": 0,
+    "maxRefMargin": 0.0
+   },
+   "identical": true
+  },
+  "engine": {
+   "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+   "buildFlags": {
+    "CMAKE_CUDA_ARCHITECTURES": "86",
+    "CMAKE_GENERATOR": "Visual Studio 17 2022",
+    "GGML_CUDA": "ON"
+   },
+   "tool": {
+    "name": "qc_logits/1",
+    "mode": "gen"
+   },
+   "backend": "CUDA",
+   "n_gpu_layers": 99,
+   "threads": 8,
+   "threadsBatch": 8,
+   "device": "NVIDIA GeForce RTX 3080 Ti",
+   "gpu": "NVIDIA GeForce RTX 3080 Ti",
+   "driver": "621.40"
+  },
+  "configs": [
+   {
+    "label": "gen-vs-force",
+    "mode": "gen",
+    "backend": "cuda",
+    "threads": 8,
+    "kldMean": 5.063035165919415e-05,
+    "kldMax": 0.015562704667357357,
+    "flipsTotal": 4,
+    "confidentFlips": 0,
+    "maxFlipMargin": 0.01528358459
+   },
+   {
+    "label": "cpu-t4",
+    "mode": "force",
+    "backend": "cpu",
+    "threads": 4,
+    "kldMean": 4.3652322654515175e-05,
+    "kldMax": 0.003576564742758314,
+    "flipsTotal": 3,
+    "confidentFlips": 0,
+    "maxFlipMargin": 0.01528358459
+   },
+   {
+    "label": "cpu-t8",
+    "mode": "force",
+    "backend": "cpu",
+    "threads": 8,
+    "kldMean": 4.3652322654515175e-05,
+    "kldMax": 0.003576564742758314,
+    "flipsTotal": 3,
+    "confidentFlips": 0,
+    "maxFlipMargin": 0.01528358459
+   },
+   {
+    "label": "cpu-t16",
+    "mode": "force",
+    "backend": "cpu",
+    "threads": 16,
+    "kldMean": 4.3652322654515175e-05,
+    "kldMax": 0.003576564742758314,
+    "flipsTotal": 3,
+    "confidentFlips": 0,
+    "maxFlipMargin": 0.01528358459
+   },
+   {
+    "label": "cpu-t24",
+    "mode": "force",
+    "backend": "cpu",
+    "threads": 24,
+    "kldMean": 4.3652322654515175e-05,
+    "kldMax": 0.003576564742758314,
+    "flipsTotal": 3,
+    "confidentFlips": 0,
+    "maxFlipMargin": 0.01528358459
+   },
+   {
+    "label": "cuda-t8",
+    "mode": "force",
+    "backend": "cuda",
+    "threads": 8,
+    "kldMean": 0.0,
+    "kldMax": 0.0,
+    "flipsTotal": 0,
+    "confidentFlips": 0,
+    "maxFlipMargin": 0.0
+   }
+  ]
  },
  "flagged": {
   "confidentFlips": [
@@ -526,7 +703,7 @@
     "prompt": 1,
     "promptLabel": "p1",
     "pos": 52,
-    "refMargin": 4.654750824,
+    "refMargin": 4.764246941,
     "class": "confident",
     "refToken": 1131,
     "quantToken": 1607,
@@ -540,7 +717,7 @@
     "prompt": 1,
     "promptLabel": "p1",
     "pos": 60,
-    "refMargin": 3.847105026,
+    "refMargin": 3.866033554,
     "class": "confident",
     "refToken": 2698,
     "quantToken": 2874,
@@ -554,7 +731,7 @@
     "prompt": 2,
     "promptLabel": "p2",
     "pos": 22,
-    "refMargin": 3.827606201,
+    "refMargin": 3.840244293,
     "class": "confident",
     "refToken": 17,
     "quantToken": 514,
@@ -568,7 +745,7 @@
     "prompt": 1,
     "promptLabel": "p1",
     "pos": 40,
-    "refMargin": 3.160396576,
+    "refMargin": 3.137220383,
     "class": "confident",
     "refToken": 25,
     "quantToken": 33,
@@ -582,7 +759,7 @@
     "prompt": 4,
     "promptLabel": "p4",
     "pos": 0,
-    "refMargin": 2.370235443,
+    "refMargin": 2.341644287,
     "class": "confident",
     "refToken": 119438,
     "quantToken": 17,
@@ -596,7 +773,7 @@
     "prompt": 9,
     "promptLabel": "p9",
     "pos": 63,
-    "refMargin": 2.178920746,
+    "refMargin": 2.178850174,
     "class": "confident",
     "refToken": 309,
     "quantToken": 22,
@@ -610,7 +787,7 @@
     "prompt": 11,
     "promptLabel": "p11",
     "pos": 32,
-    "refMargin": 1.961097717,
+    "refMargin": 2.050581932,
     "class": "confident",
     "refToken": 2096,
     "quantToken": 6186,
@@ -624,7 +801,7 @@
     "prompt": 11,
     "promptLabel": "p11",
     "pos": 32,
-    "refMargin": 1.961097717,
+    "refMargin": 2.050581932,
     "class": "confident",
     "refToken": 2096,
     "quantToken": 16,
@@ -638,7 +815,7 @@
     "prompt": 11,
     "promptLabel": "p11",
     "pos": 32,
-    "refMargin": 1.961097717,
+    "refMargin": 2.050581932,
     "class": "confident",
     "refToken": 2096,
     "quantToken": 49,
@@ -652,7 +829,7 @@
     "prompt": 11,
     "promptLabel": "p11",
     "pos": 32,
-    "refMargin": 1.961097717,
+    "refMargin": 2.050581932,
     "class": "confident",
     "refToken": 2096,
     "quantToken": 67,
@@ -868,26 +1045,26 @@
   "failures": [
    {
     "quant": "Q4_K_M",
-    "metric": "kld",
-    "value": 0.03506362837255654,
+    "metric": "kld_above_floor",
+    "value": 0.03503191495782005,
     "threshold": 0.02
    },
    {
     "quant": "Q4_K_M",
-    "metric": "confident_flip_rate",
+    "metric": "confident_flip_rate_above_floor",
     "value": 0.0068359375,
     "threshold": 0.005
    },
    {
     "quant": "Q3_K_M",
-    "metric": "kld",
-    "value": 0.11255843901699866,
+    "metric": "kld_above_floor",
+    "value": 0.11250112524288419,
     "threshold": 0.02
    },
    {
     "quant": "Q3_K_M",
-    "metric": "confident_flip_rate",
-    "value": 0.0419921875,
+    "metric": "confident_flip_rate_above_floor",
+    "value": 0.041015625,
     "threshold": 0.005
    },
    {
@@ -908,6 +1085,6 @@
  },
  "receipt": {
   "file": "docs/results/quant-check/lfm3-cuda/receipt.json",
-  "sha256": "5dd773e3ea1b27114633c0c2398fab1c783124dcdd157923e4aea5faa228be28"
+  "sha256": "1953c5afc441d55b0ac645d04d5ec70dd86f47e86f0bbac26401ef7ed66691fe"
  }
 }

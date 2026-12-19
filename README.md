@@ -22,19 +22,43 @@ Work carried over from the CertHead repo (`fireworkswaves`, commit `8e5daf8` plu
 | `tools/gguf_q6k.py` | Minimal GGUF reader (`Reader`, `parse`) plus Q6_K dequantization | Working |
 | `tools/analysis/gguf_heads.py`, `gguf_active.py` | Read GGUF tensor tables over HTTP range requests (no download): head type, active bytes per token, MoE-aware | Scripts |
 | `tools/gguf_download.py`, `tools/gguf_reference.py`, `tools/lfm3_prompts.json` | Quant set download (BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M at the pinned revision) + Q3_K_M derived from BF16; sha256/size/source manifest in `cache/gguf/manifest.json` and `docs/results/quant-check/models.json`; reference greedy run; 16 prompts with HF prompt IDs | Working |
-| `test/` | `test_llama_greedy_check.py` + `fake_llama_greedy.py` (fault injection), `test_energy.py`, `test_gguf_download.py` + `fake_llama_quantize.py`, `test_quantcheck.py` + `fake_qc_logits.py` (metrics edges, pack/scorer, fault injection), `test_checks.py` (every check type incl. unit-test hook), `test_outcomes.py` (workloads, template rendering from a hand-built GGUF, gen-text parsing, divergence/outcome logic, fake-binary end-to-end), `test_cli.py` (thresholds config, detokenizer, report verdicts/HTML, receipt verification, CLI end to end with fakes), `test_validation.py` (phase 5a: force reference logits, noise floor with jitter knobs, above-floor report gating, receipt noise floor, template gate, `noise` / `--noise-floor` CLI) | Passing on native Windows (273 tests; 6 real-binary checks need `LLAMA_GREEDY_BIN`, 2 need `LLAMA_QC_BIN`). The viewer's 25 vitest tests live in `web-viewer/src/lib/quantcheck.test.ts` |
+| `test/` | `test_llama_greedy_check.py` + `fake_llama_greedy.py` (fault injection), `test_energy.py`, `test_gguf_download.py` + `fake_llama_quantize.py`, `test_quantcheck.py` + `fake_qc_logits.py` (metrics edges, pack/scorer, fault injection), `test_checks.py` (every check type incl. unit-test hook), `test_outcomes.py` (workloads, template rendering from a hand-built GGUF, gen-text parsing, divergence/outcome logic, fake-binary end-to-end), `test_cli.py` (thresholds config, detokenizer, report verdicts/HTML, receipt verification, CLI end to end with fakes), `test_validation.py` (phase 5a: force reference logits, noise floor with jitter knobs, above-floor report gating, receipt noise floor, template gate, `noise` / `--noise-floor` CLI), `test_events.py` (phase 8: event validation, streaming engine, replay), `test_tui.py` (phase 8: Textual pilot on `test/fixtures/tui`, missing Textual / no TTY, exports, drill-downs, `qc_tui_shots`) | Passing on native Windows (273 tests; 6 real-binary checks need `LLAMA_GREEDY_BIN`, 2 need `LLAMA_QC_BIN`). The viewer's 25 vitest tests live in `web-viewer/src/lib/quantcheck.test.ts` |
 | `docs/results/` | Recorded LFM3 runs (the viewer's input format); `docs/results/quant-check/` holds the phase-1 smoke runs, `models.json`, `fidelity-lfm3.json` (phase 2: KLD, top-1, flips per quant, chat off/on), `outcomes-lfm3.json` (phase 3: outcome classes and first divergence per quant), `lfm3-cuda/` (full CLI run gated above the measured noise floor: report JSON, self-contained HTML and receipt), `tui/` (TUI demo replay, live CUDA+CPU run, screenshots) and `validation.json` (phase 5a: ref-vs-ref, noise floor, planted degradations, KLD agreement, speed) | Example data |
 | `web-viewer/`, `web-viewer/README.md` | Standalone Vite + React evidence viewer for a `quantcheck-report/1` JSON: `App.tsx` (tabs: fidelity & verdict, flips, outcomes, receipt; open/drop a report), `lib/quantcheck.ts` (parser + recompute of every number), `lib/reportData.ts` (bundles `docs/results/quant-check/lfm3-cuda/report.json`), `components/`, `lib/quantcheck.test.ts` (25 vitest tests). Recomputes and cross-checks the report in the browser; no model, no CertHead code | Working, tested |
 | `tools/qc_accept.py` | One-command acceptance run: python suite, viewer `npm test` + `npm run build`, CUDA `quantcheck run` (json-extract, Q8_0+Q3_K_M), strict-threshold report (expect exit 1), `verify-receipt` on the new and the committed receipt, missing-run exit 2, plus a provenance scan of every `docs/results/quant-check/*.json` (keys may be flat or nested; a file lists inapplicable fields in `provenanceNa`) → `runs/accept/summary.json` | Working, CUDA |
-| `quantcheck/events.py`, `quantcheck/replay.py`, `quantcheck/tui/`, `tools/qc_tui_demo.py`, `tools/qc_tui_shots.py`, `docs/quant-check/tui.md` | Phase 8: typed live events from `run` (`events.jsonl`, `--backends cuda,cpu` + `devices.json`) and the Textual TUI `python -m quantcheck tui` (live or `--replay`, drill-downs into flips, regressions and devices, export, `--headless`); demo replay packaging and PNG screenshots | Working, tested |
+| `quantcheck/tui/`, `docs/quant-check/tui.md` | Phase 8: Textual TUI `python -m quantcheck tui`, live (same arguments and exit code as `run`) or `--replay` without a GPU: grid per quant and backend, token strip, verdict bar, drill-downs into flips, regressions and devices, export of report + receipt (`e`), `--headless --exit-on-done` for CI. `state.py` (events → rows), `sources.py`, `render.py`, `app.py`, `screens.py`, `export.py`; Textual is optional (exit 2 without it or without a TTY) | Working, tested |
+| `quantcheck/events.py`, `quantcheck/replay.py` | Phase 8: typed live events `quantcheck-events/1` streamed by `run` into `<out>/events.jsonl` (`--no-events` skips it; strict validation, cancel); `--backends cuda,cpu` runs per backend and writes `devices.json`; `replay.py` validates a whole events file and replays it at any speed | Working, tested |
+| `tools/qc_tui_shots.py`, `tools/qc_tui_demo.py` | Phase 8: screenshots from Textual pilot sessions over the demo replay (SVG export, written locally and gitignored; PNG through headless Chrome) into `docs/results/quant-check/tui/`; packaging of a recorded run as the demo replay `docs/results/quant-check/tui/run-lfm3` (checks the replay shows the same results, 2 MB limit) | Working |
 | `docs/background/` | CertHead proposal 04 and report: context for the earlier measurements below | Reference |
 
-## Quick start (Windows, CUDA)
+## Quick start
+
+**1. TUI demo, no GPU or models** (replays a recorded LFM3 BF16-vs-quants run on CUDA and CPU):
+
+```
+pip install -r requirements.txt
+python -m quantcheck tui --replay docs/results/quant-check/tui/run-lfm3
+```
+
+![quant check TUI: grid mid-run and final verdict](docs/results/quant-check/tui/tui-grid.png)
+
+The TUI (`docs/quant-check/tui.md`) shows each quant's fidelity, flips and outcome regressions as they stream in; `f`/`o`/`d` drill into flips, regressions and devices, `e` exports report + receipt, `q` quits with `run`'s exit code.
+
+**2. Live run (Windows, CUDA):** build, download the models, measure the noise floor, then watch `run` in the TUI (it takes the same arguments; `--backends cuda,cpu` adds the CPU-vs-CUDA comparison, `--exit-on-done --headless` runs without a screen):
 
 ```
 scripts\build_windows.cmd                              # pinned llama.cpp (CUDA sm_86) + qc_logits/llama_greedy -> build/bin
 python tools/gguf_download.py                          # BF16..Q4_K_M from HF, Q3_K_M derived; cache/gguf/manifest.json + models.json
 python tools/qc_validate.py                            # validation + noise floor -> runs/quant-check/validation/noise-floor.json
+python -m quantcheck tui --models docs/results/quant-check/models.json --quants Q8_0,Q6_K,Q5_K_M,Q4_K_M,Q3_K_M ^
+    --prompts tools/lfm3_prompts.json --workloads workloads/qa-exact.jsonl workloads/json-extract.jsonl workloads/tool-calls.jsonl ^
+    --backend cuda --threads 8 --config quantcheck.toml --noise-floor runs/quant-check/validation/noise-floor.json ^
+    --out runs/quant-check/lfm3-tui --k 32 --steps 64 --gen-k 8
+```
+
+**3. CLI, report, viewer, acceptance** (same run without the TUI, for CI):
+
+```
 python -m quantcheck run --models docs/results/quant-check/models.json --quants Q8_0,Q6_K,Q5_K_M,Q4_K_M,Q3_K_M ^
     --prompts tools/lfm3_prompts.json --workloads workloads/qa-exact.jsonl workloads/json-extract.jsonl workloads/tool-calls.jsonl ^
     --backend cuda --threads 8 --config quantcheck.toml --noise-floor runs/quant-check/validation/noise-floor.json ^
@@ -43,14 +67,9 @@ python -m quantcheck report --run runs/quant-check/lfm3-cuda --config quantcheck
     --noise-floor runs/quant-check/validation/noise-floor.json ^
     --out docs/results/quant-check/lfm3-cuda/report.json --html docs/results/quant-check/lfm3-cuda/report.html ^
     --receipt docs/results/quant-check/lfm3-cuda/receipt.json        # exit 0 pass, 1 thresholds failed, 2 usage error
-python -m quantcheck tui --replay docs/results/quant-check/tui/run-lfm3   # TUI demo replay, no GPU or models
 cd web-viewer && npm install && npm run dev            # viewer: bundled report, or open/drop any report.json
 cd .. && python tools/qc_accept.py                     # acceptance checks + provenance scan -> runs/accept/summary.json
 ```
-
-![quant check TUI: grid mid-run and final verdict](docs/results/quant-check/tui/tui-grid.png)
-
-The TUI (`python -m quantcheck tui`, `docs/quant-check/tui.md`) watches a run live with the `run` arguments and exit code, or replays a recorded one; above, the demo replay of LFM3 on CUDA and CPU.
 
 Reference: `docs/quant-check/cli.md` (CLI, thresholds, exit codes), `docs/quant-check/STATUS.md` (phase log, verified numbers), `web-viewer/README.md` (viewer).
 

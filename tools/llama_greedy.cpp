@@ -1,20 +1,28 @@
-// Greedy decoding with stock llama.cpp (roadmap step 6).
+// Greedy decoding with stock llama.cpp (quant check, roadmap step 6).
 //
-// Loads the official GGUF unchanged through the pinned llama.cpp checkout and
-// reports, for each prompt, the token IDs and the logits argmax of each greedy
-// step (temperature 0, no samplers). Built against the pinned checkout:
-//   g++ -O2 -std=c++17 tools/llama_greedy.cpp -I$LLAMA/include -I$LLAMA/ggml/include \
-//       -L$LLAMA/build/bin -lllama -lggml -lggml-base -lggml-cpu -Wl,-rpath,$LLAMA/build/bin \
-//       -o build/llama_greedy
+// Loads a GGUF unchanged through the pinned llama.cpp checkout and reports, for
+// each prompt, the token IDs and the logits argmax of each greedy step
+// (temperature 0, no samplers). Built by scripts/build_windows.cmd through the
+// root CMakeLists.txt; build/bin/llama_greedy.exe sits next to the llama/ggml
+// DLLs of the same build.
 //
 // Usage: llama_greedy <model.gguf> <steps> <prompt> [<prompt> ...]
 //
-// CPU only (n_gpu_layers = 0). CERTHEAD_THREADS=<n> sets both the decode and the
-// batch thread count (decimal digits only, 1..GGML_MAX_N_THREADS); unset keeps
-// the default of 24. An invalid value is an error, never a silent fallback.
-// stdout is unchanged by the setting; one `llama_greedy: threads=…` line on
-// stderr reports the counts the context actually uses.
+// Environment (strict parse: decimal digits only; an invalid value is an error,
+// never a silent fallback):
+//   QC_THREADS=<n>       decode and batch thread count, 1..GGML_MAX_N_THREADS
+//                        (default 24). CERTHEAD_THREADS is accepted as an alias,
+//                        used only when QC_THREADS is unset.
+//   QC_NGL=<n>           GPU layers to offload, 0..999 (default 0 = CPU only;
+//                        99 offloads every layer). Requires a GPU backend
+//                        (CUDA build); QC_NGL>0 without one is an error.
+// stdout is unchanged by the settings; one `llama_greedy: threads=…` line on
+// stderr reports the counts the context actually uses plus the backend
+// (CPU or CUDA), n_gpu_layers and the GPU device name.
 #include "llama.h"
+
+#include "ggml.h"
+#include "ggml-backend.h"
 
 #include <cmath>
 #include <cstdio>
@@ -28,6 +36,8 @@
 #endif
 
 static const int kDefaultThreads = 24;
+static const int kDefaultNgl = 0;
+static const int kMaxNgl = 999;
 static const int kCtx = 1024;
 
 // Strict decimal parse: digits only (no sign, spaces or suffix), value in 1..max.
@@ -44,6 +54,28 @@ static bool parse_positive(const char * s, long max, int * out) {
     return true;
 }
 
+// Strict decimal parse for 0..max (QC_NGL allows 0 = CPU only).
+static bool parse_nonnegative(const char * s, long max, int * out) {
+    if (s == nullptr || *s == '\0') return false;
+    long v = 0;
+    for (const char * p = s; *p; p++) {
+        if (*p < '0' || *p > '9') return false;
+        v = v * 10 + (*p - '0');
+        if (v > max) return false;
+    }
+    *out = (int) v;
+    return true;
+}
+
+// "CUDA0" -> "CUDA": the GPU device name without its index (GPU when unknown).
+static std::string gpu_backend_name(const char * dev_name) {
+    if (dev_name == nullptr || *dev_name == '\0') return "GPU";
+    size_t len = strlen(dev_name);
+    while (len > 0 && dev_name[len - 1] >= '0' && dev_name[len - 1] <= '9') len--;
+    if (len == 0) return "GPU";
+    return std::string(dev_name, len);
+}
+
 int main(int argc, char ** argv) {
     if (argc < 4) {
         fprintf(stderr, "usage: %s model.gguf steps prompt...\n", argv[0]);
@@ -54,16 +86,36 @@ int main(int argc, char ** argv) {
         fprintf(stderr, "invalid steps '%s': expected an integer in 1..%d\n", argv[2], kCtx);
         return 1;
     }
+    // QC_THREADS first; CERTHEAD_THREADS honoured only when QC_THREADS is unset.
+    const char * threads_env = std::getenv("QC_THREADS");
+    const char * threads_source = "QC_THREADS";
+    if (threads_env == nullptr) {
+        threads_env = std::getenv("CERTHEAD_THREADS");
+        threads_source = "CERTHEAD_THREADS";
+    }
     int threads = kDefaultThreads;
-    const char * threads_env = std::getenv("CERTHEAD_THREADS");
     if (threads_env != nullptr && !parse_positive(threads_env, GGML_MAX_N_THREADS, &threads)) {
-        fprintf(stderr, "invalid CERTHEAD_THREADS='%s': expected an integer in 1..%d (unset for the default %d)\n",
-                threads_env, GGML_MAX_N_THREADS, kDefaultThreads);
+        fprintf(stderr, "invalid %s='%s': expected an integer in 1..%d (unset for the default %d)\n",
+                threads_source, threads_env, GGML_MAX_N_THREADS, kDefaultThreads);
+        return 1;
+    }
+    int ngl = kDefaultNgl;
+    const char * ngl_env = std::getenv("QC_NGL");
+    if (ngl_env != nullptr && !parse_nonnegative(ngl_env, kMaxNgl, &ngl)) {
+        fprintf(stderr, "invalid QC_NGL='%s': expected an integer in 0..%d (0 = CPU only, 99 = full GPU offload)\n",
+                ngl_env, kMaxNgl);
         return 1;
     }
     llama_backend_init();
+    ggml_backend_dev_t gpu_dev = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU);
+    const bool has_gpu = gpu_dev != nullptr;
+    if (ngl > 0 && !has_gpu) {
+        fprintf(stderr, "QC_NGL=%d requested but no GPU backend is available "
+                        "(build without CUDA, or no device found); use QC_NGL=0 for CPU\n", ngl);
+        return 1;
+    }
     llama_model_params mp = llama_model_default_params();
-    mp.n_gpu_layers = 0;
+    mp.n_gpu_layers = ngl;
     llama_model * model = llama_model_load_from_file(argv[1], mp);
     if (!model) {
         fprintf(stderr, "failed to load %s\n", argv[1]);
@@ -81,9 +133,12 @@ int main(int argc, char ** argv) {
         fprintf(stderr, "failed to create context\n");
         return 1;
     }
-    fprintf(stderr, "llama_greedy: threads=%d threads_batch=%d source=%s n_ctx=%d n_vocab=%d\n",
+    fprintf(stderr, "llama_greedy: threads=%d threads_batch=%d source=%s n_ctx=%d n_vocab=%d "
+                    "backend=%s n_gpu_layers=%d device=%s\n",
             (int) llama_n_threads(ctx), (int) llama_n_threads_batch(ctx),
-            threads_env != nullptr ? "CERTHEAD_THREADS" : "default", kCtx, n_vocab);
+            threads_env != nullptr ? threads_source : "default", kCtx, n_vocab,
+            ngl > 0 ? gpu_backend_name(ggml_backend_dev_name(gpu_dev)).c_str() : "CPU", ngl,
+            has_gpu ? ggml_backend_dev_description(gpu_dev) : "-");
     for (int pi = 3; pi < argc; pi++) {
         const char * prompt = argv[pi];
         std::vector<llama_token> toks(kCtx);

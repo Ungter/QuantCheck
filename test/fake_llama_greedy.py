@@ -1,9 +1,10 @@
-"""Fake build/llama_greedy for wrapper regression tests (no model, no llama.cpp).
+"""Fake build/bin/llama_greedy for wrapper regression tests (no model, no llama.cpp).
 
 Same argv and output format as tools/llama_greedy.cpp:
   python test/fake_llama_greedy.py <model.gguf> <steps> <prompt> [<prompt> ...]
-Honours CERTHEAD_SCREEN=1 / CERTHEAD_AUDIT / CERTHEAD_THREADS like the patched
-binary. Behaviour knobs (environment):
+Honours CERTHEAD_SCREEN=1 / CERTHEAD_AUDIT / QC_THREADS (CERTHEAD_THREADS
+alias) / QC_NGL like the current binary, including the backend/n_gpu_layers/
+device fields of the stderr header. Behaviour knobs (environment):
   FAKE_LLAMA_KIND   patched (default) | stock (ignores CERTHEAD_SCREEN: dense row,
                     no audit lines) | legacy (no stderr threads header)
   FAKE_LLAMA_VOCAB  vocabulary size (default 64)
@@ -32,7 +33,8 @@ FAULTS = {
     'audit_missing',         # one audit row missing
     'audit_token',           # audited pick differs from the stdout token
     'threads_header',        # header reports a different thread count
-    'threads_ignored',       # binary ignores CERTHEAD_THREADS (fixed 24, source=default)
+    'threads_ignored',       # binary ignores QC_THREADS (fixed 24, source=default)
+    'ngl_ignored',           # header reports n_gpu_layers=0 regardless of QC_NGL
 }
 
 
@@ -57,20 +59,32 @@ def render(prompts, steps, env):
     if not re.fullmatch(r'[0-9]+', steps) or not 1 <= int(steps) <= 1024:
         return '', f"invalid steps '{steps}': expected an integer in 1..1024\n", 1
     steps = int(steps)
-    threads_env = env.get('CERTHEAD_THREADS')
+    threads_env = env.get('QC_THREADS')
+    threads_source = 'QC_THREADS'
+    if threads_env is None:
+        threads_env = env.get('CERTHEAD_THREADS')
+        threads_source = 'CERTHEAD_THREADS'
     if threads_env is not None and (not re.fullmatch(r'[0-9]+', threads_env) or not 1 <= int(threads_env) <= 512):
-        return '', f"invalid CERTHEAD_THREADS='{threads_env}': expected an integer in 1..512\n", 1
+        return '', f"invalid {threads_source}='{threads_env}': expected an integer in 1..512\n", 1
+    ngl_env = env.get('QC_NGL')
+    if ngl_env is not None and (not re.fullmatch(r'[0-9]+', ngl_env) or not 0 <= int(ngl_env) <= 999):
+        return '', f"invalid QC_NGL='{ngl_env}': expected an integer in 0..999\n", 1
+    ngl = int(ngl_env) if ngl_env is not None else 0
     if 'threads_ignored' in faults:
         threads_env = None
+    if 'ngl_ignored' in faults:
+        ngl = 0
     threads = int(threads_env) if threads_env is not None else 24
     screen = kind != 'stock' and env.get('CERTHEAD_SCREEN') == '1'
     audit = screen and 'CERTHEAD_AUDIT' in env
     out, err = [], []
     if kind != 'legacy':
         shown = threads + 1 if 'threads_header' in faults else threads
-        err.append(f'llama_greedy: threads={shown} threads_batch={shown} '
-                   f'source={"CERTHEAD_THREADS" if threads_env is not None else "default"} '
-                   f'n_ctx=1024 n_vocab={vocab}')
+        source = threads_source if threads_env is not None else 'default'
+        err.append(f'llama_greedy: threads={shown} threads_batch={shown} source={source} '
+                   f'n_ctx=1024 n_vocab={vocab} '
+                   f'backend={"CUDA" if ngl > 0 else "CPU"} n_gpu_layers={ngl} '
+                   f'device={"Fake CUDA Device" if ngl > 0 else "-"}')
     for pi, prompt in enumerate(prompts):
         first = pi == 0
         ids = tokenize(prompt, vocab)

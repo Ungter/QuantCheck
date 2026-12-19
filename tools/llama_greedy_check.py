@@ -16,10 +16,12 @@ What a valid run is:
 - audit runs (CERTHEAD_AUDIT=1) need prompts x steps `certhead:` lines, zero
   interval violations AND zero pick mismatches, and the audited picks must equal
   the stdout tokens;
-- threads: when CERTHEAD_THREADS is set the binary must print its
-  `llama_greedy: threads=N threads_batch=N source=CERTHEAD_THREADS …` stderr line
-  with N equal to the request (a stale fixed-24 build fails closed); when unset a
-  build without the line is accepted as the default 24 and `effective` is None.
+- threads: when QC_THREADS (or its CERTHEAD_THREADS alias) is set the binary must
+  print its `llama_greedy: threads=N threads_batch=N source=QC_THREADS …` stderr
+  line with N equal to the request (a stale fixed-24 build fails closed); when
+  unset a build without the line is accepted as the default 24 and `effective`
+  is None. The header's backend/n_gpu_layers/device fields are checked when
+  --backend/--ngl are given (a header without them is a stale build).
 
 Reuse from another runner (keep stderr, not DEVNULL, for the threads line):
   import llama_greedy_check as check
@@ -33,7 +35,7 @@ Reuse from another runner (keep stderr, not DEVNULL, for the threads line):
 CLI (validate captured output, exit 0 = ok, 1 = invalid, 2 = usage):
   python tools/llama_greedy_check.py --mode screen --steps 24 --prompts 4 \
       [--meta cache/lfm3/meta.json] [--returncode 0] [--stderr err.txt | --audit-stderr err.txt] \
-      [--threads N] stdout.txt
+      [--threads N] [--ngl N] [--backend CPU|CUDA] stdout.txt
 """
 import argparse
 import json
@@ -47,40 +49,74 @@ DEFAULT_THREADS = 24        # tools/llama_greedy.cpp kDefaultThreads
 MAX_THREADS = 512           # GGML_MAX_N_THREADS in the pinned llama.cpp
 MAX_STEPS = 1024            # tools/llama_greedy.cpp kCtx
 SCORE_TOLERANCE = 1e-6      # step-0 score agreement between dense and screened runs
-THREADS_ENV = 'CERTHEAD_THREADS'
+THREADS_ENV = 'QC_THREADS'
+THREADS_ENV_ALIAS = 'CERTHEAD_THREADS'   # honoured only when QC_THREADS is unset
+THREADS_ENVS = (THREADS_ENV, THREADS_ENV_ALIAS)
+NGL_ENV = 'QC_NGL'
+MAX_NGL = 999                            # tools/llama_greedy.cpp kMaxNgl
+DEFAULT_BIN = 'build/bin/llama_greedy' + ('.exe' if os.name == 'nt' else '')
 MODES = ('dense', 'screen')
 
 PROMPT_LINE = re.compile(r'prompt (\d+) ids:(.*)')
 AUDIT_LINE = re.compile(
     r'certhead: seed=(\d+) pick=(\d+) dense=(\d+) pickok=(\d+) survivors=(\d+) fallback=(\d+) '
     r'violations=(\d+) maxratio=([0-9.]+)')
-HEADER_LINE = re.compile(r'llama_greedy: threads=(\d+) threads_batch=(\d+) source=(\S+) n_ctx=(\d+) n_vocab=(\d+)')
+HEADER_LINE = re.compile(
+    r'llama_greedy: threads=(\d+) threads_batch=(\d+) source=(\S+) n_ctx=(\d+) n_vocab=(\d+)'
+    r'(?: backend=(\S+) n_gpu_layers=(\d+) device=(.*))?')
 
 
 # ---------------------------------------------------------------- inputs
 
 def parse_threads(value):
-    """CERTHEAD_THREADS value -> thread count, mirroring tools/llama_greedy.cpp.
+    """QC_THREADS (or CERTHEAD_THREADS alias) value -> thread count, mirroring
+    tools/llama_greedy.cpp.
 
     None (unset) -> DEFAULT_THREADS. Otherwise decimal digits only, 1..MAX_THREADS;
     anything else raises ValueError (never a silent fallback)."""
     if value is None:
         return DEFAULT_THREADS
     if not re.fullmatch(r'[0-9]+', value) or not 1 <= int(value) <= MAX_THREADS:
-        raise ValueError(f'invalid {THREADS_ENV}={value!r}: expected an integer in 1..{MAX_THREADS} '
-                         f'(unset for the default {DEFAULT_THREADS})')
+        raise ValueError(f'invalid QC_THREADS={value!r}: expected an integer in 1..{MAX_THREADS} '
+                         f'(CERTHEAD_THREADS alias accepted; unset for the default '
+                         f'{DEFAULT_THREADS})')
     return int(value)
 
 
+def parse_ngl(value):
+    """QC_NGL value -> GPU layer count, mirroring tools/llama_greedy.cpp.
+
+    None (unset) -> 0 (CPU only). Otherwise decimal digits only, 0..MAX_NGL;
+    anything else raises ValueError."""
+    if value is None:
+        return 0
+    if not re.fullmatch(r'[0-9]+', value) or not 0 <= int(value) <= MAX_NGL:
+        raise ValueError(f'invalid QC_NGL={value!r}: expected an integer in 0..{MAX_NGL} '
+                         f'(0 = CPU only, 99 = full GPU offload; unset for the default 0)')
+    return int(value)
+
+
+def threads_env_value(env=None):
+    """(value, env name) for the threads request: QC_THREADS, else its
+    CERTHEAD_THREADS alias, else (None, None)."""
+    env = os.environ if env is None else env
+    for name in THREADS_ENVS:
+        value = env.get(name)
+        if value is not None:
+            return value, name
+    return None, None
+
+
 def threads_from_env(env=None):
-    return parse_threads((os.environ if env is None else env).get(THREADS_ENV))
+    return parse_threads(threads_env_value(env)[0])
 
 
 def thread_request(env=None):
-    """-> {'requested': n, 'explicit': bool}; explicit = CERTHEAD_THREADS is set.
-    An explicit request makes the binary's `llama_greedy: threads=…` line mandatory."""
+    """-> {'requested': n, 'explicit': bool}; explicit = QC_THREADS/CERTHEAD_THREADS
+    is set. An explicit request makes the binary's `llama_greedy: threads=…` line
+    mandatory."""
     env = os.environ if env is None else env
-    return {'requested': parse_threads(env.get(THREADS_ENV)), 'explicit': THREADS_ENV in env}
+    return {'requested': threads_from_env(env), 'explicit': threads_env_value(env)[0] is not None}
 
 
 def thread_summary(request, *greedy_reports):
@@ -110,6 +146,14 @@ def steps_arg(text):
     return value
 
 
+def ngl_arg(text):
+    """argparse type: QC_NGL, 0..MAX_NGL."""
+    try:
+        return parse_ngl(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc))
+
+
 def select_prompts(meta, count):
     """First `count` prompts of a meta file and their expected IDs (None if absent).
 
@@ -132,7 +176,8 @@ def select_prompts(meta, count):
 def check_files(bin_path, gguf):
     """Accurate errors for missing inputs (raises ValueError)."""
     if not Path(bin_path).is_file():
-        raise ValueError(f'--bin {bin_path}: not found (build tools/llama_greedy.cpp, see its header)')
+        raise ValueError(f'--bin {bin_path}: not found (run scripts/build_windows.cmd, '
+                         'which builds tools/llama_greedy.cpp into build/bin)')
     if not Path(gguf).is_file():
         raise ValueError(f'--gguf {gguf}: file not found')
 
@@ -231,12 +276,16 @@ def parse_greedy(text):
 
 
 def parse_header(stderr_text):
-    """The `llama_greedy: threads=…` stderr line, or None (older binaries)."""
+    """The `llama_greedy: threads=…` stderr line, or None (older binaries).
+
+    backend/n_gpu_layers/device are None on headers older than the QC_NGL port."""
     m = HEADER_LINE.search(stderr_text or '')
     if m is None:
         return None
     return {'threads': int(m.group(1)), 'threadsBatch': int(m.group(2)), 'source': m.group(3),
-            'nCtx': int(m.group(4)), 'nVocab': int(m.group(5))}
+            'nCtx': int(m.group(4)), 'nVocab': int(m.group(5)),
+            'backend': m.group(6), 'nGpuLayers': int(m.group(7)) if m.group(7) is not None else None,
+            'device': m.group(8).strip() if m.group(8) is not None else None}
 
 
 def parse_audit(stderr_text):
@@ -269,11 +318,13 @@ def step0_marker(finite, vocab=None):
 
 
 def check_greedy(runs, *, mode, steps, prompts, prompt_ids=None, vocab=None, returncode=0,
-                 parse_problems=(), header=None, threads=None, threads_explicit=False):
+                 parse_problems=(), header=None, threads=None, threads_explicit=False,
+                   ngl=None, backend=None):
     """Validate parsed runs of one mode. Returns a report (no exceptions).
 
     threads: expected count, checked against the binary's header line when present.
-    threads_explicit: CERTHEAD_THREADS was set, so the header line is mandatory."""
+    threads_explicit: QC_THREADS (or its alias) was set, so the header line is mandatory.
+    ngl/backend: expected QC_NGL / backend, checked against the header when given."""
     if mode not in MODES:
         raise ValueError(f'mode must be one of {MODES}, got {mode!r}')
     problems = [f'{mode}: {p}' for p in parse_problems]
@@ -323,22 +374,36 @@ def check_greedy(runs, *, mode, steps, prompts, prompt_ids=None, vocab=None, ret
         if threads is not None and (header['threads'] != threads or header['threadsBatch'] != threads):
             problems.append(f'{mode}: binary used threads={header["threads"]}/{header["threadsBatch"]}, '
                             f'requested {threads}')
-        if threads_explicit and header['source'] != THREADS_ENV:
+        if threads_explicit and header['source'] not in THREADS_ENVS:
             problems.append(f'{mode}: binary ignored {THREADS_ENV} (source={header["source"]})')
         if vocab is not None and header['nVocab'] != vocab:
             problems.append(f'{mode}: binary vocab {header["nVocab"]} != expected {vocab}')
+        if backend is not None and header.get('backend') != backend:
+            if header.get('backend') is None:
+                problems.append(f'{mode}: --backend {backend} given but the binary header has no '
+                                f'backend field (stale build without QC_NGL support? rebuild)')
+            else:
+                problems.append(f'{mode}: binary backend={header["backend"]}, expected {backend}')
+        if ngl is not None:
+            if header.get('nGpuLayers') is None:
+                problems.append(f'{mode}: --ngl {ngl} given but the binary header has no '
+                                f'n_gpu_layers field (stale build without QC_NGL support? rebuild)')
+            elif header['nGpuLayers'] != ngl:
+                problems.append(f'{mode}: binary used n_gpu_layers={header["nGpuLayers"]}, '
+                                f'requested {ngl}')
     return {'kind': 'greedy', 'mode': mode, 'ok': not problems, 'problems': problems,
             'returncode': returncode, 'prompts': len(prompts), 'steps': steps,
             'runsParsed': len(runs), 'step0': step0, 'binary': header}
 
 
 def check_greedy_output(stdout_text, returncode, *, mode, steps, prompts, prompt_ids=None, vocab=None,
-                        stderr_text=None, threads=None, threads_explicit=False):
+                        stderr_text=None, threads=None, threads_explicit=False, ngl=None, backend=None):
     """parse_greedy + check_greedy. Returns (runs, report)."""
     runs, parse_problems = parse_greedy(stdout_text)
     report = check_greedy(runs, mode=mode, steps=steps, prompts=prompts, prompt_ids=prompt_ids, vocab=vocab,
                           returncode=returncode, parse_problems=parse_problems,
-                          header=parse_header(stderr_text), threads=threads, threads_explicit=threads_explicit)
+                          header=parse_header(stderr_text), threads=threads, threads_explicit=threads_explicit,
+                          ngl=ngl, backend=backend)
     return runs, report
 
 
@@ -438,8 +503,13 @@ def main(argv=None):
     ap.add_argument('--stderr', help='captured stderr (threads/vocab header line)')
     ap.add_argument('--audit-stderr', help='captured stderr of a CERTHEAD_AUDIT=1 run (screen mode)')
     ap.add_argument('--threads', type=positive_int,
-                    help='CERTHEAD_THREADS value the captured run was started with (default: this '
-                         "environment's CERTHEAD_THREADS); makes the binary's threads line mandatory")
+                    help='QC_THREADS value the captured run was started with (default: this '
+                         "environment's QC_THREADS/CERTHEAD_THREADS); makes the binary's "
+                         'threads line mandatory')
+    ap.add_argument('--ngl', type=ngl_arg,
+                    help='QC_NGL value the captured run must report (checked against the '
+                         'binary header; a header without n_gpu_layers fails)')
+    ap.add_argument('--backend', help='backend the captured run must report (CPU or CUDA)')
     ap.add_argument('--out', help='write the JSON report here (stdout always gets it)')
     args = ap.parse_args(argv)
     prompts, ids, vocab = [''] * args.prompts, None, None
@@ -459,7 +529,8 @@ def main(argv=None):
     runs, greedy = check_greedy_output(read(args.stdout), args.returncode, mode=args.mode, steps=args.steps,
                                        prompts=prompts, prompt_ids=ids, vocab=vocab,
                                        stderr_text=read(args.stderr or args.audit_stderr),
-                                       threads=request['requested'], threads_explicit=request['explicit'])
+                                       threads=request['requested'], threads_explicit=request['explicit'],
+                                       ngl=args.ngl, backend=args.backend)
     audit = None
     if args.audit_stderr:
         if args.mode != 'screen':

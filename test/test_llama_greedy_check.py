@@ -30,24 +30,28 @@ VOCAB = fake.DEFAULT_VOCAB
 IDS = [fake.tokenize(p) for p in PROMPTS]
 
 
-def fake_run(screen, faults='', kind='patched', audit=False, threads=None, prompts=PROMPTS, steps=STEPS):
+def fake_run(screen, faults='', kind='patched', audit=False, threads=None, prompts=PROMPTS, steps=STEPS,
+            ngl=None):
     env = {'FAKE_LLAMA_KIND': kind, 'FAKE_LLAMA_FAULT': faults}
     if screen:
         env['CERTHEAD_SCREEN'] = '1'
     if audit:
         env['CERTHEAD_AUDIT'] = '1'
     if threads is not None:
-        env['CERTHEAD_THREADS'] = threads
+        env['QC_THREADS'] = threads
+    if ngl is not None:
+        env['QC_NGL'] = str(ngl)
     return fake.render(prompts, str(steps), env)
 
 
-def greedy(screen, faults='', kind='patched', threads=None, **kw):
-    """threads None = CERTHEAD_THREADS unset (default 24, not explicit); a value = explicit request."""
-    out, err, rc = fake_run(screen, faults, kind, threads=None if threads is None else str(threads), **kw)
+def greedy(screen, faults='', kind='patched', threads=None, ngl=None, **kw):
+    """threads None = QC_THREADS unset (default 24, not explicit); a value = explicit request."""
+    out, err, rc = fake_run(screen, faults, kind, threads=None if threads is None else str(threads), ngl=ngl, **kw)
     return check.check_greedy_output(out, rc, mode='screen' if screen else 'dense', steps=STEPS,
                                      prompts=PROMPTS, prompt_ids=IDS, vocab=VOCAB, stderr_text=err,
                                      threads=24 if threads is None else threads,
-                                     threads_explicit=threads is not None)
+                                     threads_explicit=threads is not None,
+                                     ngl=ngl, backend=None if ngl is None else ('CUDA' if ngl > 0 else 'CPU'))
 
 
 def problems_text(report):
@@ -61,16 +65,27 @@ class Inputs(unittest.TestCase):
         self.assertEqual(check.parse_threads('8'), 8)
         self.assertEqual(check.parse_threads('512'), 512)
         self.assertEqual(check.threads_from_env({}), 24)
-        self.assertEqual(check.threads_from_env({'CERTHEAD_THREADS': '6'}), 6)
+        self.assertEqual(check.threads_from_env({'QC_THREADS': '6'}), 6)
+        self.assertEqual(check.threads_from_env({'CERTHEAD_THREADS': '6'}), 6)  # alias
         self.assertEqual(check.thread_request({}), {'requested': 24, 'explicit': False})
+        self.assertEqual(check.thread_request({'QC_THREADS': '24'}), {'requested': 24, 'explicit': True})
         self.assertEqual(check.thread_request({'CERTHEAD_THREADS': '24'}), {'requested': 24, 'explicit': True})
-        with self.assertRaisesRegex(ValueError, 'invalid CERTHEAD_THREADS'):
-            check.thread_request({'CERTHEAD_THREADS': '0'})
+        with self.assertRaisesRegex(ValueError, 'invalid QC_THREADS'):
+            check.thread_request({'QC_THREADS': '0'})
 
     def test_threads_invalid(self):
         for bad in ['', '0', '-1', '+4', ' 4', '4 ', '4x', '1e3', '0x10', '3.0', '513', '99999999999999999999']:
-            with self.subTest(value=bad), self.assertRaisesRegex(ValueError, 'invalid CERTHEAD_THREADS'):
+            with self.subTest(value=bad), self.assertRaisesRegex(ValueError, 'invalid QC_THREADS'):
                 check.parse_threads(bad)
+
+    def test_ngl_parse(self):
+        self.assertEqual(check.parse_ngl(None), 0)
+        self.assertEqual(check.parse_ngl('0'), 0)
+        self.assertEqual(check.parse_ngl('99'), 99)
+        self.assertEqual(check.parse_ngl('999'), 999)
+        for bad in ['', '-1', ' 4', '4x', '1e3', '0x10', '1000', '99999999999999999999']:
+            with self.subTest(value=bad), self.assertRaisesRegex(ValueError, 'invalid QC_NGL'):
+                check.parse_ngl(bad)
 
     def test_positive_counts(self):
         import argparse
@@ -96,12 +111,12 @@ class Inputs(unittest.TestCase):
             check.select_prompts({'prompts': []}, 1)
 
     def test_env_and_command(self):
-        env = check.greedy_env(False, base={'CERTHEAD_SCREEN': '1', 'CERTHEAD_AUDIT': '1', 'CERTHEAD_THREADS': '3'})
-        self.assertEqual(env, {'CERTHEAD_THREADS': '3'})
+        env = check.greedy_env(False, base={'CERTHEAD_SCREEN': '1', 'CERTHEAD_AUDIT': '1', 'QC_THREADS': '3'})
+        self.assertEqual(env, {'QC_THREADS': '3'})
         env = check.greedy_env(True, audit=True, base={})
         self.assertEqual(env, {'CERTHEAD_SCREEN': '1', 'CERTHEAD_AUDIT': '1'})
-        self.assertEqual(check.greedy_command('build/llama_greedy', 'm.gguf', 2, ['a', 'b']),
-                         ['build/llama_greedy', 'm.gguf', '2', 'a', 'b'])
+        self.assertEqual(check.greedy_command('build/bin/llama_greedy.exe', 'm.gguf', 2, ['a', 'b']),
+                         ['build/bin/llama_greedy.exe', 'm.gguf', '2', 'a', 'b'])
         self.assertEqual(check.greedy_command('x.py', 'm', 1, ['a'])[:2], [sys.executable, 'x.py'])
 
 
@@ -111,6 +126,8 @@ class Greedy(unittest.TestCase):
         self.assertTrue(rep['ok'], problems_text(rep))
         self.assertEqual([s['marker'] for s in rep['step0']], ['dense'] * 3)
         self.assertEqual(rep['binary']['threads'], 24)
+        self.assertEqual((rep['binary']['backend'], rep['binary']['nGpuLayers'], rep['binary']['device']),
+                         ('CPU', 0, '-'))
         self.assertEqual(set(runs[0]), {'promptIds', 'tokens', 'step0'})
         runs, rep = greedy(True)
         self.assertTrue(rep['ok'], problems_text(rep))
@@ -167,8 +184,32 @@ class Greedy(unittest.TestCase):
         _, rep = greedy(True, threads=7)
         self.assertTrue(rep['ok'], problems_text(rep))
         self.assertEqual(rep['binary']['threads'], 7)
-        self.assertEqual(rep['binary']['source'], 'CERTHEAD_THREADS')
+        self.assertEqual(rep['binary']['source'], 'QC_THREADS')
         self.assertEqual(check.thread_summary({'requested': 7, 'explicit': True}, rep, rep)['effective'], 7)
+
+    def test_threads_alias_env_reaches_binary(self):
+        env = {'FAKE_LLAMA_KIND': 'patched', 'FAKE_LLAMA_FAULT': '', 'CERTHEAD_THREADS': '5',
+               'CERTHEAD_SCREEN': '1'}
+        out, err, rc = fake.render(PROMPTS, str(STEPS), env)
+        _, rep = check.check_greedy_output(out, rc, mode='screen', steps=STEPS, prompts=PROMPTS,
+                                           prompt_ids=IDS, vocab=VOCAB, stderr_text=err,
+                                           threads=5, threads_explicit=True)
+        self.assertTrue(rep['ok'], problems_text(rep))
+        self.assertEqual(rep['binary']['source'], 'CERTHEAD_THREADS')
+
+    def test_ngl_env_reaches_binary(self):
+        _, rep = greedy(True, ngl=99)
+        self.assertTrue(rep['ok'], problems_text(rep))
+        self.assertEqual((rep['binary']['backend'], rep['binary']['nGpuLayers'], rep['binary']['device']),
+                         ('CUDA', 99, 'Fake CUDA Device'))
+        _, rep = greedy(True, ngl=0)
+        self.assertTrue(rep['ok'], problems_text(rep))
+        self.assertEqual((rep['binary']['backend'], rep['binary']['nGpuLayers']), ('CPU', 0))
+
+    def test_binary_ignoring_ngl_env_fails(self):
+        _, rep = greedy(True, 'ngl_ignored', ngl=99)
+        self.assertFalse(rep['ok'])
+        self.assertIn('binary used n_gpu_layers=0, requested 99', problems_text(rep))
 
     def test_stale_binary_fails_closed_on_explicit_threads(self):
         for threads in (7, 24):
@@ -176,12 +217,12 @@ class Greedy(unittest.TestCase):
                 with self.subTest(threads=threads, screen=screen):
                     _, rep = greedy(screen, kind='legacy', threads=threads)
                     self.assertFalse(rep['ok'])
-                    self.assertIn(f'CERTHEAD_THREADS={threads} was requested but the binary printed no',
+                    self.assertIn(f'QC_THREADS={threads} was requested but the binary printed no',
                                   problems_text(rep))
 
     def test_binary_ignoring_threads_env_fails(self):
         _, rep = greedy(True, 'threads_ignored', threads=24)  # count happens to match, source does not
-        self.assertIn('binary ignored CERTHEAD_THREADS (source=default)', problems_text(rep))
+        self.assertIn('binary ignored QC_THREADS (source=default)', problems_text(rep))
         _, rep = greedy(True, 'threads_ignored', threads=7)
         self.assertIn('binary used threads=24/24, requested 7', problems_text(rep))
 
@@ -293,10 +334,10 @@ class Wrappers(unittest.TestCase):
         self.tmp.cleanup()
 
     def wrapper(self, script, *extra, faults='', kind='patched', threads=None, out='out.json'):
-        env = {k: v for k, v in os.environ.items() if not k.startswith(('CERTHEAD_', 'FAKE_LLAMA_'))}
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('CERTHEAD_', 'QC_', 'FAKE_LLAMA_'))}
         env.update({'FAKE_LLAMA_FAULT': faults, 'FAKE_LLAMA_KIND': kind})
         if threads is not None:
-            env['CERTHEAD_THREADS'] = threads
+            env['QC_THREADS'] = threads
         cmd = [sys.executable, str(ROOT / 'tools' / script), '--bin', str(FAKE_BIN), '--gguf', str(self.gguf),
                '--meta', str(self.meta), '--steps', str(STEPS), '--out', str(self.dir / out),
                '--validation-out', str(self.dir / 'validation.json')] + list(extra)
@@ -326,7 +367,7 @@ class Wrappers(unittest.TestCase):
             with self.subTest(script=script):
                 res = self.wrapper(script, '--prompts', '1', kind='legacy', threads='8')
                 self.assertEqual(res.returncode, 1)
-                self.assertIn('CERTHEAD_THREADS=8 was requested but the binary printed no', res.stderr)
+                self.assertIn('QC_THREADS=8 was requested but the binary printed no', res.stderr)
                 self.assertFalse((self.dir / 'out.json').exists())
                 self.assertEqual(self.validation()['threads'], {'requested': 8, 'explicit': True, 'effective': None})
         res = self.wrapper('gguf_screen_llama.py', '--prompts', '1', kind='legacy')  # default 24, no request
@@ -372,7 +413,7 @@ class Wrappers(unittest.TestCase):
     def test_paired_fails_closed(self):
         cases = [({'faults': 'screen_differs'}, 'screened tokens differ from dense at 2 positions'),
                  ({'kind': 'stock'}, 'did not screen'),
-                 ({'kind': 'legacy', 'threads': '8'}, 'CERTHEAD_THREADS=8 was requested but the binary printed no'),
+                 ({'kind': 'legacy', 'threads': '8'}, 'QC_THREADS=8 was requested but the binary printed no'),
                  ({'faults': 'short_tokens'}, 'prompt 0'),
                  ({'faults': 'exit1'}, 'exit code 1')]
         for kw, needle in cases:
@@ -419,8 +460,8 @@ class Wrappers(unittest.TestCase):
             (('--prompts', '0'), {}, 'expected a positive integer, got 0'),
             (('--prompts', '4'), {}, 'requested 4 prompts, meta has 3'),
             (('--steps', '-1'), {}, 'expected a positive integer'),
-            (('--prompts', '1'), {'threads': 'abc'}, "invalid CERTHEAD_THREADS='abc'"),
-            (('--prompts', '1'), {'threads': '0'}, "invalid CERTHEAD_THREADS='0'"),
+            (('--prompts', '1'), {'threads': 'abc'}, "invalid QC_THREADS='abc'"),
+            (('--prompts', '1'), {'threads': '0'}, "invalid QC_THREADS='0'"),
         ]
         for script in ('gguf_screen_llama.py', 'gguf_audit_llama.py', 'gguf_demo.py'):
             for extra, kw, needle in cases:
@@ -438,7 +479,7 @@ class Wrappers(unittest.TestCase):
         out, err, _ = fake_run(True, audit=True, threads='6')
         (self.dir / 'stdout.txt').write_text(out, encoding='utf-8')
         (self.dir / 'stderr.txt').write_text(err, encoding='utf-8')
-        env = {k: v for k, v in os.environ.items() if not k.startswith('CERTHEAD_')}
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('CERTHEAD_', 'QC_'))}
         base = [sys.executable, str(ROOT / 'tools' / 'llama_greedy_check.py'), str(self.dir / 'stdout.txt'),
                 '--steps', str(STEPS), '--prompts', '3', '--meta', str(self.meta), '--threads', '6']
         res = subprocess.run(base + ['--mode', 'screen', '--audit-stderr', str(self.dir / 'stderr.txt')],
@@ -465,7 +506,7 @@ class Wrappers(unittest.TestCase):
         out, err, _ = fake_run(True, kind='legacy')
         (self.dir / 'stdout.txt').write_text(out, encoding='utf-8')
         (self.dir / 'stderr.txt').write_text(err, encoding='utf-8')
-        env = {k: v for k, v in os.environ.items() if not k.startswith('CERTHEAD_')}
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('CERTHEAD_', 'QC_'))}
         base = [sys.executable, str(ROOT / 'tools' / 'llama_greedy_check.py'), str(self.dir / 'stdout.txt'),
                 '--steps', str(STEPS), '--prompts', '3', '--meta', str(self.meta), '--mode', 'screen',
                 '--stderr', str(self.dir / 'stderr.txt')]
@@ -474,23 +515,25 @@ class Wrappers(unittest.TestCase):
                 res = subprocess.run(base + extra, capture_output=True, text=True, env=dict(env, **extra_env))
                 self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
                 rep = json.loads(res.stdout)
-                self.assertIn('CERTHEAD_THREADS=4 was requested', ' '.join(rep['problems']))
+                self.assertIn('QC_THREADS=4 was requested', ' '.join(rep['problems']))
                 self.assertEqual(rep['threads'], {'requested': 4, 'explicit': True, 'effective': None})
         res = subprocess.run(base, capture_output=True, text=True, env=env)
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         res = subprocess.run(base, capture_output=True, text=True, env=dict(env, CERTHEAD_THREADS='x'))
         self.assertEqual(res.returncode, 2)
-        self.assertIn("invalid CERTHEAD_THREADS='x'", res.stderr)
+        self.assertIn("invalid QC_THREADS='x'", res.stderr)
 
 
 @unittest.skipUnless(os.environ.get('LLAMA_GREEDY_BIN'), 'set LLAMA_GREEDY_BIN to test the real binary')
 class RealBinary(unittest.TestCase):
     """Argument validation happens before the model loads, so no GGUF is needed."""
 
-    def run_bin(self, steps, threads=None, gguf='missing.gguf', prompts=('a',)):
-        env = {k: v for k, v in os.environ.items() if not k.startswith('CERTHEAD_')}
+    def run_bin(self, steps, threads=None, ngl=None, gguf='missing.gguf', prompts=('a',)):
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('CERTHEAD_', 'QC_'))}
         if threads is not None:
-            env['CERTHEAD_THREADS'] = threads
+            env['QC_THREADS'] = threads
+        if ngl is not None:
+            env['QC_NGL'] = str(ngl)
         return subprocess.run([os.environ['LLAMA_GREEDY_BIN'], gguf, steps] + list(prompts),
                               capture_output=True, text=True, encoding='utf-8', errors='replace', env=env)
 
@@ -499,7 +542,15 @@ class RealBinary(unittest.TestCase):
             with self.subTest(value=bad):
                 res = self.run_bin('1', threads=bad)
                 self.assertEqual(res.returncode, 1)
-                self.assertIn('invalid CERTHEAD_THREADS', res.stderr)
+                self.assertIn('invalid QC_THREADS', res.stderr)
+                self.assertEqual(res.stdout, '')
+
+    def test_invalid_ngl(self):
+        for bad in ['', '-1', 'abc', '1e3', '1000']:
+            with self.subTest(value=bad):
+                res = self.run_bin('1', ngl=bad)
+                self.assertEqual(res.returncode, 1)
+                self.assertIn('invalid QC_NGL', res.stderr)
                 self.assertEqual(res.stdout, '')
 
     def test_invalid_steps(self):
@@ -514,13 +565,20 @@ class RealBinary(unittest.TestCase):
         self.assertEqual(res.returncode, 1)
         self.assertIn('failed to load missing.gguf', res.stderr)
 
+    def test_valid_ngl_reaches_model_load(self):
+        res = self.run_bin('1', ngl='0')
+        self.assertEqual(res.returncode, 1)
+        self.assertIn('failed to load missing.gguf', res.stderr)
+
     @unittest.skipUnless(os.environ.get('LLAMA_GREEDY_GGUF'), 'set LLAMA_GREEDY_GGUF for a 1-step smoke')
     def test_smoke_one_step(self):
         prompt = 'The capital of France is'
         res = self.run_bin('1', threads='2', gguf=os.environ['LLAMA_GREEDY_GGUF'], prompts=(prompt,))
         self.assertEqual(res.returncode, 0, res.stderr[-2000:])
         header = check.parse_header(res.stderr)
-        self.assertEqual((header['threads'], header['threadsBatch'], header['source']), (2, 2, 'CERTHEAD_THREADS'))
+        self.assertEqual((header['threads'], header['threadsBatch'], header['source']), (2, 2, 'QC_THREADS'))
+        self.assertEqual((header['backend'], header['nGpuLayers']), ('CPU', 0))
+        self.assertNotIn(header['device'], (None, ''))
         _, rep = check.check_greedy_output(res.stdout, res.returncode, mode='dense', steps=1, prompts=[prompt],
                                            vocab=header['nVocab'], stderr_text=res.stderr, threads=2,
                                            threads_explicit=True)

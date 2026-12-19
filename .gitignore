@@ -5,10 +5,6 @@ runs/
 node_modules/
 web-viewer/dist/
 .empryo/
-web-viewer/.empryo/
-web-viewer/test-results/
-web-viewer/playwright-report/
-web-viewer/blob-report/
 *.gguf
 __pycache__/
 *.pyc

@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
@@ -8,19 +7,6 @@ export default defineConfig({
   plugins: [react()],
   base: './',
   server: { fs: { allow: ['..'] } },
-  // The dev-only WebGPU spike page imports transformers.js lazily; pre-bundle it so the dev server
-  // does not reload the page mid-run when the dependency is first discovered.
-  optimizeDeps: { include: ['@huggingface/transformers'] },
-  // The spike page is built as a second entry so the Playwright driver can run against
-  // `npm run build && npm run preview` (no dev-server reloads mid-run).
-  build: {
-    outDir: 'dist',
-    rollupOptions: {
-      input: {
-        main: fileURLToPath(new URL('./index.html', import.meta.url)),
-        spike: fileURLToPath(new URL('./spike/index.html', import.meta.url)),
-      },
-    },
-  },
+  build: { outDir: 'dist' },
   test: { include: ['src/**/*.test.ts'] },
 })

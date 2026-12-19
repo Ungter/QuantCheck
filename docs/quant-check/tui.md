@@ -87,7 +87,10 @@ A replay returns the recorded run's code. No Textual, no TTY without
 
 - Case drill-downs read the check from the workload file recorded in the run
   (shown only if its sha256 still matches) and the reasons from the run's
-  `outcomes.json`; without it they are re-evaluated on the event text.
+  `outcomes.json`; without it they are re-evaluated on the event text (marked
+  "recomputed from the event text" on its own line). The `diverges` line gives
+  the generated token index and the text from the first different character on
+  each side (case events carry no token text).
 - Export needs the run directory with its result files and the files the
   receipt hashes (models, refpack, binary), like `report`.
 - Tests: `test/test_tui.py` drives the app with `App.run_test()` on
@@ -96,4 +99,5 @@ A replay returns the recorded run's code. No Textual, no TTY without
   (trims agreeing positions to reference top-1 / quant top-2, checks the replay
   shows the same numbers, 2 MB limit). Screenshots: `python tools/qc_tui_shots.py`
   (pilot sessions over that replay, SVG export, PNG through headless Chrome,
-  written to `docs/results/quant-check/tui/`).
+  written to `docs/results/quant-check/tui/`; only the PNGs are committed, the
+  SVGs are gitignored intermediates).

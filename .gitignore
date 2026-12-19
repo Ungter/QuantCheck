@@ -8,3 +8,5 @@ web-viewer/dist/
 *.gguf
 __pycache__/
 *.pyc
+# TUI screenshot SVGs: tools/qc_tui_shots.py intermediates, only the PNGs are committed
+docs/results/quant-check/tui/*.svg

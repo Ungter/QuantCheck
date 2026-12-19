@@ -45,8 +45,11 @@ def sha256_file(path):
 
 
 def rel_path(path, root):
-    """`path` relative to `root` when inside it (posix separators), else absolute."""
-    path, root = Path(path).resolve(), Path(root).resolve()
+    """`path` relative to `root` when inside it (posix separators), else absolute.
+
+    Symlinks are not resolved, so HF cache snapshot paths stay the user-facing
+    path instead of their blob target."""
+    path, root = Path(os.path.abspath(path)), Path(os.path.abspath(root))
     try:
         return path.relative_to(root).as_posix()
     except ValueError:

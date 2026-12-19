@@ -68,7 +68,21 @@ class DownloadTest(unittest.TestCase):
             inside.write_bytes(b'x')
             self.assertEqual(dl.rel_path(inside, root), 'cache/a.gguf')
             outside = root.parent / 'outside.gguf'
-            self.assertEqual(dl.rel_path(outside, root), outside.resolve().as_posix())
+            self.assertEqual(dl.rel_path(outside, root), Path(os.path.abspath(outside)).as_posix())
+
+    def test_rel_path_keeps_snapshot_path_not_blob_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            blob = root / 'cache' / 'blobs' / 'abc'
+            snap = root / 'cache' / 'snapshots' / 'rev' / 'm.gguf'
+            blob.parent.mkdir(parents=True)
+            snap.parent.mkdir(parents=True)
+            blob.write_bytes(b'GGUF')
+            try:
+                os.symlink(blob, snap)
+            except (OSError, NotImplementedError):
+                self.skipTest('symlinks not available')
+            self.assertEqual(dl.rel_path(snap, root), 'cache/snapshots/rev/m.gguf')
 
 
 class DeriveTest(unittest.TestCase):

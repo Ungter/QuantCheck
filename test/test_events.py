@@ -7,8 +7,10 @@ half way).
     python -m unittest discover -s test -p "test_*.py"
 """
 import contextlib
+import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import threading
@@ -22,7 +24,8 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'test'))
 
 import fake_qc_logits as fake  # noqa: E402
-from quantcheck import engine, events, metrics, outcomes, refpack, replay, scorer  # noqa: E402
+import test_cli as tc  # noqa: E402  (mini GGUF writer and in-process CLI runner)
+from quantcheck import cli, engine, events, metrics, outcomes, refpack, replay, scorer  # noqa: E402
 
 FAKE_BIN = [sys.executable, str(ROOT / 'test' / 'fake_qc_logits.py')]
 K = 4
@@ -590,6 +593,205 @@ class TestReplay(TmpDir):
         # a run killed without a verdict or error event: every event is still valid
         path, emitted = self.record(kinds=('run_start', 'stage', 'position'))
         self.assertEqual([e['type'] for e in replay.load_events(path)], ['run_start', 'stage', 'position'])
+
+
+# ---------------------------------------------------------------------- CLI
+
+class TestCliEvents(TmpDir):
+    def setUp(self):
+        super().setUp()
+        self.ref = self.dir / 'LFM3-1.7B-BF16.gguf'
+        self.q4 = self.dir / 'LFM3-1.7B-Q4_K_M.gguf'
+        self.q8 = self.dir / 'LFM3-1.7B-Q8_0.gguf'
+        tc.write_mini_gguf(self.ref)
+        tc.write_mini_gguf(self.q4)
+        tc.write_mini_gguf(self.q8, pad=4096)
+        self.prompts = self.write_json('prompts.json', {'prompts': [
+            {'id': 'p0', 'prompt': 'hello world'}, {'id': 'p1', 'prompt': 'second prompt'}]})
+        self.workload = self.dir / 'mini-qa.jsonl'
+        check = {'type': 'regex', 'pattern': '^[a-z]+$'}
+        cases = [{'id': 'c1', 'messages': [{'role': 'user', 'content': 'say hi'}], 'max_tokens': 4,
+                  'check': check},
+                 {'id': 'c2', 'prompt': 'raw prompt', 'max_tokens': 3, 'check': check}]
+        self.workload.write_text('\n'.join(json.dumps(c) for c in cases) + '\n', encoding='utf-8')
+        self.build = self.dir / 'build'
+        self.build.mkdir()
+        (self.build / 'CMakeCache.txt').write_text('GGML_CUDA:BOOL=ON\n', encoding='utf-8')
+        self.models = self.write_json('models.json', {
+            'model': 'Fake/LFM3-1.7B', 'repo': 'Fake/LFM3-1.7B-GGUF', 'revision': 'rev1',
+            'quants': {'BF16': {'path': self.ref.as_posix()}, 'Q4_K_M': {'path': self.q4.as_posix()},
+                       'Q8_0': {'path': self.q8.as_posix()}}})
+        self.config = self.dir / 'quantcheck.toml'
+        self.config.write_text('max_kld = 0.02\nmax_confident_flip_rate = 0.01\n'
+                               'max_outcome_regressions = 1\n', encoding='utf-8')
+
+    def common(self, backend=True):
+        return ((['--backend', 'cpu'] if backend else []) +
+                ['--threads', '4', '--llama-repo', str(ROOT), '--build-dir', str(self.build),
+                 '--bin', FAKE_BIN[0], '--bin', FAKE_BIN[1]])
+
+    def run_args(self, out, extra=(), backend=True):
+        return ['run', '--models', str(self.models), '--quants', 'Q8_0,Q4_K_M',
+                '--prompts', str(self.prompts), '--workloads', str(self.workload),
+                '--out', str(out), '--k', '4', '--steps', '3', '--gen-k', '4'] + \
+            self.common(backend) + list(extra)
+
+    def run_cli(self, argv, env=None):
+        return tc.run_cli(argv, env=dict({'FAKE_QC_NOISE': '0'}, **(env or {})))
+
+    def test_run_writes_events_jsonl(self):
+        out = self.dir / 'run'
+        code, stdout, stderr = self.run_cli(self.run_args(out, ['--config', str(self.config)]))
+        self.assertEqual(code, 0, stdout + stderr)
+        evs = replay.load_events(out / events.EVENTS_FILE)
+        start, verdict = evs[0], evs[-1]
+        self.assertEqual(start['backends'], ['cpu'])
+        self.assertEqual(start['quants'], ['Q8_0', 'Q4_K_M'])
+        self.assertEqual(set(start['models']), {'BF16', 'Q8_0', 'Q4_K_M'})
+        self.assertEqual(start['thresholds']['maxKld'], 0.02)
+        self.assertIn('llamaCommit', start['provenance'])
+        self.assertEqual(start['out'], out.as_posix())
+        rep = json.loads((out / 'report.json').read_text(encoding='utf-8'))
+        self.assertEqual(verdict['type'], 'verdict')
+        self.assertEqual((verdict['gated'], verdict['passed'], verdict['smallestQuant'], verdict['exitCode']),
+                         (True, rep['verdict']['passed'], rep['verdict']['smallestQuant'], code))
+        self.assertEqual(set(verdict['quants']), {'Q8_0', 'Q4_K_M'})
+        kinds = [e['type'] for e in evs]
+        self.assertNotIn('error', kinds)
+        fid = json.loads((out / 'fidelity.json').read_text(encoding='utf-8'))
+        positions = fid['variants'][0]['referencePack']['workload']['positions']
+        self.assertEqual(kinds.count('position'), positions * 2)
+        self.assertEqual(kinds.count('quant_summary'), 2)
+        self.assertEqual(kinds.count('case'), 2 * 2)
+        stages = [(e['stage'], e['quant']) for e in evs if e['type'] == 'stage' and e['status'] == 'start']
+        self.assertEqual(stages, [('refpack', 'BF16'), ('score', 'Q8_0'), ('score', 'Q4_K_M'),
+                                  ('outcomes', 'BF16'), ('outcomes', 'Q8_0'), ('outcomes', 'Q4_K_M')])
+        # ungated run: verdict without thresholds, exit 0
+        out2 = self.dir / 'run2'
+        code, stdout, stderr = self.run_cli(self.run_args(out2))
+        self.assertEqual(code, 0, stdout + stderr)
+        v = replay.load_events(out2 / events.EVENTS_FILE)[-1]
+        self.assertEqual((v['gated'], v['passed'], v['exitCode']), (False, None, 0))
+
+    def test_events_do_not_change_any_result_file(self):
+        out = self.dir / 'run'
+        argv = self.run_args(out, ['--config', str(self.config)])
+        snapshots = []
+        for no_events in (True, False):
+            if out.exists():
+                shutil.rmtree(out)
+            args = cli.build_parser().parse_args(argv)
+            args.no_events = no_events
+            with fake_env(FAKE_QC_NOISE='1.0'), frozen_time(), \
+                    contextlib.redirect_stdout(io.StringIO()) as buf:
+                code = cli.cmd_run(args, argv)
+            snapshots.append((code, buf.getvalue(), tree_bytes(out)))
+            self.assertEqual((out / events.EVENTS_FILE).exists(), not no_events)
+        (code_a, stdout_a, files_a), (code_b, stdout_b, files_b) = snapshots
+        self.assertEqual(code_a, code_b)
+        self.assertEqual(sorted(files_a), sorted(files_b))
+        for name in files_a:
+            self.assertEqual(files_a[name], files_b[name], name)
+        self.assertIn('report.json', files_a)
+        strip = [ln for ln in stdout_a.splitlines() if '(' not in ln]   # drop timing suffixes
+        self.assertEqual(strip, [ln for ln in stdout_b.splitlines() if '(' not in ln])
+
+    def test_failed_run_ends_with_an_error_event(self):
+        out = self.dir / 'run'
+        code, _, stderr = self.run_cli(self.run_args(out), env={'FAKE_QC_FAULT': 'exit1'})
+        self.assertEqual(code, 2)
+        evs = replay.load_events(out / events.EVENTS_FILE)
+        self.assertEqual((evs[0]['type'], evs[1]['status'], evs[-1]['type']), ('run_start', 'start', 'error'))
+        # lines streamed before qc_logits exited 1 may already have produced progress events
+        self.assertTrue(all(e['type'] == 'stage' and e['stage'] == 'refpack' for e in evs[1:-1]))
+        self.assertIn('exited 1', evs[-1]['message'])
+        self.assertFalse(evs[-1]['cancelled'])
+
+    def test_multi_backend_run_compares_devices(self):
+        out = self.dir / 'run'
+        with mock.patch('quantcheck.engine.gpu_info', return_value=GPU):
+            code, stdout, stderr = self.run_cli(
+                self.run_args(out, ['--config', str(self.config), '--backends', 'cuda,cpu'], backend=False),
+                env={'FAKE_QC_ENV_NOISE': '2.0'})
+        self.assertEqual(code, 0, stdout + stderr)
+        for name in ('fidelity.json', 'outcomes.json', 'run.json', 'report.json', 'receipt.json'):
+            self.assertTrue((out / name).is_file(), name)
+            self.assertTrue((out / 'backends' / 'cpu' / name).is_file(), name)
+        top = json.loads((out / 'fidelity.json').read_text(encoding='utf-8'))
+        sub = json.loads((out / 'backends' / 'cpu' / 'fidelity.json').read_text(encoding='utf-8'))
+        self.assertEqual(top['variants'][0]['referencePack']['engine']['backend'], 'CUDA')
+        self.assertEqual(sub['variants'][0]['referencePack']['engine']['backend'], 'CPU')
+        run_meta = json.loads((out / 'backends' / 'cpu' / 'run.json').read_text(encoding='utf-8'))
+        self.assertEqual((run_meta['backend'], run_meta['backends']), ('cpu', ['cuda', 'cpu']))
+        dev = json.loads((out / 'devices.json').read_text(encoding='utf-8'))
+        self.assertEqual(dev['format'], 'quantcheck-devices/1')
+        self.assertEqual((dev['backends'], dev['primary']), (['cuda', 'cpu'], 'cuda'))
+        self.assertEqual(dev['runs']['cpu']['dir'], 'backends/cpu')
+        self.assertEqual(dev['runs']['cuda']['report'], 'report.json')
+        self.assertEqual(dev['runs']['cpu']['engine']['backend'], 'CPU')
+        # reference greedy streams compared prompt by prompt
+        _, cuda_pack = refpack.load_refpack(out / 'refpack')
+        _, cpu_pack = refpack.load_refpack(out / 'backends' / 'cpu' / 'refpack')
+        ref = dev['reference']['cpu']
+        common = 0
+        for pi, label in enumerate(['p0', 'p1']):
+            a = [int(t) for t in cuda_pack['token'][cuda_pack['prompt_index'] == pi]]
+            b = [int(t) for t in cpu_pack['token'][cpu_pack['prompt_index'] == pi]]
+            div = outcomes.first_divergence(a, b)
+            self.assertEqual(ref['firstDivergence'][label], div['position'])
+            common += len(a) if div['position'] is None else div['position']
+        self.assertEqual((ref['commonPrefixPositions'], ref['positions']), (common, 6))
+        for name in ('Q8_0', 'Q4_K_M'):
+            row = dev['quants'][name]['backends']
+            self.assertEqual(row['cpu']['meanKld'],
+                             sub['variants'][0]['quants'][name]['metrics']['kld']['mean'])
+            self.assertEqual(row['cuda']['meanKld'],
+                             top['variants'][0]['quants'][name]['metrics']['kld']['mean'])
+            agree = dev['quants'][name]['outcomeAgreement']['cpu']['mini-qa']
+            self.assertEqual(agree['cases'], 2)
+        v = dev['verdict']
+        self.assertEqual(set(v['backends']), {'cuda', 'cpu'})
+        self.assertEqual(v['exitCode'], code)
+        passing = {n for n in ('Q8_0', 'Q4_K_M')
+                   if all(dev['quants'][n]['backends'][b]['passed'] for b in ('cuda', 'cpu'))}
+        self.assertEqual({n for n, q in v['quants'].items() if q['passed']}, passing)
+        evs = replay.load_events(out / events.EVENTS_FILE)
+        self.assertEqual(evs[0]['backends'], ['cuda', 'cpu'])
+        self.assertEqual({e['backend'] for e in evs if e['type'] == 'position'}, {'cuda', 'cpu'})
+        last = dict(evs[-1])
+        for key in ('type', 'seq', 't'):
+            last.pop(key)
+        self.assertEqual(last, v)
+        self.assertIn('wrote', stdout)
+        self.assertIn('devices.json', stdout)
+        # the secondary backend is a complete run: its receipt verifies and report reruns
+        code, stdout, stderr = self.run_cli(['verify-receipt', '--receipt',
+                                             str(out / 'backends' / 'cpu' / 'receipt.json')])
+        self.assertEqual(code, 0, stdout + stderr)
+        code, stdout, stderr = self.run_cli(['report', '--run', str(out / 'backends' / 'cpu'),
+                                             '--config', str(self.config)] + self.common())
+        self.assertEqual(code, 0, stdout + stderr)
+        # its numbers equal a plain single-backend CPU run
+        single = self.dir / 'single'
+        code, _, stderr = self.run_cli(self.run_args(single), env={'FAKE_QC_ENV_NOISE': '2.0'})
+        self.assertEqual(code, 0, stderr)
+        alone = json.loads((single / 'fidelity.json').read_text(encoding='utf-8'))
+        for name in ('Q8_0', 'Q4_K_M'):
+            self.assertEqual(alone['variants'][0]['quants'][name]['metrics'],
+                             sub['variants'][0]['quants'][name]['metrics'])
+
+    def test_backends_flag_fails_closed(self):
+        out = self.dir / 'run'
+        for extra, msg in ((['--backends', 'cuda,cuda'], 'duplicate'),
+                           (['--backends', 'vulkan'], 'unknown backend'),
+                           (['--backends', ' , '], 'empty')):
+            code, _, stderr = self.run_cli(self.run_args(out, extra, backend=False))
+            self.assertEqual(code, 2, extra)
+            self.assertIn(msg, stderr)
+        code, _, stderr = self.run_cli(self.run_args(out, ['--backends', 'cpu']))   # plus --backend cpu
+        self.assertEqual(code, 2)
+        self.assertIn('not both', stderr)
+        self.assertFalse((out / events.EVENTS_FILE).exists())
 
 
 if __name__ == '__main__':

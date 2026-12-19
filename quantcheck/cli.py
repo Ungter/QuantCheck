@@ -8,17 +8,22 @@
 Exit codes: 0 pass, 1 thresholds failed (report), 2 usage or validation error.
 Everything is fail closed: a missing model, a corrupted reference pack, a bad
 config or a failing binary exits 2 with a one-line error on stderr.
+
+`run` writes <out>/events.jsonl (events.py) next to the results; with
+`--backends cuda,cpu` the first backend writes the usual results to <out>,
+every further one to <out>/backends/<name>, and devices.json compares them.
 """
 import argparse
 import hashlib
 import json
+import platform
 import shlex
 import sys
 import time
 from pathlib import Path
 
 from . import config as qconfig
-from . import detok, engine, metrics, noise, outcomes, receipt, refpack, report, scorer, template, workloads
+from . import detok, engine, events, metrics, noise, outcomes, receipt, refpack, report, scorer, template, workloads
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -28,6 +33,9 @@ DEFAULT_WORKLOADS = ['workloads/qa-exact.jsonl', 'workloads/json-extract.jsonl',
 TEXT_LIMIT = 400
 MAX_KEEP_CONFIDENT = 10
 MAX_KEEP_NEAR = 5
+BACKENDS = ('cpu', 'cuda')
+DEVICES_FORMAT = 'quantcheck-devices/1'
+MAX_DIFFER_IDS = 20
 
 
 class CliError(RuntimeError):
@@ -250,24 +258,234 @@ def cmd_run(args, argv):
             loaded.append(workloads.load_workload(w))
         except workloads.WorkloadError as exc:
             raise CliError(str(exc)) from None
+    backends = _resolve_backends(args, argv)
     threads = _threads(args.threads)
-    ngl = _ngl(args.backend)
     binary = _bin_argv(args)
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     gpu = engine.gpu_info()
+    ctx = {'args': args, 'argv': argv, 'manifest': manifest, 'refPath': ref_path, 'quants': quants,
+           'thresholds': thresholds, 'loaded': loaded, 'noiseFloor': noise_floor,
+           'noiseFloorPath': noise_floor_path, 'threads': threads, 'binary': binary, 'gpu': gpu,
+           'backends': backends,
+           'runCmd': 'python -m quantcheck ' + ' '.join(shlex.quote(a) for a in argv)}
+    emitter = None if args.no_events else events.Emitter(path=out_dir / events.EVENTS_FILE)
+    try:
+        if emitter is not None:
+            emitter.emit('run_start', **_run_start_fields(ctx, out_dir))
+        results = {}
+        for backend in backends:
+            b_dir = out_dir if backend == backends[0] else out_dir / 'backends' / backend
+            results[backend] = _run_backend(ctx, backend, b_dir, emitter)
+        if len(backends) > 1:
+            devices = _device_comparison(ctx, results, out_dir)
+            _write_json(out_dir / 'devices.json', devices)
+            _print_devices(devices, out_dir / 'devices.json')
+            verdict = devices['verdict']
+        else:
+            verdict = _verdict_fields(results[backends[0]])
+        if emitter is not None:
+            emitter.emit('verdict', **verdict)
+        return verdict['exitCode']
+    except BaseException as exc:
+        if emitter is not None:
+            _emit_error(emitter, exc)
+        raise
+    finally:
+        if emitter is not None:
+            emitter.close()
+
+
+def _resolve_backends(args, argv):
+    """--backends cuda,cpu -> ['cuda', 'cpu']; without it [--backend]."""
+    raw = getattr(args, 'backends', None)
+    if raw is None:
+        return [args.backend]
+    if any(a == '--backend' or a.startswith('--backend=') for a in argv):
+        raise CliError('give --backend or --backends, not both')
+    names = [b.strip() for b in raw.split(',') if b.strip()]
+    if not names:
+        raise CliError('--backends is empty')
+    for name in names:
+        if name not in BACKENDS:
+            raise CliError(f'--backends: unknown backend {name!r} (expected {", ".join(BACKENDS)})')
+    if len(set(names)) != len(names):
+        raise CliError(f'--backends: duplicate backend in {raw!r}')
+    return names
+
+
+def _run_start_fields(ctx, out_dir):
+    args = ctx['args']
+
+    def model(path):
+        p = Path(path)
+        return {'path': p.as_posix(), 'bytes': p.stat().st_size}
+
+    models = {'BF16': model(ctx['refPath'])}
+    models.update({name: model(path) for name, path in ctx['quants'].items()})
+    try:
+        commit = engine.llama_commit(args.llama_repo)
+    except engine.EngineError:
+        commit = None
+    provenance = {
+        'createdUtc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+        'command': ctx['runCmd'], 'argv': list(ctx['argv']), 'binary': list(ctx['binary']),
+        'llamaCommit': commit, 'gpu': ctx['gpu'], 'threads': ctx['threads'],
+        'prompts': Path(args.prompts).as_posix(),
+        'workloads': [{'file': w['path'], 'sha256': w['sha256'], 'cases': w['caseCount']}
+                      for w in ctx['loaded']],
+        'k': args.k, 'steps': args.steps, 'genK': args.gen_k, 'chat': bool(args.chat),
+        'noiseFloor': ctx['noiseFloorPath'], 'python': platform.python_version(),
+        'os': platform.platform(),
+    }
+    return {'format': events.EVENTS_FORMAT, 'models': models, 'reference': 'BF16',
+            'quants': list(ctx['quants']), 'backends': list(ctx['backends']),
+            'thresholds': events.json_safe(ctx['thresholds']), 'provenance': provenance,
+            'out': out_dir.as_posix()}
+
+
+def _emit_error(emitter, exc):
+    if emitter.closed:
+        return
+    try:
+        emitter.emit('error', message=str(exc) or type(exc).__name__,
+                     cancelled=emitter.cancel.is_set() or isinstance(exc, KeyboardInterrupt))
+    except Exception:   # never mask the original error
+        pass
+
+
+def _verdict_fields(result):
+    """One backend's run result -> verdict event fields."""
+    rep = result['report']
+    if rep is None:
+        return {'gated': False, 'passed': None, 'quants': {}, 'smallestQuant': None,
+                'exitCode': result['code'], 'backends': None}
+    quants = {q['quant']: {'passed': bool(q['passed']), 'failures': events.json_safe(q['failures'])}
+              for q in rep['fidelity']['perQuant']}
+    return {'gated': True, 'passed': bool(rep['verdict']['passed']), 'quants': quants,
+            'smallestQuant': rep['verdict']['smallestQuant'], 'exitCode': result['code'],
+            'backends': None}
+
+
+def _device_comparison(ctx, results, out_dir):
+    """Per-backend results of one multi-backend run -> devices.json document."""
+    backends = ctx['backends']
+    primary = backends[0]
+    names = list(ctx['quants'])
+    per = {b: _verdict_fields(results[b]) for b in backends}
+    runs, data = {}, {}
+    for b in backends:
+        r = results[b]
+        rel = Path(r['dir']).relative_to(out_dir).as_posix()
+        pre = '' if rel == '.' else rel + '/'
+        runs[b] = {'dir': rel, 'fidelity': f'{pre}fidelity.json', 'outcomes': f'{pre}outcomes.json',
+                   'report': f'{pre}report.json' if r['report'] is not None else None,
+                   'refpack': f'{pre}refpack', 'refpackDataSha256': r['pack']['data']['sha256'],
+                   'engine': r['pack']['engine'], 'exitCode': r['code']}
+        _, data[b] = refpack.load_refpack(Path(r['dir']) / 'refpack')
+    labels = [str(x) for x in data[primary]['prompt_labels']]
+    reference = {}
+    for b in backends[1:]:
+        if [str(x) for x in data[b]['prompt_labels']] != labels:
+            raise CliError(f'reference packs of {primary} and {b} cover different prompts')
+        divergence, common, total, identical = {}, 0, 0, 0
+        for pi, label in enumerate(labels):
+            a = [int(t) for t in data[primary]['token'][data[primary]['prompt_index'] == pi]]
+            c = [int(t) for t in data[b]['token'][data[b]['prompt_index'] == pi]]
+            div = outcomes.first_divergence(a, c)
+            divergence[label] = div['position']
+            common += len(a) if div['kind'] == 'identical' else div['position']
+            total += len(a)
+            identical += div['kind'] == 'identical'
+        reference[b] = {'versus': primary, 'positions': total, 'commonPrefixPositions': common,
+                        'promptsIdentical': identical, 'prompts': len(labels),
+                        'firstDivergence': divergence}
+    quants = {}
+    for name in names:
+        row, agreement = {}, {}
+        for b in backends:
+            r = results[b]
+            m = r['fidelity']['variants'][0]['quants'][name]['metrics']
+            row[b] = {'meanKld': events.finite_or_none(m['kld']['mean']),
+                      'top1Agree': m['top1Agreement']['agree'], 'positions': m['positions'],
+                      'flips': m['flips']['total'], 'nearTie': m['flips']['nearTie'],
+                      'confident': m['flips']['confident'],
+                      'regressions': {Path(p['file']).stem: p['quants'][name]['summary']['outcomes']['regression']
+                                      for p in r['outcomes']['presets']},
+                      'passed': per[b]['quants'][name]['passed'] if per[b]['gated'] else None}
+        for b in backends[1:]:
+            agreement[b] = {}
+            for pa, pb in zip(results[primary]['outcomes']['presets'], results[b]['outcomes']['presets']):
+                ca = {c['id']: c['class'] for c in pa['quants'][name]['cases']}
+                cb = {c['id']: c['class'] for c in pb['quants'][name]['cases']}
+                differ = [cid for cid in ca if ca[cid] != cb.get(cid)]
+                agreement[b][Path(pa['file']).stem] = {'cases': len(ca), 'sameClass': len(ca) - len(differ),
+                                                       'differ': differ[:MAX_DIFFER_IDS]}
+        quants[name] = {'backends': row, 'outcomeAgreement': agreement}
+    if per[primary]['gated']:
+        passing = [n for n in names if all(per[b]['quants'][n]['passed'] for b in backends)]
+        sizes = {q['quant']: q['bytes'] for q in results[primary]['report']['fidelity']['perQuant']}
+        smallest = None
+        if passing and all(sizes.get(n) is not None for n in names):
+            smallest = min(passing, key=lambda n: (sizes[n], names.index(n)))
+        verdict = {'gated': True, 'passed': bool(passing),
+                   'quants': {n: {'passed': n in passing,
+                                  'failures': [dict(f, backend=b) for b in backends
+                                               for f in per[b]['quants'][n]['failures']]}
+                              for n in names},
+                   'smallestQuant': smallest, 'exitCode': EXIT_OK if passing else EXIT_FAILED}
+    else:
+        verdict = {'gated': False, 'passed': None, 'quants': {}, 'smallestQuant': None,
+                   'exitCode': EXIT_OK}
+    verdict['backends'] = {b: {'passed': per[b]['passed'], 'smallestQuant': per[b]['smallestQuant'],
+                               'exitCode': per[b]['exitCode']} for b in backends}
+    return {
+        'format': DEVICES_FORMAT,
+        'createdUtc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+        'command': ctx['runCmd'], 'argv': list(ctx['argv']),
+        'llamaCommit': results[primary]['pack']['engine']['llamaCommit'],
+        'gpu': ctx['gpu'],
+        'backends': list(backends), 'primary': primary,
+        'runs': runs, 'reference': reference, 'quants': quants, 'verdict': verdict,
+    }
+
+
+def _print_devices(devices, path):
+    for b, ref in devices['reference'].items():
+        print(f"devices: {b} vs {ref['versus']} reference tokens: {ref['commonPrefixPositions']}/"
+              f"{ref['positions']} in the common greedy prefix, {ref['promptsIdentical']}/"
+              f"{ref['prompts']} prompts identical")
+    v = devices['verdict']
+    if v['gated']:
+        per = ', '.join(f"{b} {'PASS' if x['passed'] else 'FAIL'}" for b, x in v['backends'].items())
+        if v['passed']:
+            print(f"devices: PASS on every backend ({per}), smallest quant: {v['smallestQuant']}")
+        else:
+            print(f'devices: FAIL, no quant passes on every backend ({per})')
+    print(f'wrote {path}')
+
+
+def _run_backend(ctx, backend, out_dir, emitter):
+    """Reference pack, scoring, outcomes and (with thresholds) the report on one backend."""
+    args = ctx['args']
+    manifest, ref_path, quants = ctx['manifest'], ctx['refPath'], ctx['quants']
+    thresholds, loaded = ctx['thresholds'], ctx['loaded']
+    noise_floor, noise_floor_path = ctx['noiseFloor'], ctx['noiseFloorPath']
+    threads, binary, gpu = ctx['threads'], ctx['binary'], ctx['gpu']
+    ngl = _ngl(backend)
+    out_dir.mkdir(parents=True, exist_ok=True)
     common = dict(binary=binary, threads=threads, ngl=ngl, llama_repo=args.llama_repo,
                   build_dir=args.build_dir, gpu=gpu)
     env = {'QC_THREADS': str(threads), 'QC_NGL': str(ngl)}
     tool_cmds = []
     quant_names = list(quants)
-    print(f'run: reference={ref_path}, quants={quant_names}, backend={args.backend} '
+    print(f'run: reference={ref_path}, quants={quant_names}, backend={backend} '
           f'(QC_NGL={ngl}), threads={threads}', flush=True)
 
     pack_dir = out_dir / 'refpack'
     t0 = time.monotonic()
     pack = refpack.build_refpack(ref_path, args.prompts, pack_dir, k=args.k, steps=args.steps,
-                                 chat=args.chat, **common)
+                                 chat=args.chat, emitter=emitter, label='BF16', **common)
     tool_cmds.append({'label': 'refpack gen', 'env': env,
                       'argv': _qc_argv(binary, 'gen', ref_path, pack_dir / refpack.GEN_PROMPTS_FILE,
                                        pack_dir / refpack.GEN_RAW_FILE, k=args.k,
@@ -288,7 +506,8 @@ def cmd_run(args, argv):
         t0 = time.monotonic()
         work = out_dir / 'work' / f'score-{name}'
         res = scorer.score(pack_dir, quants[name], workdir=work,
-                           margin_threshold=thresholds['marginThreshold'], **common)
+                           margin_threshold=thresholds['marginThreshold'], emitter=emitter,
+                           label=name, vocab=vocab, **common)
         tool_cmds.append({'label': f'force {name}', 'env': env,
                           'argv': _qc_argv(binary, 'force', quants[name],
                                            work / scorer.FORCE_PROMPTS_FILE,
@@ -350,7 +569,8 @@ def cmd_run(args, argv):
               f'promptsSha256={psha[:16]}', flush=True)
         t0 = time.monotonic()
         ref_gen = outcomes.generate(ref_path, prepared, out_dir / 'work' / f'gen-{tag}-BF16',
-                                    binary=binary, k=args.gen_k, threads=threads, ngl=ngl)
+                                    binary=binary, k=args.gen_k, threads=threads, ngl=ngl,
+                                    emitter=emitter, label='BF16', preset=tag)
         for kind in kinds:
             work = out_dir / 'work' / f'gen-{tag}-BF16'
             tool_cmds.append({'label': f'gen {tag} BF16 {kind}', 'env': env,
@@ -374,7 +594,8 @@ def cmd_run(args, argv):
             t0 = time.monotonic()
             work = out_dir / 'work' / f'gen-{tag}-{name}'
             q_gen = outcomes.generate(quants[name], prepared, work, binary=binary, k=args.gen_k,
-                                      threads=threads, ngl=ngl)
+                                      threads=threads, ngl=ngl, emitter=emitter, label=name,
+                                      preset=tag)
             for kind in kinds:
                 tool_cmds.append({'label': f'gen {tag} {name} {kind}', 'env': env,
                                   'argv': _qc_argv(binary, 'gen', quants[name],
@@ -382,7 +603,8 @@ def cmd_run(args, argv):
                                                    work / f'gen.{kind}.jsonl', k=args.gen_k,
                                                    no_bos=(kind == 'chat'), stop_eog=True)})
             try:
-                cmp = outcomes.compare(prepared, ref_gen, q_gen)
+                cmp = outcomes.compare(prepared, ref_gen, q_gen, emitter=emitter, backend=backend,
+                                       label=name, preset=tag)
             except outcomes.OutcomesError as exc:
                 raise CliError(f'{name}: {exc}') from None
             summary = cmp['summary']
@@ -434,21 +656,25 @@ def cmd_run(args, argv):
     }
     _write_json(out_dir / 'outcomes.json', outcomes_doc)
 
-    run_cmd = 'python -m quantcheck ' + ' '.join(shlex.quote(a) for a in argv)
+    run_cmd = ctx['runCmd']
     run_doc = {
         'format': 'quantcheck-run/1',
         'createdUtc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
         'command': run_cmd,
-        'argv': list(argv),
+        'argv': list(ctx['argv']),
         'env': env,
-        'backend': args.backend, 'threads': threads, 'ngl': ngl,
+        'backend': backend, 'threads': threads, 'ngl': ngl,
         'fidelity': 'fidelity.json', 'outcomes': 'outcomes.json', 'refpack': 'refpack',
         'workloads': [w['path'] for w in loaded], 'quants': quant_names,
         'noiseFloor': noise_floor_path,
         'toolCommands': tool_cmds,
     }
+    if len(ctx['backends']) > 1:
+        run_doc['backends'] = list(ctx['backends'])
     _write_json(out_dir / 'run.json', run_doc)
     print(f'\nwrote {out_dir / "fidelity.json"} and {out_dir / "outcomes.json"}')
+    result = {'backend': backend, 'dir': out_dir, 'code': EXIT_OK, 'report': None,
+              'fidelity': fidelity, 'outcomes': outcomes_doc, 'pack': pack}
 
     if qconfig.has_thresholds(thresholds):
         report_cmd = (f'python -m quantcheck report --run {out_dir.as_posix()} '
@@ -464,13 +690,15 @@ def cmd_run(args, argv):
         commands.append({'label': 'verify-receipt',
                          'command': f'python -m quantcheck verify-receipt --receipt '
                                     f'{out_dir.as_posix()}/receipt.json'})
-        return _produce_report(fidelity, outcomes_doc, thresholds,
-                               out_json=out_dir / 'report.json',
-                               out_html=out_dir / 'report.html',
-                               out_receipt=out_dir / 'receipt.json',
-                               binary=binary, commands=commands,
-                                noise_floor=noise_floor, noise_floor_path=noise_floor_path)
-    return EXIT_OK
+        report_doc = _write_report(fidelity, outcomes_doc, thresholds,
+                                   out_json=out_dir / 'report.json',
+                                   out_html=out_dir / 'report.html',
+                                   out_receipt=out_dir / 'receipt.json',
+                                   binary=binary, commands=commands,
+                                   noise_floor=noise_floor, noise_floor_path=noise_floor_path)
+        result['report'] = report_doc
+        result['code'] = EXIT_OK if report_doc['verdict']['passed'] else EXIT_FAILED
+    return result
 
 
 # ---------------------------------------------------------------------- noise
@@ -509,8 +737,14 @@ def cmd_noise(args):
 
 # --------------------------------------------------------------------- report
 
-def _produce_report(fidelity, outcomes_doc, thresholds, *, out_json, out_html, out_receipt,
-                    binary, commands, root='.', noise_floor=None, noise_floor_path=None):
+def _produce_report(fidelity, outcomes_doc, thresholds, **kw):
+    report_doc = _write_report(fidelity, outcomes_doc, thresholds, **kw)
+    return EXIT_OK if report_doc['verdict']['passed'] else EXIT_FAILED
+
+
+def _write_report(fidelity, outcomes_doc, thresholds, *, out_json, out_html, out_receipt,
+                  binary, commands, root='.', noise_floor=None, noise_floor_path=None):
+    """Write receipt, report JSON and HTML, print the verdict -> report dict."""
     ref_dir = ((fidelity.get('variants') or [{}])[0].get('referencePack') or {}).get('dir')
     if ref_dir:
         try:
@@ -557,7 +791,7 @@ def _produce_report(fidelity, outcomes_doc, thresholds, *, out_json, out_html, o
             op = '!=' if f['metric'] == 'chat_template_mismatch' else '>'
             print(f"  {f['quant']}: {f['metric']}{preset} = {f['value']} {op} {f['threshold']}")
     print(f'wrote {out_json}, {out_html}, {out_receipt}')
-    return EXIT_OK if v['passed'] else EXIT_FAILED
+    return report_doc
 
 
 def _load_json(path, what):
@@ -674,6 +908,11 @@ def build_parser():
     p.add_argument('--chat', action='store_true', help='apply the GGUF chat template for the refpack')
     p.add_argument('--noise-floor', default=None, metavar='PATH',
                    help='measured noise floor (quantcheck noise output) for the report step')
+    p.add_argument('--backends', default=None, metavar='LIST',
+                   help='comma list of backends run one after the other (e.g. cuda,cpu): the first '
+                        'writes the results to --out, the others to --out/backends/<name>, '
+                        'devices.json compares them (instead of --backend)')
+    p.add_argument('--no-events', action='store_true', help='do not write events.jsonl')
     _add_threshold_flags(p)
     common(p)
 

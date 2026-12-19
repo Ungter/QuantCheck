@@ -59,6 +59,18 @@ python -m quantcheck run --models docs/results/quant-check/models.json \
   `report.html` and `receipt.json` into `--out` and exits with the verdict.
   - Each quant's GGUF chat template hash is compared with the reference's and
   stored as `chatTemplate: {sha256, referenceSha256, matches}`.
+- `events.jsonl` (`quantcheck-events/1`, `quantcheck/events.py`) records the run
+  live: `run_start`, `stage`, one `position` per scored position, `prompt_done`,
+  `quant_summary`, one `case` per workload case, then `verdict` (exit code) or
+  `error`. It never changes another output; `--no-events` skips it.
+  `quantcheck.replay.replay(path, speed=...)` plays it back without a GPU.
+- `--backends cuda,cpu` (instead of `--backend`) runs the whole check once per
+  backend: the first writes the usual outputs to `--out`, each further one a
+  complete run in `--out/backends/<name>/`, and `devices.json`
+  (`quantcheck-devices/1`) compares them (reference greedy tokens per prompt,
+  per-quant KLD/top-1/flips/regressions per backend, outcome class agreement).
+  With thresholds the run passes when at least one quant passes on every
+  backend; the exit code follows that combined verdict.
 
 ### `noise` — measure the reference-vs-reference noise floor
 

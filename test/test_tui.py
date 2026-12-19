@@ -270,6 +270,43 @@ class TestRunState(Cwd, unittest.TestCase):
             tstate.RunState().apply(self.evs[1])
 
 
+class TestCaseDetail(unittest.TestCase):
+    """Outcome case drill-down text (the alarm-08 regression of the demo replay)."""
+    CASE = {'class': 'regression', 'quant': 'Q3_K_M', 'backend': 'cuda', 'preset': 'tool-calls',
+            'id': 'alarm-08', 'refPass': True, 'quantPass': False, 'firstDivergence': 9,
+            'divergenceKind': 'token', 'refMargin': 2.930357,
+            'refText': '<tool_call>\n<function=set_alarm>\n<parameter=time>\n18:20\n</parameter>',
+            'quantText': '<tool_call>\n<function=set_alarm>\n<parameter=label>\npick up kids"\n</parameter>'}
+
+    def test_divergence_shows_the_differing_text(self):
+        from quantcheck.tui import render as R
+        line = R.divergence_line(self.CASE).plain
+        self.assertEqual(line, 'diverges  at generated token 9, first different text "time>…" vs "label>…", '
+                               'reference margin 2.930 nats')
+        ends = dict(self.CASE, divergenceKind='length', refMargin=None, quantText=self.CASE['refText'][:20])
+        self.assertEqual(R.divergence_line(ends).plain, 'diverges  at generated token 9: the quant output ends there')
+        same = dict(self.CASE, firstDivergence=None, divergenceKind='identical', refMargin=None)
+        self.assertEqual(R.divergence_line(same).plain, 'diverges  never: identical generations')
+        self.assertEqual(R.diff_snippet('ab\ncd', 2), '"⏎…"')
+        self.assertEqual(R.diff_snippet('abc', 3), '⟨end⟩')
+        self.assertEqual(R.diff_snippet('x' * 20, 0), '"' + 'x' * 12 + '…"')
+        self.assertEqual(R.diff_snippet('abc', 1), '"bc"')
+        self.assertEqual((R.case_row(self.CASE)[5], R.case_row(ends)[5], R.case_row(same)[5]),
+                         ('tok 9', 'tok 9 (ends)', '—'))
+
+    def test_recomputed_reason_source_on_its_own_line(self):
+        from quantcheck.tui import render as R
+        reason = 'arguments {"label": "pick up kids\\"", "time": "18:20"} != {"label": "pick up kids", "time": "18:20"}'
+        text = plain(R.case_detail(self.CASE, {'type': 'tool_call'}, {'ref': 'tool call matched', 'quant': reason},
+                                   None, ('quant',)), width=146)
+        lines = [line.rstrip() for line in text.splitlines()]
+        i = next(n for n, line in enumerate(lines) if line.startswith('quant '))
+        self.assertTrue(lines[i].endswith(reason), lines[i])                 # one line at 150 columns
+        self.assertEqual(lines[i + 1].strip(), '(recomputed from the event text)')
+        self.assertEqual(text.count('recomputed'), 1)                        # ref reason: from outcomes.json
+        self.assertNotIn('recomputed', plain(R.case_detail(self.CASE, None, {'quant': reason})))
+
+
 # ------------------------------------------------------------------ sources
 class TestSources(unittest.TestCase):
     def drain(self, q, timeout=10):
@@ -568,6 +605,7 @@ class TestApp(Cwd, unittest.IsolatedAsyncioTestCase):
             await pilot.press('q')
 
     async def test_outcomes_and_case_detail(self):
+        from quantcheck.tui import render as R
         from quantcheck.tui.screens import DetailScreen, OutcomesScreen
         app = self.app_for()
         async with app.run_test(size=(100, 30)) as pilot:
@@ -588,7 +626,10 @@ class TestApp(Cwd, unittest.IsolatedAsyncioTestCase):
             self.assertIn(f"{case['preset']} / {case['id']}", text)
             self.assertIn('"type": "exact"', text)                     # check spec from the workload
             self.assertIn('first different character', text)
-            self.assertIn('recomputed from the event text', text)
+            lines = [line.strip() for line in text.splitlines()]
+            self.assertIn('(recomputed from the event text)', lines)           # source on its own line
+            self.assertIn(plain(R.divergence_line(case)).strip(), lines)
+            self.assertNotIn(f"({case['divergenceKind']})", text)
             self.assertIn(case['quantText'], text)
             await pilot.press('q')
 
@@ -856,6 +897,30 @@ class TestTuiCli(Cwd, unittest.TestCase):
         self.assertEqual(opts['noiseFloor']['floor']['flipMaxMargin'], 0.18)
         self.assertEqual(opts['noiseFloorPath'], (run / 'noise-floor.json').as_posix())
         self.assertIsNone(opts['noiseNote'])
+
+
+class TestShots(Cwd, unittest.TestCase):
+    """tools/qc_tui_shots.py on the fixture replay (SVG only, no Chrome)."""
+
+    @unittest.skipUnless(HAVE_TEXTUAL, 'textual not installed')
+    def test_scenes_and_titles(self):
+        import html
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import qc_tui_shots as shots
+        self.assertEqual(shots.mid_title('cpu'), 'quant check · replay, mid-run (CPU scoring)')
+        with tempfile.TemporaryDirectory(prefix='qc-tui-shots-') as tmp:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = shots.main(['--replay', 'test/fixtures/tui', '--out', tmp, '--no-png'])
+            self.assertEqual(code, 0)
+            svgs = {p.name: html.unescape(p.read_text(encoding='utf-8')).replace('\xa0', ' ')
+                    for p in Path(tmp).glob('*.svg')}
+        self.assertEqual(sorted(svgs), ['tui-devices.svg', 'tui-flip.svg', 'tui-grid.svg', 'tui-outcome.svg'])
+        self.assertIn('quant check · replay, mid-run (CPU scoring)', svgs['tui-grid.svg'])
+        self.assertNotIn('live grid', svgs['tui-grid.svg'])
+        self.assertIn('REPLAY', svgs['tui-grid.svg'])
+        self.assertIn('first different text', svgs['tui-outcome.svg'])
+        self.assertNotIn('(token)', svgs['tui-outcome.svg'])
 
 
 if __name__ == '__main__':

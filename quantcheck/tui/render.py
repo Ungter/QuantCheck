@@ -541,7 +541,9 @@ def top_table(f):
 
 
 def case_row(c):
-    div = '—' if c['firstDivergence'] is None else f"tok {c['firstDivergence']} ({c['divergenceKind']})"
+    div = '—' if c['firstDivergence'] is None else f"tok {c['firstDivergence']}"
+    if c['divergenceKind'] == 'length':
+        div += ' (ends)'
     margin = '—' if c['refMargin'] is None else f"{c['refMargin']:.3f}"
     return [Text(f" {CLASS_LABEL[c['class']]} ", style=CLASS_STYLE[c['class']]), c['preset'], c['id'],
             pass_text(c['refPass']), pass_text(c['quantPass']), div, margin]
@@ -575,7 +577,42 @@ def divergence_texts(ref, quant):
     return out, i
 
 
-def case_detail(c, check=None, reasons=None, check_note=None):
+def diff_snippet(text, i, width=12):
+    """Quoted text from index i: at most `width` characters, up to the next line break
+    (a leading line break is shown as ⏎); '⟨end⟩' when the text ends at i."""
+    rest = text[i:]
+    if not rest:
+        return '⟨end⟩'
+    cut = (rest.split('\n', 1)[0] or rest[:1])[:width]
+    return '"' + visible(cut) + ('…' if len(cut) < len(rest) else '') + '"'
+
+
+def divergence_line(c):
+    """Where the two generations part: the generated token index and the text from
+    the first different character on each side (or which side ends there)."""
+    div = Text('diverges  ', style=MUTED)
+    if c['firstDivergence'] is None:
+        div.append('never: identical generations')
+        return div
+    div.append(f"at generated token {c['firstDivergence']}")
+    ref, quant = c['refText'], c['quantText']
+    i = char_divergence(ref, quant)
+    if c['divergenceKind'] == 'length':
+        ends = [side for side, text in (('reference', ref), ('quant', quant)) if i == len(text)]
+        div.append(f': the {ends[0]} output ends there' if len(ends) == 1 else ': one output ends earlier')
+    elif i is not None:
+        div.append(', first different text ')
+        div.append(diff_snippet(ref, i), style=f'bold {GREEN}')
+        div.append(' vs ')
+        div.append(diff_snippet(quant, i), style=f'bold {RED}')
+    if c['refMargin'] is not None:
+        div.append(f", reference margin {c['refMargin']:.3f} nats", style=MUTED)
+    return div
+
+
+def case_detail(c, check=None, reasons=None, check_note=None, recomputed=()):
+    """Outcome case drill-down. `reasons` {'ref', 'quant'}; a side in `recomputed`
+    gets its source on a line of its own (keeps the reason line short)."""
     title = Text()
     title.append(f" {CLASS_LABEL[c['class']].upper()} ", style=('bold #ffffff on #da3633'
                                                                if c['class'] == 'regression'
@@ -596,14 +633,9 @@ def case_detail(c, check=None, reasons=None, check_note=None):
         r.append(f'  {reason}' if reason else '  (reason not recorded in the events)',
                  style=None if reason else MUTED)
         lines.append(r)
-    div = Text('diverges  ', style=MUTED)
-    if c['firstDivergence'] is None:
-        div.append('never: identical generations')
-    else:
-        div.append(f"at generated token {c['firstDivergence']} ({c['divergenceKind']})")
-        if c['refMargin'] is not None:
-            div.append(f", reference margin {c['refMargin']:.3f} nats", style=MUTED)
-    lines.append(div)
+        if reason and key in recomputed:
+            lines.append(Text(' ' * 16 + '(recomputed from the event text)', style=MUTED))
+    lines.append(divergence_line(c))
     lines.append(Text(''))
     (ref_t, q_t), i = divergence_texts(c['refText'], c['quantText'])
     head = Text('reference text', style=f'bold {GREEN}')

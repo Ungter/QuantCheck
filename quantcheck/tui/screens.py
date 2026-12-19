@@ -156,8 +156,8 @@ class OutcomesScreen(Screen):
     def on_data_table_row_selected(self, event):
         event.stop()
         case = self.items[int(event.row_key.value)]
-        check, reasons, note = self.app.case_info(case)
-        self.app.push_screen(DetailScreen(R.case_detail(case, check, reasons, note),
+        check, reasons, note, recomputed = self.app.case_info(case)
+        self.app.push_screen(DetailScreen(R.case_detail(case, check, reasons, note, recomputed),
                                           'first divergence highlighted · esc back to the outcomes'))
 
 

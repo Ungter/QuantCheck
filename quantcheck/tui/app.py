@@ -312,9 +312,10 @@ class QuantCheckApp(App):
         return dict(backend_dirs(self.opts['runDir'], backends)).get(backend)
 
     def case_info(self, case):
-        """(check spec, {'ref', 'quant'} reasons, note) of an outcome case: the check from
-        the recorded workload file (sha256 must still match), reasons from the run's
-        outcomes.json, else re-evaluated on the event text when it was not clipped."""
+        """(check spec, {'ref', 'quant'} reasons, note, recomputed sides) of an outcome
+        case: the check from the recorded workload file (sha256 must still match),
+        reasons from the run's outcomes.json, else re-evaluated on the event text when
+        it was not clipped (those sides are listed in `recomputed`)."""
         check, note = None, None
         wl = next((w for w in self.state.provenance.get('workloads') or []
                    if isinstance(w, dict) and preset_name(w.get('file', '')) == case['preset']), None)
@@ -360,6 +361,7 @@ class QuantCheckApp(App):
                         reasons['ref'] = item.get('refReason', reasons.get('ref'))
             except (KeyError, TypeError, StopIteration):
                 pass
+        recomputed = []
         if check is not None and check.get('type') != 'unit_test':
             for side, text, passed in (('ref', case['refText'], case['refPass']),
                                        ('quant', case['quantText'], case['quantPass'])):
@@ -370,8 +372,9 @@ class QuantCheckApp(App):
                 except (qchecks.ChecksError, qoutcomes.OutcomesError):
                     continue
                 if bool(res['passed']) == passed:
-                    reasons[side] = f"{res['reason']} (recomputed from the event text)"
-        return check, reasons, note
+                    reasons[side] = res['reason']
+                    recomputed.append(side)
+        return check, reasons, note, tuple(recomputed)
 
     def _open(self, screen):
         while len(self.screen_stack) > 1:

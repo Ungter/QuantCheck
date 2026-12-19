@@ -1,12 +1,13 @@
 """Regenerate the TUI screenshots from the committed demo replay (no GPU, no models).
 
 Scripted Textual pilot sessions over docs/results/quant-check/tui/run-lfm3, saved
-with Textual's SVG export, plus PNG copies through headless Chrome:
+with Textual's SVG export, plus PNG copies through headless Chrome. The PNGs are
+committed; the SVGs are local intermediates (gitignored):
 
-  tui-grid.svg     the grid mid-run (replay held during CPU scoring) above the final verdict
-  tui-flip.svg     confident flip drill-down: reference vs quant top-5, margin, context
-  tui-outcome.svg  outcome regression drill-down with the first divergence
-  tui-devices.svg  CUDA vs CPU comparison judged against the noise floor
+  tui-grid      the grid mid-run (replay held during CPU scoring) above the final verdict
+  tui-flip      confident flip drill-down: reference vs quant top-5, margin, context
+  tui-outcome   outcome regression drill-down with the first divergence
+  tui-devices   CUDA vs CPU comparison judged against the noise floor
 
     python tools/qc_tui_shots.py [--replay DIR] [--out docs/results/quant-check/tui] [--size 150x40]
                                  [--chrome PATH] [--no-png]
@@ -120,6 +121,11 @@ def busiest_prompt(state, key):
     return max(state.prompts_of(key), key=score)
 
 
+def mid_title(backend):
+    """Window title of the held mid-run frame: it is a replay (header says REPLAY)."""
+    return f'quant check · replay, mid-run ({backend.upper()} scoring)'
+
+
 def hold_index(evs):
     """Event index of the mid-run frame: the middle quant on the second backend,
     halfway through its prompts and through that prompt's positions."""
@@ -141,7 +147,7 @@ async def scene_grid(replay_dir, size):
     async with app.run_test(size=size) as pilot:
         await wait_for(pilot, lambda: len(app.state.events) == hold, 'the mid-run frame')
         await select(pilot, app, key)
-        mid = await snap(pilot, app, 'quant check · live grid, mid-run (CPU scoring)')
+        mid = await snap(pilot, app, mid_title(key[1]))
         source.resume()
         await wait_for(pilot, lambda: app.finished, 'the end of the replay')
         st = app.state

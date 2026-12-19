@@ -1,0 +1,163 @@
+"""Thresholds for the quant check report, from quantcheck.toml or JSON.
+
+Flat keys (TOML top level, JSON top level):
+
+  margin_threshold         float, near-tie / confident flip boundary in nats (default ln 2)
+  max_kld                  float >= 0, max mean KLD per quant (averaged over variants)
+  max_confident_flip_rate  float in [0, 1], max confident flips / positions per quant
+  max_outcome_regressions  int >= 0, default max regressions per quant and preset
+  preset_regressions       table preset-name -> int (overrides the default per preset)
+  require_template_match   bool (default false): fail a quant whose GGUF chat
+                           template differs from the reference's (wrong-template gate)
+
+Unknown keys, wrong types and out-of-range values raise ConfigError. The CLI
+flags --max-kld, --max-confident-flip-rate, --max-outcome-regressions,
+--preset-regressions NAME=N and --margin-threshold override the config file.
+A report needs at least one of the three max_* thresholds (fail closed).
+"""
+import json
+import math
+import tomllib
+from pathlib import Path
+
+from . import metrics
+
+CONFIG_KEYS = ('margin_threshold', 'max_kld', 'max_confident_flip_rate',
+               'max_outcome_regressions', 'preset_regressions', 'require_template_match')
+
+
+class ConfigError(RuntimeError):
+    """The threshold config file is unreadable or a value is invalid."""
+
+
+def _check_number(value, key, where, *, integer=False, lo=None, hi=None):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ConfigError(f'{where}: {key} must be a number, got {value!r}')
+    if integer and not isinstance(value, int):
+        raise ConfigError(f'{where}: {key} must be an integer, got {value!r}')
+    if not integer and not math.isfinite(float(value)):
+        raise ConfigError(f'{where}: {key} must be finite, got {value!r}')
+    if lo is not None and value < lo:
+        raise ConfigError(f'{where}: {key} must be >= {lo}, got {value!r}')
+    if hi is not None and value > hi:
+        raise ConfigError(f'{where}: {key} must be <= {hi}, got {value!r}')
+    return float(value) if not integer else int(value)
+
+
+def default_config():
+    """No thresholds set; margin threshold at the metrics default."""
+    return {'source': None, 'marginThreshold': metrics.DEFAULT_MARGIN_THRESHOLD,
+            'maxKld': None, 'maxConfidentFlipRate': None,
+            'maxOutcomeRegressions': {'default': None, 'presets': {}},
+            'requireTemplateMatch': False}
+
+
+def parse_config(obj, source='<config>'):
+    """Parsed TOML/JSON object -> normalized threshold dict. Fail closed."""
+    if not isinstance(obj, dict):
+        raise ConfigError(f'{source}: expected an object/table of thresholds')
+    unknown = sorted(set(obj) - set(CONFIG_KEYS))
+    if unknown:
+        raise ConfigError(f'{source}: unknown key(s) {unknown}; allowed: {list(CONFIG_KEYS)}')
+    cfg = default_config()
+    cfg['source'] = source
+    if 'margin_threshold' in obj:
+        v = _check_number(obj['margin_threshold'], 'margin_threshold', source, lo=0.0)
+        cfg['marginThreshold'] = v
+    if 'max_kld' in obj:
+        cfg['maxKld'] = _check_number(obj['max_kld'], 'max_kld', source, lo=0.0)
+    if 'max_confident_flip_rate' in obj:
+        cfg['maxConfidentFlipRate'] = _check_number(obj['max_confident_flip_rate'],
+                                                    'max_confident_flip_rate', source, lo=0.0, hi=1.0)
+    if 'max_outcome_regressions' in obj:
+        cfg['maxOutcomeRegressions']['default'] = _check_number(
+            obj['max_outcome_regressions'], 'max_outcome_regressions', source, integer=True, lo=0)
+    if 'preset_regressions' in obj:
+        table = obj['preset_regressions']
+        if not isinstance(table, dict):
+            raise ConfigError(f'{source}: preset_regressions must be a table of preset -> int')
+        presets = {}
+        for name, val in table.items():
+            if not isinstance(name, str) or not name.strip():
+                raise ConfigError(f'{source}: preset_regressions has an empty preset name')
+            presets[name] = _check_number(val, f'preset_regressions.{name}', source, integer=True, lo=0)
+        cfg['maxOutcomeRegressions']['presets'] = presets
+    if 'require_template_match' in obj:
+        if not isinstance(obj['require_template_match'], bool):
+            raise ConfigError(f"{source}: require_template_match must be true or false, "
+                              f"got {obj['require_template_match']!r}")
+        cfg['requireTemplateMatch'] = obj['require_template_match']
+    return cfg
+
+
+def load_config(path):
+    """Read a .toml or .json threshold file -> normalized threshold dict."""
+    p = Path(path)
+    try:
+        text = p.read_text(encoding='utf-8')
+    except OSError as exc:
+        raise ConfigError(f'cannot read config {path}: {exc}') from None
+    suffix = p.suffix.lower()
+    try:
+        if suffix == '.toml':
+            obj = tomllib.loads(text)
+        elif suffix == '.json':
+            obj = json.loads(text)
+        else:
+            raise ConfigError(f'{path}: config must be .toml or .json, got {suffix or "no suffix"!r}')
+    except (tomllib.TOMLDecodeError, json.JSONDecodeError) as exc:
+        raise ConfigError(f'{path}: invalid {suffix[1:].upper()}: {exc}') from None
+    return parse_config(obj, str(path).replace('\\', '/'))
+
+
+def parse_preset_regressions(items):
+    """['qa-exact=8', ...] -> {'qa-exact': 8}. Strict."""
+    out = {}
+    for item in items or []:
+        if '=' not in item:
+            raise ConfigError(f'--preset-regressions expects NAME=N, got {item!r}')
+        name, _, val = item.partition('=')
+        if not name.strip():
+            raise ConfigError(f'--preset-regressions: empty preset name in {item!r}')
+        try:
+            n = int(val)
+        except ValueError:
+            raise ConfigError(f'--preset-regressions: {item!r} value is not an integer') from None
+        if n < 0:
+            raise ConfigError(f'--preset-regressions: {item!r} must be >= 0')
+        out[name.strip()] = n
+    return out
+
+
+def merge_config(base, *, max_kld=None, max_confident_flip_rate=None, max_outcome_regressions=None,
+                 preset_regressions=None, margin_threshold=None, source_note=None):
+    """Return a copy of `base` with the given flag values applied."""
+    cfg = {'source': base.get('source'), 'marginThreshold': base['marginThreshold'],
+           'maxKld': base['maxKld'], 'maxConfidentFlipRate': base['maxConfidentFlipRate'],
+           'maxOutcomeRegressions': {'default': base['maxOutcomeRegressions']['default'],
+                                     'presets': dict(base['maxOutcomeRegressions']['presets'])},
+           'requireTemplateMatch': bool(base.get('requireTemplateMatch'))}
+    where = 'flag'
+    if max_kld is not None:
+        cfg['maxKld'] = _check_number(max_kld, '--max-kld', where, lo=0.0)
+    if max_confident_flip_rate is not None:
+        cfg['maxConfidentFlipRate'] = _check_number(max_confident_flip_rate,
+                                                    '--max-confident-flip-rate', where, lo=0.0, hi=1.0)
+    if max_outcome_regressions is not None:
+        cfg['maxOutcomeRegressions']['default'] = _check_number(
+            max_outcome_regressions, '--max-outcome-regressions', where, integer=True, lo=0)
+    if preset_regressions:
+        cfg['maxOutcomeRegressions']['presets'].update(preset_regressions)
+    if margin_threshold is not None:
+        cfg['marginThreshold'] = _check_number(margin_threshold, '--margin-threshold', where, lo=0.0)
+    if source_note:
+        cfg['source'] = source_note
+    return cfg
+
+
+def has_thresholds(cfg):
+    """True when at least one gate is set."""
+    return (cfg.get('maxKld') is not None or cfg.get('maxConfidentFlipRate') is not None
+            or cfg['maxOutcomeRegressions']['default'] is not None
+            or bool(cfg['maxOutcomeRegressions']['presets'])
+            or bool(cfg.get('requireTemplateMatch')))

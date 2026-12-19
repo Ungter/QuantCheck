@@ -2,8 +2,9 @@
 
 Runs the Python suite, the viewer tests and build, a small real CLI run
 (one preset, Q8_0 + Q3_K_M) with the expected exit codes 0 / 1 / 2,
-verify-receipt on the new and the committed receipt, and a provenance scan of
-docs/results/quant-check/**/*.json. Writes runs/accept/summary.json and prints
+verify-receipt on the new and the committed receipt, the TUI (headless replay of
+the committed demo with its recorded exit code, exit 2 without a TTY) and a
+provenance scan of docs/results/quant-check/**/*.json. Writes runs/accept/summary.json and prints
 a compact summary. Exit 0 when every check matches its expected exit code.
 
 Usage: python tools/qc_accept.py [--out runs/accept] [--skip-viewer] [--skip-gpu]
@@ -20,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PY = sys.executable
 NPM = 'npm.cmd' if os.name == 'nt' else 'npm'
+TUI_DEMO = 'docs/results/quant-check/tui/run-lfm3'
 PROVENANCE = {
     'sha256': ('sha256',),
     'llamaCommit': ('llamacommit', 'llama_commit', 'commit'),
@@ -43,6 +45,16 @@ def run_check(name, argv, expect, cwd=ROOT, tail=12):
     return {'name': name, 'cmd': ' '.join(str(a) for a in argv), 'cwd': str(Path(cwd).relative_to(ROOT)) or '.',
             'exit': code, 'expect': expect, 'ok': code == expect,
             'seconds': round(time.perf_counter() - t0, 1), 'tail': lines[-tail:]}
+
+
+def recorded_exit(run_dir):
+    """Exit code a recorded run ended with (last event of its events.jsonl; 2 without a verdict)."""
+    try:
+        lines = (Path(run_dir) / 'events.jsonl').read_text(encoding='utf-8').splitlines()
+        last = json.loads(lines[-1])
+    except (OSError, ValueError, IndexError):
+        return 2
+    return last.get('exitCode', 2) if last.get('type') == 'verdict' else 2
 
 
 def keys_of(obj, acc):
@@ -111,6 +123,9 @@ def main(argv=None):
         'verify-receipt', '--receipt', 'docs/results/quant-check/lfm3-cuda/receipt.json'], 0))
     checks.append(run_check('report: missing run dir (expect usage error)', qc + [
         'report', '--run', (out / 'does-not-exist').relative_to(ROOT).as_posix(), '--config', 'quantcheck.toml'], 2))
+    checks.append(run_check(f'tui: headless replay of {TUI_DEMO} (expect the recorded exit code)', qc + [
+        'tui', '--replay', TUI_DEMO, '--exit-on-done', '--headless'], recorded_exit(ROOT / TUI_DEMO)))
+    checks.append(run_check('tui: no TTY (expect usage error)', qc + ['tui', '--replay', TUI_DEMO], 2))
     prov = provenance_scan(ROOT / 'docs' / 'results' / 'quant-check')
     summary = {'format': 'quantcheck-accept/1', 'ok': all(c['ok'] for c in checks), 'checks': checks,
                'provenance': prov}

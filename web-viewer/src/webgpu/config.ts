@@ -10,6 +10,13 @@ export const SPACE_SHA = '3ad7ce876d3272d4b3496ad7dd06da5e7e334f2c'
 export const RUNTIME_PATH = 'dist/runtime/Lfm3ForCausalLM.js'
 export const RUNTIME_URL = `https://huggingface.co/spaces/${SPACE_ID}/resolve/${SPACE_SHA}/${RUNTIME_PATH}`
 
+/**
+ * sha256 of the bundle at that pin, measured on the first fetch (the resolve endpoint serves it as
+ * text/plain, so the demo fetches the source and imports it from a blob: URL). Empty until measured;
+ * once set, a different file fails closed.
+ */
+export const RUNTIME_SHA256 = 'c6bb4050173e157b172161306c73515472551512a76025cf123d29d45e515c55'
+
 /** Route A: the Space's GGUF WebGPU runtime, Q4_K_M (the repo default; QAD-Q4_0 via `file`). */
 export const ROUTE_A = {
   repo: 'LiquidAI/LFM3-1.7B-GGUF',

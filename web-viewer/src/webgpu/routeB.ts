@@ -43,7 +43,7 @@ function halfToFloat(bits: number): number {
   return HALF[0]!
 }
 
-/** logits tensor -> float32 rows [sequence, vocab]. */
+/** logits tensor -> a fresh float32 copy of the [sequence, vocab] rows. */
 export function toFloat32Logits(logits: { type?: string; data: ArrayLike<number>; dims: number[] }): {
   data: Float32Array
   rows: number
@@ -55,7 +55,6 @@ export function toFloat32Logits(logits: { type?: string; data: ArrayLike<number>
   const rows = logits.dims[1]!
   const vocab = logits.dims[2]!
   const data = logits.data
-  if (data instanceof Float32Array) return { data, rows, vocab }
   const out = new Float32Array(rows * vocab)
   if (logits.type === 'float16' || data instanceof Uint16Array) {
     for (let i = 0; i < out.length; i++) out[i] = halfToFloat(data[i]!)
@@ -67,18 +66,29 @@ export function toFloat32Logits(logits: { type?: string; data: ArrayLike<number>
 
 /**
  * Teacher-forced pass over prompt + continuation in ONE forward (the same shape as qc_logits
- * --mode force). Returns the logits rows for the continuation positions: row `promptLength - 1 + j`
- * predicts continuation token j.
+ * --mode force). The ONNX graph takes `attention_mask` as a required input, so ones are passed
+ * alongside `input_ids`. Returns the logits rows for the continuation positions: row
+ * `promptLength - 1 + j` predicts continuation token j.
  */
 export async function forwardTeacherForced(
   model: OnnxModel,
   inputIds: readonly number[],
   promptLength: number,
 ): Promise<{ logits: Float32Array; rows: number; vocab: number; firstRow: number; sequence: number }> {
-  const tf = (await import('@huggingface/transformers')) as unknown as { Tensor: new (type: string, data: unknown, dims: number[]) => unknown }
+  const tf = (await import('@huggingface/transformers')) as unknown as {
+    Tensor: new (type: string, data: unknown, dims: number[]) => unknown
+  }
   const ids = new tf.Tensor('int64', BigInt64Array.from(inputIds, (id) => BigInt(id)), [1, inputIds.length])
-  const output = await model({ input_ids: ids, use_cache: false })
+  const mask = new tf.Tensor('int64', new BigInt64Array(inputIds.length).fill(1n), [1, inputIds.length])
+  const output = (await model({ input_ids: ids, attention_mask: mask, use_cache: false })) as {
+    logits: { type?: string; data: ArrayLike<number>; dims: number[]; dispose?: () => void }
+    [key: string]: unknown
+  }
   const { data, rows, vocab } = toFloat32Logits(output.logits)
+  for (const tensor of Object.values(output)) {
+    const dispose = (tensor as { dispose?: () => void } | null)?.dispose
+    if (typeof dispose === 'function') dispose.call(tensor)
+  }
   const firstRow = promptLength - 1
   if (firstRow < 0 || rows < firstRow + 1) {
     throw new Error(`model returned ${rows} logits rows for a ${promptLength}-token prompt`)

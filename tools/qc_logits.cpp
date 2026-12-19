@@ -566,8 +566,10 @@ static std::string pos_line(int prompt_idx, int pos, llama_token token, bool hav
     return line;
 }
 
+// Write and flush, so a reader tailing --out sees every line as soon as it is
+// complete (quantcheck/engine.py streams the JSONL while qc_logits runs).
 static bool write_text(FILE * out, const std::string & text, std::string & err) {
-    if (fwrite(text.data(), 1, text.size(), out) != text.size()) {
+    if (fwrite(text.data(), 1, text.size(), out) != text.size() || fflush(out) != 0) {
         err = "failed to write output";
         return false;
     }
@@ -865,7 +867,7 @@ int main(int argc, char ** argv) {
                           ",\"device\":\"" + json_escape(device) +
                           "\",\"no_bos\":" + (no_bos ? "true" : "false") +
                           ",\"stop_eog\":" + (stop_eog ? "true" : "false") + "}\n";
-        if (fwrite(hdr.data(), 1, hdr.size(), out) != hdr.size()) return fail_out("failed to write header");
+        if (!write_text(out, hdr, err)) return fail_out("failed to write header");
     }
 
     llama_batch_ext * batch = llama_batch_ext_init(ctx);
@@ -1015,7 +1017,7 @@ int main(int argc, char ** argv) {
                 line += "]";
                 if (chat) line += ",\"text\":\"" + json_escape(formatted) + "\"";
                 line += "}\n";
-                if (fwrite(line.data(), 1, line.size(), out) != line.size()) return fail_out("failed to write output");
+                if (!write_text(out, line, err)) return fail_out(err);
             }
             for (int i = 0; i < n_ref; i++) {
                 const int bidx = n_prompt - 1 + i;
@@ -1037,7 +1039,7 @@ int main(int argc, char ** argv) {
     {
         std::string line = "{\"type\":\"end\",\"prompts\":" + std::to_string(specs.size()) +
                            ",\"positions\":" + std::to_string(total_positions) + "}\n";
-        if (fwrite(line.data(), 1, line.size(), out) != line.size()) return fail_out("failed to write end line");
+        if (!write_text(out, line, err)) return fail_out("failed to write end line");
     }
     if (fclose(out) != 0) {
         fprintf(stderr, "failed to close output %s\n", out_path.c_str());

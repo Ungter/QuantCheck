@@ -7,12 +7,20 @@ qc_logits (tools/qc_logits.cpp) emits one JSONL file:
   {"type":"end","prompts":P,"positions":N}
 Everything here is fail-closed: a missing line, a bad field, a header that
 disagrees with the request or a non-finite number raises EngineError.
+
+run(..., on_record=fn) streams: qc_logits flushes every line, the output file
+is tailed while the process runs and each line is validated and handed to
+`fn` as it arrives; the finished file is then parsed exactly as without
+streaming. run(..., cancel=event) terminates the process once the event is set.
 """
 import json
+import locale
 import math
 import os
 import re
 import subprocess
+import threading
+import time
 from pathlib import Path
 
 TOOL_VERSION = 'qc_logits/1'
@@ -37,6 +45,10 @@ REQUIRED_HEADER = ('tool', 'mode', 'model', 'k', 'chat', 'threads', 'threads_bat
 
 class EngineError(RuntimeError):
     """The binary failed or its output is not valid qc_logits JSONL."""
+
+
+class EngineCancelled(EngineError):
+    """A streaming run was cancelled; the qc_logits process was terminated."""
 
 
 def parse_threads(value):
@@ -93,17 +105,30 @@ def parse_jsonl(text, expect_mode=None, k=None):
         raw_lines.pop()
     if not raw_lines:
         raise EngineError('empty output')
-    objs = []
-    for i, line in enumerate(raw_lines):
-        try:
-            obj = json.loads(line)
-        except json.JSONDecodeError as exc:
-            raise EngineError(f'line {i + 1}: invalid JSON ({exc})') from None
-        if not isinstance(obj, dict) or 'type' not in obj:
-            raise EngineError(f'line {i + 1}: not a typed JSON object')
-        objs.append(obj)
-
+    objs = [_load_line(line, i + 1) for i, line in enumerate(raw_lines)]
     header = objs[0]
+    _check_header(header, expect_mode, k)
+    end = objs[-1]
+    n_prompts, n_positions = _check_end(end)
+    body = _Body(header)
+    for i, obj in enumerate(objs[1:-1], start=2):
+        body.feed(i, obj)
+    return body.finish(end, n_prompts, n_positions)
+
+
+def _load_line(line, i):
+    """One JSONL line -> typed JSON object (i = 1-based line number)."""
+    try:
+        obj = json.loads(line)
+    except json.JSONDecodeError as exc:
+        raise EngineError(f'line {i}: invalid JSON ({exc})') from None
+    if not isinstance(obj, dict) or 'type' not in obj:
+        raise EngineError(f'line {i}: not a typed JSON object')
+    return obj
+
+
+def _check_header(header, expect_mode=None, k=None):
+    """Validate the JSON header (first line). Fail closed."""
     if header.get('type') != 'header':
         raise EngineError('first line is not a header')
     for key in REQUIRED_HEADER:
@@ -128,16 +153,32 @@ def parse_jsonl(text, expect_mode=None, k=None):
         raise EngineError(f"header: backend {header['backend']!r} disagrees with n_gpu_layers "
                           f"{header['n_gpu_layers']}")
 
-    end = objs[-1]
+
+def _check_end(end):
+    """Validate the end marker (last line) -> (prompts, positions)."""
     if end.get('type') != 'end':
         raise EngineError('last line is not an end marker (truncated output?)')
-    n_prompts = _int(end.get('prompts'), 'end.prompts')
-    n_positions = _int(end.get('positions'), 'end.positions')
+    return _int(end.get('prompts'), 'end.prompts'), _int(end.get('positions'), 'end.positions')
 
-    prompts, positions, texts = [], [], {}
-    cur = None   # current prompt dict
-    force = header['mode'] == 'force'
-    for i, obj in enumerate(objs[1:-1], start=2):
+
+class _Body:
+    """Validation of the prompt / pos / gen_text lines between header and end.
+
+    parse_jsonl() feeds every body line after checking header and end; the
+    streaming path of run() feeds lines as qc_logits writes them. Both use the
+    same checks and messages."""
+
+    def __init__(self, header):
+        self.header = header
+        self.force = header['mode'] == 'force'
+        self.prompts, self.positions, self.texts = [], [], {}
+        self.cur = None     # current prompt dict
+        self.count = {}     # prompt index -> pos lines seen
+
+    def feed(self, i, obj):
+        """Validate body line `i` (1-based line number) -> its normalized record."""
+        header, prompts, positions, texts, cur, force = (
+            self.header, self.prompts, self.positions, self.texts, self.cur, self.force)
         kind = obj['type']
         if kind == 'prompt':
             for key in ('index', 'id', 'n_prompt', 'n_positions', 'prompt_ids', 'chat'):
@@ -158,7 +199,9 @@ def parse_jsonl(text, expect_mode=None, k=None):
                    'nPositions': npos, 'chat': bool(obj['chat']), 'steps': obj.get('steps'),
                    'text': obj.get('text')}
             prompts.append(cur)
-            continue
+            self.cur = cur
+            self.count[idx] = 0
+            return cur
         if kind == 'gen_text':
             if force:
                 raise EngineError(f'line {i}: gen_text line in force mode')
@@ -172,14 +215,14 @@ def parse_jsonl(text, expect_mode=None, k=None):
             if cur['index'] in texts:
                 raise EngineError(f'line {i}: duplicate gen_text line for prompt {cur["index"]}')
             ntok = _int(obj['tokens'], f'line {i} gen_text.tokens')
-            got = sum(1 for p in positions if p['prompt'] == cur['index'])
+            got = self.count[cur['index']]
             if ntok != got:
                 raise EngineError(f'line {i}: gen_text tokens {ntok} != {got} pos lines')
             if not isinstance(obj['text'], str):
                 raise EngineError(f'line {i}: gen_text.text is not a string')
             texts[cur['index']] = obj['text']
             cur['genTextTokens'] = ntok
-            continue
+            return {'prompt': cur['index'], 'tokens': ntok, 'text': obj['text']}
         if kind != 'pos':
             raise EngineError(f'line {i}: unknown line type {kind!r}')
         if cur is None:
@@ -191,7 +234,7 @@ def parse_jsonl(text, expect_mode=None, k=None):
                 raise EngineError(f'line {i}: pos line missing {key!r}')
         if _int(obj['prompt'], f'line {i} pos.prompt') != cur['index']:
             raise EngineError(f'line {i}: pos.prompt != current prompt index')
-        expect_pos = sum(1 for p in positions if p['prompt'] == cur['index'])
+        expect_pos = self.count[cur['index']]
         if _int(obj['pos'], f'line {i} pos.pos') != expect_pos:
             raise EngineError(f'line {i}: pos index {obj["pos"]} out of order (expected {expect_pos})')
         ids, lps = obj['topk_ids'], obj['topk_logprobs']
@@ -233,21 +276,26 @@ def parse_jsonl(text, expect_mode=None, k=None):
         elif 'ref_logprob' in obj or 'ref_rank' in obj:
             raise EngineError(f'line {i}: gen mode pos line carries ref fields')
         positions.append(pos)
+        self.count[cur['index']] += 1
+        return pos
 
-    if len(prompts) != n_prompts:
-        raise EngineError(f'end says {n_prompts} prompts, found {len(prompts)}')
-    if len(positions) != n_positions:
-        raise EngineError(f'end says {n_positions} positions, found {len(positions)}')
-    for p in prompts:
-        got = sum(1 for x in positions if x['prompt'] == p['index'])
-        if got != p['nPositions']:
-            raise EngineError(f"prompt {p['index']}: {got} positions, expected {p['nPositions']}")
-        if p.get('genTextTokens') is not None and p['genTextTokens'] != got:
-            raise EngineError(f"prompt {p['index']}: gen_text tokens {p['genTextTokens']} != {got} positions")
-        if p.get('steps') is not None and got > p['steps']:
-            raise EngineError(f"prompt {p['index']}: {got} positions > steps {p['steps']}")
-    return {'header': header, 'prompts': prompts, 'positions': positions, 'end': end,
-            'texts': texts}
+    def finish(self, end, n_prompts, n_positions):
+        """Cross-check the end marker counts against the body -> the parse result."""
+        prompts, positions = self.prompts, self.positions
+        if len(prompts) != n_prompts:
+            raise EngineError(f'end says {n_prompts} prompts, found {len(prompts)}')
+        if len(positions) != n_positions:
+            raise EngineError(f'end says {n_positions} positions, found {len(positions)}')
+        for p in prompts:
+            got = self.count[p['index']]
+            if got != p['nPositions']:
+                raise EngineError(f"prompt {p['index']}: {got} positions, expected {p['nPositions']}")
+            if p.get('genTextTokens') is not None and p['genTextTokens'] != got:
+                raise EngineError(f"prompt {p['index']}: gen_text tokens {p['genTextTokens']} != {got} positions")
+            if p.get('steps') is not None and got > p['steps']:
+                raise EngineError(f"prompt {p['index']}: {got} positions > steps {p['steps']}")
+        return {'header': self.header, 'prompts': prompts, 'positions': positions, 'end': end,
+                'texts': self.texts}
 
 
 def check_stderr_header(stderr, header):
@@ -267,8 +315,16 @@ def check_stderr_header(stderr, header):
 
 def run(binary, mode, model, prompts_path, out_path, *, k=DEFAULT_K, steps=None, chat=False,
         threads=None, ngl=None, timeout=None, cwd=None, check_header=True,
-         no_bos=False, stop_eog=False):
-    """Run qc_logits and return its parsed output. Raises EngineError on any failure."""
+         no_bos=False, stop_eog=False, on_record=None, cancel=None):
+    """Run qc_logits and return its parsed output. Raises EngineError on any failure.
+
+    With `on_record` or `cancel` the run streams (see _run_streaming): every
+    line is validated as qc_logits writes it and passed to `on_record(record)`,
+    a flat dict with 'type' ('header'|'prompt'|'pos'|'gen_text'|'end'), 'line'
+    (1-based) and the normalized fields of the parse result (header and end
+    as written). `cancel` is a threading.Event-like object; once set the
+    process is terminated and EngineCancelled raised. The finished file is
+    then parsed and checked exactly as without streaming."""
     if mode not in MODES:
         raise ValueError(f'mode must be one of {MODES}')
     if k < 1:
@@ -288,16 +344,30 @@ def run(binary, mode, model, prompts_path, out_path, *, k=DEFAULT_K, steps=None,
         cmd += ['--no-bos']
     if stop_eog:
         cmd += ['--stop-eog']
-    try:
-        res = subprocess.run(cmd, capture_output=True, text=True, env=build_env(threads, ngl),
-                             timeout=timeout, cwd=cwd)
-    except OSError as exc:
-        raise EngineError(f'cannot run {binary}: {exc}') from None
-    if res.returncode != 0:
-        detail = (res.stderr or '').strip() or (res.stdout or '').strip()
-        raise EngineError(f'qc_logits exited {res.returncode}: {detail}')
+    request = {'chat': chat, 'no_bos': no_bos, 'stop_eog': stop_eog, 'threads': threads, 'ngl': ngl}
+    if on_record is None and cancel is None:
+        try:
+            res = subprocess.run(cmd, capture_output=True, text=True, env=build_env(threads, ngl),
+                                 timeout=timeout, cwd=cwd)
+        except OSError as exc:
+            raise EngineError(f'cannot run {binary}: {exc}') from None
+        if res.returncode != 0:
+            detail = (res.stderr or '').strip() or (res.stdout or '').strip()
+            raise EngineError(f'qc_logits exited {res.returncode}: {detail}')
+        stderr = res.stderr
+    else:
+        stderr = _run_streaming(cmd, binary, build_env(threads, ngl), cwd, out_path, timeout,
+                                _Stream(mode, k, request, on_record), cancel)
     parsed = parse_jsonl(Path(out_path).read_text(encoding='utf-8'), expect_mode=mode, k=k)
     hdr = parsed['header']
+    _check_request(hdr, **request)
+    if check_header:
+        parsed['stderr'] = check_stderr_header(stderr, hdr)
+    return parsed
+
+
+def _check_request(hdr, *, chat, no_bos, stop_eog, threads, ngl):
+    """Fail closed unless the JSON header echoes the requested configuration."""
     if bool(hdr['chat']) != bool(chat):
         raise EngineError(f"header chat={hdr['chat']} != requested {bool(chat)}")
     if bool(hdr.get('no_bos', False)) != bool(no_bos):
@@ -313,9 +383,177 @@ def run(binary, mode, model, prompts_path, out_path, *, k=DEFAULT_K, steps=None,
         want_backend = 'CPU' if want_ngl == 0 else hdr['backend']
         if hdr['backend'] != want_backend:
             raise EngineError(f"header backend={hdr['backend']} != requested {want_backend}")
-    if check_header:
-        parsed['stderr'] = check_stderr_header(res.stderr, hdr)
-    return parsed
+
+
+# ----------------------------------------------------------------- streaming
+
+STREAM_POLL = 0.02   # seconds between reads of the growing output file
+
+
+class _Stream:
+    """Validates output lines one by one as they arrive and forwards them."""
+
+    def __init__(self, mode, k, request, on_record):
+        self.mode, self.k, self.request, self.on_record = mode, k, request, on_record
+        self.n = 0
+        self.body = None
+        self.ended = False
+        self.blank = None   # first pending blank line (parse_jsonl ignores trailing blanks)
+
+    def _emit(self, record):
+        if self.on_record is not None:
+            self.on_record(record)
+
+    def line(self, raw):
+        self.n += 1
+        i = self.n
+        try:
+            text = raw.decode('utf-8')
+        except UnicodeDecodeError as exc:
+            raise EngineError(f'line {i}: not UTF-8 ({exc})') from None
+        if text == '':
+            if self.blank is None:
+                self.blank = i
+            return
+        if self.blank is not None:
+            _load_line('', self.blank)          # raises: blank line inside the output
+        obj = _load_line(text, i)
+        if self.body is None:
+            _check_header(obj, self.mode, self.k)
+            _check_request(obj, **self.request)
+            self.body = _Body(obj)
+            self._emit(dict(obj, line=i))
+            return
+        if self.ended:
+            raise EngineError(f'line {i}: line after the end marker')
+        if obj['type'] == 'end':
+            n_prompts, n_positions = _check_end(obj)
+            self.body.finish(obj, n_prompts, n_positions)
+            self.ended = True
+            self._emit(dict(obj, line=i))
+            return
+        rec = self.body.feed(i, obj)
+        self._emit(dict(rec, type=obj['type'], line=i))
+
+
+class _Tail:
+    """Complete lines appended to a file that another process is writing."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+        self.f = None
+        self.buf = b''
+
+    def lines(self, final=False):
+        if self.f is None:
+            try:
+                self.f = open(self.path, 'rb')
+            except FileNotFoundError:
+                return []
+            except OSError as exc:
+                raise EngineError(f'cannot read {self.path}: {exc}') from None
+        self.buf += self.f.read()
+        parts = self.buf.split(b'\n')
+        self.buf = parts.pop()
+        if final and self.buf:
+            parts.append(self.buf)
+            self.buf = b''
+        return parts
+
+    def close(self):
+        if self.f is not None:
+            self.f.close()
+
+
+def _drain(pipe, sink):
+    try:
+        for chunk in iter(lambda: pipe.read(65536), b''):
+            sink.append(chunk)
+    except (OSError, ValueError):
+        pass
+
+
+def _terminate(proc):
+    if proc.poll() is not None:
+        return
+    try:
+        proc.terminate()
+        proc.wait(timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        try:
+            proc.kill()
+            proc.wait(timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+
+def _decode(chunks):
+    text = b''.join(chunks).decode(locale.getpreferredencoding(False), errors='replace')
+    return text.replace('\r\n', '\n')
+
+
+def _cancelled(cancel):
+    if cancel is not None and cancel.is_set():
+        raise EngineCancelled('qc_logits cancelled')
+
+
+def _run_streaming(cmd, binary, env, cwd, out_path, timeout, stream, cancel):
+    """Popen qc_logits, tail --out while it runs, feed each complete line to `stream`.
+
+    Any error (bad line, callback exception, cancel, timeout) terminates the
+    process. A non-zero exit raises EngineError before the rest of the file
+    is read. -> the process stderr."""
+    _cancelled(cancel)
+    out_path = Path(out_path)
+    try:
+        out_path.unlink()          # never tail a stale file from an earlier run
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        raise EngineError(f'cannot remove stale output {out_path}: {exc}') from None
+    try:
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, env=env, cwd=cwd)
+    except OSError as exc:
+        raise EngineError(f'cannot run {binary}: {exc}') from None
+    out_chunks, err_chunks = [], []
+    drains = [threading.Thread(target=_drain, args=(proc.stdout, out_chunks), daemon=True),
+              threading.Thread(target=_drain, args=(proc.stderr, err_chunks), daemon=True)]
+    for t in drains:
+        t.start()
+    tail = _Tail(out_path)
+    deadline = None if timeout is None else time.monotonic() + timeout
+    try:
+        while proc.poll() is None:
+            _cancelled(cancel)
+            for raw in tail.lines():
+                stream.line(raw)
+                _cancelled(cancel)
+            if deadline is not None and time.monotonic() > deadline:
+                raise EngineError(f'qc_logits timed out after {timeout} s')
+            time.sleep(STREAM_POLL)
+        _cancelled(cancel)
+        for t in drains:
+            t.join(timeout=10)
+        stderr = _decode(err_chunks)
+        if proc.returncode != 0:
+            detail = stderr.strip() or _decode(out_chunks).strip()
+            raise EngineError(f'qc_logits exited {proc.returncode}: {detail}')
+        for raw in tail.lines(final=True):
+            stream.line(raw)
+    except BaseException:
+        _terminate(proc)
+        raise
+    finally:
+        tail.close()
+        for t in drains:
+            t.join(timeout=10)
+        for pipe in (proc.stdout, proc.stderr):
+            try:
+                pipe.close()
+            except OSError:
+                pass
+    return stderr
 
 
 def positions_to_arrays(parsed):

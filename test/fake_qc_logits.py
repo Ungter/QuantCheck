@@ -16,6 +16,8 @@ Behaviour knobs (environment):
                       (default 0): simulates thread/backend rounding
   FAKE_QC_GEN_NOISE   logit jitter applied only in gen mode (default 0): simulates
                       incremental (gen) vs batched (force) rounding
+  FAKE_QC_STREAM_DELAY  seconds to sleep after each flushed output line (default 0:
+                      write the file in one go); simulates qc_logits streaming
   FAKE_QC_FAULT       comma list of injected faults, see FAULTS
 """
 import hashlib
@@ -25,6 +27,7 @@ import os
 import random
 import re
 import sys
+import time
 
 DEFAULT_VOCAB = 64
 DEFAULT_NOISE = 0.6
@@ -47,6 +50,7 @@ FAULTS = {
     'wrong_pos_order',    # pos lines out of order
     'stale_header',       # omit no_bos/stop_eog from the JSON header
     'missing_gen_text',   # omit the gen_text lines
+    'crash_mid',          # write half of the lines and part of the next one, then exit 3
 }
 
 
@@ -181,6 +185,13 @@ def render(argv, env):
         if amount <= 0.0:
             return None
         return (amount, f'{threads}-{ngl}' + ('-gen' if mode_name == 'gen' else ''))
+    raw_delay = env.get('FAKE_QC_STREAM_DELAY', '0')
+    try:
+        delay = float(raw_delay)
+    except ValueError:
+        return 1, f"invalid FAKE_QC_STREAM_DELAY='{raw_delay}': expected a number\n"
+    if not (math.isfinite(delay) and delay >= 0.0):
+        return 1, f"invalid FAKE_QC_STREAM_DELAY='{raw_delay}': expected a number >= 0\n"
     eog_step = env.get('FAKE_QC_EOG_STEP')
     eog_id = env.get('FAKE_QC_EOG_ID', '0')
     if eog_step is not None and not re.fullmatch(r'[0-9]+', eog_step):
@@ -321,9 +332,25 @@ def render(argv, env):
             total += 1
     if 'truncate' not in faults:
         lines.append(_dumps({'type': 'end', 'prompts': len(entries), 'positions': total}))
+    err_text = '\n'.join(err) + '\n' if err else ''
+    crash = 'crash_mid' in faults
+    if delay == 0.0 and not crash:
+        with open(out_path, 'w', encoding='utf-8') as f:
+            f.write('\n'.join(lines) + '\n')
+        return (1 if 'exit1' in faults else 0), err_text
+    keep = lines[:max(1, len(lines) // 2)] if crash else lines
     with open(out_path, 'w', encoding='utf-8') as f:
-        f.write('\n'.join(lines) + '\n')
-    return (1 if 'exit1' in faults else 0), ('\n'.join(err) + '\n' if err else '')
+        for line in keep:
+            f.write(line + '\n')
+            f.flush()
+            if delay:
+                time.sleep(delay)
+        if crash:
+            f.write(lines[len(keep)][:12])   # torn line, no newline
+            f.flush()
+    if crash:
+        return 3, err_text + 'fake: crashed mid-stream\n'
+    return (1 if 'exit1' in faults else 0), err_text
 
 
 def main(argv):

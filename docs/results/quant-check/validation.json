@@ -1,0 +1,964 @@
+{
+ "format": "quantcheck-validation/1",
+ "createdUtc": "2026-12-19T15:34:23Z",
+ "host": {
+  "os": "Windows-11-10.0.26300-SP0",
+  "machine": "AMD64",
+  "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+  "python": "3.12.2",
+  "gpu": "NVIDIA GeForce RTX 3080 Ti",
+  "driver": "621.40"
+ },
+ "model": {
+  "name": "LiquidAI/LFM3-1.7B",
+  "repo": "LiquidAI/LFM3-1.7B-GGUF",
+  "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2"
+ },
+ "provenance": {
+  "weights": {
+   "BF16": {
+    "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-BF16.gguf",
+    "sha256": "39158a79f56edb85e0c4252ce6447b8d7883ef82ffedd02f0cda7c84da5e9f68",
+    "bytes": 3466626336
+   },
+   "Q3_K_M": {
+    "path": "cache/gguf/LFM3-1.7B-Q3_K_M.gguf",
+    "sha256": "8473d37e24b5eb303687da902fbdaacf829e49978009b7d19a3257c21edf0c7d",
+    "bytes": 914905056
+   },
+   "Q4_K_M": {
+    "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q4_K_M.gguf",
+    "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+    "bytes": 1099627808
+   },
+   "Q5_K_M": {
+    "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q5_K_M.gguf",
+    "sha256": "41e51fb0be5f472d323055f2734d986d5a2429570973508fa6322f3f07f6d7f3",
+    "bytes": 1258663200
+   },
+   "Q6_K": {
+    "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q6_K.gguf",
+    "sha256": "54e1bd947c77167823d45bf495f1c3e2d226ca7fb242f83cfa141ee3a6ab55c6",
+    "bytes": 1427638304
+   },
+   "Q8_0": {
+    "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q8_0.gguf",
+    "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
+    "bytes": 1846238496
+   }
+  },
+  "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+  "buildFlags": {
+   "CMAKE_CUDA_ARCHITECTURES": "86",
+   "CMAKE_GENERATOR": "Visual Studio 17 2022",
+   "GGML_CUDA": "ON"
+  },
+  "backend": "CUDA (n_gpu_layers=99) and CPU (n_gpu_layers=0)",
+  "threads": 8,
+  "gpu": "NVIDIA GeForce RTX 3080 Ti",
+  "driver": "621.40",
+  "promptsFile": "tools/lfm3_prompts.json",
+  "promptsSha256": "c28177565c9ee1016422e2341afd3fd2f4ed331adf80b77cdc26790ddb89df05",
+  "thresholdsFile": "quantcheck.toml",
+  "thresholdsSha256": "06fe3d3e71c4ed483ef01d6917acc1337a1d05f2700bcf1cae83afd0f3164709",
+  "binary": {
+   "path": "build/bin/qc_logits.exe",
+   "sha256": "8f54ca5f5d31c8e01ddf1f7d9d8c4420d21f7fac2057974d768096db01c0637f"
+  },
+  "noiseFloorFile": "runs/quant-check/validation/noise-floor.json"
+ },
+ "checks": {
+  "refVsRef": true,
+  "noiseFloor": true,
+  "plantedCaught": true,
+  "kldAgreement": true,
+  "speedWithinMinutes": true
+ },
+ "passed": true,
+ "steps": {
+  "refVsRef": {
+   "ok": true,
+   "positions": 1024,
+   "k": 32,
+   "flips": {
+    "total": 0,
+    "confident": 0,
+    "nearTie": 0
+   },
+   "kld": {
+    "mean": 0.0,
+    "max": 0.0
+   },
+   "top1Agreement": {
+    "agree": 1024,
+    "total": 1024,
+    "rate": 1.0
+   },
+   "refpack": {
+    "dir": "runs/quant-check/validation/refpack-bf16",
+    "referenceLogits": "force",
+    "dataSha256": "ded423372009b7f95a1a81ab835cc590a731ac6209e7ca45f03930941f7b77af",
+    "promptsSha256": "1e4ecb63c8bee390a18c1f082933c9d59ff279c63dfe174b001ff68ff8f3ec5a",
+    "positions": 1024
+   },
+   "engine": {
+    "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+    "buildFlags": {
+     "CMAKE_CUDA_ARCHITECTURES": "86",
+     "CMAKE_GENERATOR": "Visual Studio 17 2022",
+     "GGML_CUDA": "ON"
+    },
+    "tool": {
+     "name": "qc_logits/1",
+     "mode": "gen"
+    },
+    "backend": "CUDA",
+    "n_gpu_layers": 99,
+    "threads": 8,
+    "threadsBatch": 8,
+    "device": "NVIDIA GeForce RTX 3080 Ti",
+    "gpu": "NVIDIA GeForce RTX 3080 Ti",
+    "driver": "621.40"
+   }
+  },
+  "noiseFloor": {
+   "format": "quantcheck-noise/1",
+   "createdUtc": "2026-12-19T15:35:49Z",
+   "model": {
+    "path": "G:/larplens/cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-BF16.gguf",
+    "sha256": "39158a79f56edb85e0c4252ce6447b8d7883ef82ffedd02f0cda7c84da5e9f68",
+    "bytes": 3466626336,
+    "role": "reference"
+   },
+   "workload": {
+    "promptsFile": "G:/larplens/tools/lfm3_prompts.json",
+    "promptsSha256": "1e4ecb63c8bee390a18c1f082933c9d59ff279c63dfe174b001ff68ff8f3ec5a",
+    "promptCount": 16,
+    "steps": 64,
+    "chat": false,
+    "k": 32,
+    "positions": 1024,
+    "promptLabels": [
+     "p0",
+     "p1",
+     "p2",
+     "p3",
+     "p4",
+     "p5",
+     "p6",
+     "p7",
+     "p8",
+     "p9",
+     "p10",
+     "p11",
+     "p12",
+     "p13",
+     "p14",
+     "p15"
+    ],
+    "referenceLogits": "force"
+   },
+   "base": {
+    "backend": "cuda",
+    "threads": 8,
+    "ngl": 99
+   },
+   "engine": {
+    "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+    "buildFlags": {
+     "CMAKE_CUDA_ARCHITECTURES": "86",
+     "CMAKE_GENERATOR": "Visual Studio 17 2022",
+     "GGML_CUDA": "ON"
+    },
+    "tool": {
+     "name": "qc_logits/1",
+     "mode": "gen"
+    },
+    "backend": "CUDA",
+    "n_gpu_layers": 99,
+    "threads": 8,
+    "threadsBatch": 8,
+    "device": "NVIDIA GeForce RTX 3080 Ti",
+    "gpu": "NVIDIA GeForce RTX 3080 Ti",
+    "driver": "621.40"
+   },
+   "selfCheck": {
+    "label": "cuda-t8",
+    "mode": "force",
+    "backend": "cuda",
+    "threads": 8,
+    "ngl": 99,
+    "positions": 1024,
+    "kld": {
+     "mean": 0.0,
+     "max": 0.0
+    },
+    "top1Agreement": {
+     "agree": 1024,
+     "total": 1024,
+     "rate": 1.0
+    },
+    "flips": {
+     "total": 0,
+     "nearTie": 0,
+     "confident": 0,
+     "maxRefMargin": 0.0
+    },
+    "identical": true
+   },
+   "configs": [
+    {
+     "label": "gen-vs-force",
+     "mode": "gen",
+     "backend": "cuda",
+     "threads": 8,
+     "ngl": 99,
+     "positions": 1024,
+     "kld": {
+      "mean": 5.063035165919415e-05,
+      "max": 0.015562704667357357
+     },
+     "top1Agreement": {
+      "agree": 1020,
+      "total": 1024,
+      "rate": 0.99609375
+     },
+     "flips": {
+      "total": 4,
+      "nearTie": 4,
+      "confident": 0,
+      "maxRefMargin": 0.01528358459
+     }
+    },
+    {
+     "label": "cpu-t4",
+     "mode": "force",
+     "backend": "cpu",
+     "threads": 4,
+     "ngl": 0,
+     "positions": 1024,
+     "kld": {
+      "mean": 4.3652322654515175e-05,
+      "max": 0.003576564742758314
+     },
+     "top1Agreement": {
+      "agree": 1021,
+      "total": 1024,
+      "rate": 0.9970703125
+     },
+     "flips": {
+      "total": 3,
+      "nearTie": 3,
+      "confident": 0,
+      "maxRefMargin": 0.01528358459
+     }
+    },
+    {
+     "label": "cpu-t8",
+     "mode": "force",
+     "backend": "cpu",
+     "threads": 8,
+     "ngl": 0,
+     "positions": 1024,
+     "kld": {
+      "mean": 4.3652322654515175e-05,
+      "max": 0.003576564742758314
+     },
+     "top1Agreement": {
+      "agree": 1021,
+      "total": 1024,
+      "rate": 0.9970703125
+     },
+     "flips": {
+      "total": 3,
+      "nearTie": 3,
+      "confident": 0,
+      "maxRefMargin": 0.01528358459
+     }
+    },
+    {
+     "label": "cpu-t16",
+     "mode": "force",
+     "backend": "cpu",
+     "threads": 16,
+     "ngl": 0,
+     "positions": 1024,
+     "kld": {
+      "mean": 4.3652322654515175e-05,
+      "max": 0.003576564742758314
+     },
+     "top1Agreement": {
+      "agree": 1021,
+      "total": 1024,
+      "rate": 0.9970703125
+     },
+     "flips": {
+      "total": 3,
+      "nearTie": 3,
+      "confident": 0,
+      "maxRefMargin": 0.01528358459
+     }
+    },
+    {
+     "label": "cpu-t24",
+     "mode": "force",
+     "backend": "cpu",
+     "threads": 24,
+     "ngl": 0,
+     "positions": 1024,
+     "kld": {
+      "mean": 4.3652322654515175e-05,
+      "max": 0.003576564742758314
+     },
+     "top1Agreement": {
+      "agree": 1021,
+      "total": 1024,
+      "rate": 0.9970703125
+     },
+     "flips": {
+      "total": 3,
+      "nearTie": 3,
+      "confident": 0,
+      "maxRefMargin": 0.01528358459
+     }
+    },
+    {
+     "label": "cuda-t8",
+     "mode": "force",
+     "backend": "cuda",
+     "threads": 8,
+     "ngl": 99,
+     "positions": 1024,
+     "kld": {
+      "mean": 0.0,
+      "max": 0.0
+     },
+     "top1Agreement": {
+      "agree": 1024,
+      "total": 1024,
+      "rate": 1.0
+     },
+     "flips": {
+      "total": 0,
+      "nearTie": 0,
+      "confident": 0,
+      "maxRefMargin": 0.0
+     }
+    }
+   ],
+   "floor": {
+    "kldMeanMax": 5.063035165919415e-05,
+    "kldMaxMax": 0.015562704667357357,
+    "flipMaxMargin": 0.01528358459,
+    "confidentFlipRateMax": 0.0,
+    "marginThreshold": 0.6931471805599453,
+    "threads": [
+     4,
+     8,
+     16,
+     24
+    ],
+    "backends": [
+     "cpu",
+     "cuda"
+    ]
+   }
+  },
+  "planted": {
+   "cases": [
+    {
+     "name": "q2k",
+     "description": "Q2_K made from BF16 with llama-quantize (much worse quant)",
+     "command": "'C:\\Python312\\python.exe' -m quantcheck run --reference cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-BF16.gguf --quant Q2_K=runs/quant-check/validation/planted/LFM3-1.7B-Q2_K.gguf --out runs/quant-check/validation/planted-q2k --noise-floor runs/quant-check/validation/noise-floor.json --prompts tools/lfm3_prompts.json --workloads workloads/qa-exact.jsonl workloads/json-extract.jsonl workloads/tool-calls.jsonl --k 32 --steps 64 --gen-k 8 --backend cuda --threads 8 --config quantcheck.toml",
+     "exitCode": 1,
+     "wallSeconds": 99.5,
+     "verdict": {
+      "passed": false,
+      "smallestQuant": null,
+      "failures": [
+       {
+        "quant": "Q2_K",
+        "metric": "kld_above_floor",
+        "value": 0.5427565954254434,
+        "threshold": 0.02
+       },
+       {
+        "quant": "Q2_K",
+        "metric": "confident_flip_rate_above_floor",
+        "value": 0.1748046875,
+        "threshold": 0.005
+       },
+       {
+        "quant": "Q2_K",
+        "metric": "outcome_regressions",
+        "preset": "qa-exact",
+        "value": 53,
+        "threshold": 8
+       },
+       {
+        "quant": "Q2_K",
+        "metric": "outcome_regressions",
+        "preset": "json-extract",
+        "value": 53,
+        "threshold": 0
+       },
+       {
+        "quant": "Q2_K",
+        "metric": "outcome_regressions",
+        "preset": "tool-calls",
+        "value": 15,
+        "threshold": 0
+       }
+      ]
+     },
+     "fidelity": {
+      "Q2_K": {
+       "kldMean": 0.5428072257771026,
+       "kldMeanAboveFloor": 0.5427565954254434,
+       "confidentFlips": 179,
+       "confidentFlipRate": 0.1748046875,
+       "flipsAboveFloor": 179,
+       "chatTemplate": {
+        "sha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+        "referenceSha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+        "matches": true
+       }
+      }
+     },
+     "outcomes": {
+      "qa-exact": {
+       "Q2_K": {
+        "cases": 61,
+        "unchangedPass": 8,
+        "regression": 53
+       }
+      },
+      "json-extract": {
+       "Q2_K": {
+        "cases": 53,
+        "unchangedPass": 0,
+        "regression": 53
+       }
+      },
+      "tool-calls": {
+       "Q2_K": {
+        "cases": 55,
+        "unchangedPass": 40,
+        "regression": 15
+       }
+      }
+     },
+     "report": "runs/quant-check/validation/planted-q2k/report.json",
+     "caught": true,
+     "model": {
+      "path": "runs/quant-check/validation/planted/LFM3-1.7B-Q2_K.gguf",
+      "sha256": "8a9c6cb5f6787a0dd22965846ba01aa75b7b59f86194694482c91d099a5a251c",
+      "bytes": 750160096,
+      "quantizeCommand": "'G:\\larplens\\build\\bin\\llama-quantize.exe' 'G:\\larplens\\cache\\gguf\\models--LiquidAI--LFM3-1.7B-GGUF\\snapshots\\cd0c74c575b5c416f3011b5b4c298077f26ca8c2\\LFM3-1.7B-BF16.gguf' 'G:\\larplens\\runs\\quant-check\\validation\\planted\\LFM3-1.7B-Q2_K.gguf' Q2_K 8"
+     }
+    },
+    {
+     "name": "q8-perturbed",
+     "description": "Q8_0 copy with tensor blk.16.ffn_down.weight perturbed (int8 signs flipped)",
+     "command": "'C:\\Python312\\python.exe' -m quantcheck run --reference cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-BF16.gguf --quant Q8_0-perturbed=runs/quant-check/validation/planted/LFM3-1.7B-Q8_0-perturbed.gguf --out runs/quant-check/validation/planted-perturbed --noise-floor runs/quant-check/validation/noise-floor.json --prompts tools/lfm3_prompts.json --workloads workloads/qa-exact.jsonl workloads/json-extract.jsonl workloads/tool-calls.jsonl --k 32 --steps 64 --gen-k 8 --backend cuda --threads 8 --config quantcheck.toml",
+     "exitCode": 1,
+     "wallSeconds": 101.4,
+     "verdict": {
+      "passed": false,
+      "smallestQuant": null,
+      "failures": [
+       {
+        "quant": "Q8_0-perturbed",
+        "metric": "kld_above_floor",
+        "value": 0.3159939962710119,
+        "threshold": 0.02
+       },
+       {
+        "quant": "Q8_0-perturbed",
+        "metric": "confident_flip_rate_above_floor",
+        "value": 0.0966796875,
+        "threshold": 0.005
+       },
+       {
+        "quant": "Q8_0-perturbed",
+        "metric": "outcome_regressions",
+        "preset": "qa-exact",
+        "value": 31,
+        "threshold": 8
+       },
+       {
+        "quant": "Q8_0-perturbed",
+        "metric": "outcome_regressions",
+        "preset": "json-extract",
+        "value": 16,
+        "threshold": 0
+       },
+       {
+        "quant": "Q8_0-perturbed",
+        "metric": "outcome_regressions",
+        "preset": "tool-calls",
+        "value": 43,
+        "threshold": 0
+       }
+      ]
+     },
+     "fidelity": {
+      "Q8_0-perturbed": {
+       "kldMean": 0.3160446266226711,
+       "kldMeanAboveFloor": 0.3159939962710119,
+       "confidentFlips": 99,
+       "confidentFlipRate": 0.0966796875,
+       "flipsAboveFloor": 99,
+       "chatTemplate": {
+        "sha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+        "referenceSha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+        "matches": true
+       }
+      }
+     },
+     "outcomes": {
+      "qa-exact": {
+       "Q8_0-perturbed": {
+        "cases": 61,
+        "unchangedPass": 30,
+        "regression": 31
+       }
+      },
+      "json-extract": {
+       "Q8_0-perturbed": {
+        "cases": 53,
+        "unchangedPass": 37,
+        "regression": 16
+       }
+      },
+      "tool-calls": {
+       "Q8_0-perturbed": {
+        "cases": 55,
+        "unchangedPass": 12,
+        "regression": 43
+       }
+      }
+     },
+     "report": "runs/quant-check/validation/planted-perturbed/report.json",
+     "caught": true,
+     "model": {
+      "path": "runs/quant-check/validation/planted/LFM3-1.7B-Q8_0-perturbed.gguf",
+      "sha256": "93b56fd8205a8df4d08460411ed6ed41396b36887621865c0cc8d92121d5cb47",
+      "bytes": 1846238464,
+      "perturbedTensor": "blk.16.ffn_down.weight",
+      "source": {
+       "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q8_0.gguf",
+       "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6"
+      }
+     }
+    },
+    {
+     "name": "wrong-template",
+     "description": "Q8_0 copy with a wrong chat_template (no <think> prefill, no tools block)",
+     "command": "'C:\\Python312\\python.exe' -m quantcheck run --reference cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-BF16.gguf --quant Q8_0-wrongtemplate=runs/quant-check/validation/planted/LFM3-1.7B-Q8_0-wrongtemplate.gguf --out runs/quant-check/validation/planted-wrongtemplate --noise-floor runs/quant-check/validation/noise-floor.json --chat --prompts tools/lfm3_prompts.json --workloads workloads/qa-exact.jsonl workloads/json-extract.jsonl workloads/tool-calls.jsonl --k 32 --steps 64 --gen-k 8 --backend cuda --threads 8 --config quantcheck.toml",
+     "exitCode": 1,
+     "wallSeconds": 86.4,
+     "verdict": {
+      "passed": false,
+      "smallestQuant": null,
+      "failures": [
+       {
+        "quant": "Q8_0-wrongtemplate",
+        "metric": "chat_template_mismatch",
+        "value": "ec8ad4a7b267aad3",
+        "threshold": "f45005c50cd2a973"
+       }
+      ]
+     },
+     "fidelity": {
+      "Q8_0-wrongtemplate": {
+       "kldMean": 0.0009450428589559747,
+       "kldMeanAboveFloor": 0.0008944125072967806,
+       "confidentFlips": 0,
+       "confidentFlipRate": 0.0,
+       "flipsAboveFloor": 0,
+       "chatTemplate": {
+        "sha256": "ec8ad4a7b267aad39ad16574068f5e7e944476b32f5d997a0213c4946e1fe368",
+        "referenceSha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+        "matches": false
+       }
+      }
+     },
+     "outcomes": {
+      "qa-exact": {
+       "Q8_0-wrongtemplate": {
+        "cases": 61,
+        "unchangedPass": 58,
+        "regression": 3
+       }
+      },
+      "json-extract": {
+       "Q8_0-wrongtemplate": {
+        "cases": 53,
+        "unchangedPass": 53,
+        "regression": 0
+       }
+      },
+      "tool-calls": {
+       "Q8_0-wrongtemplate": {
+        "cases": 55,
+        "unchangedPass": 55,
+        "regression": 0
+       }
+      }
+     },
+     "report": "runs/quant-check/validation/planted-wrongtemplate/report.json",
+     "caught": true,
+     "model": {
+      "path": "runs/quant-check/validation/planted/LFM3-1.7B-Q8_0-wrongtemplate.gguf",
+      "sha256": "607cc103a510be2beadd13c795559566f25fac35693bde6dd89ccd453ccdd2bf",
+      "bytes": 1846226432,
+      "wrongTemplate": "{%- for m in messages -%}{{- m.content -}}\n{%- endfor -%}{%- if add_generation_prompt -%}Answer:{%- endif -%}",
+      "source": {
+       "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q8_0.gguf",
+       "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6"
+      }
+     }
+    },
+    {
+     "name": "wrong-model",
+     "description": "wrong reference model: reference pack built from Q3_K_M, Q8_0 scored against it",
+     "command": "'C:\\Python312\\python.exe' -m quantcheck run --reference cache/gguf/LFM3-1.7B-Q3_K_M.gguf --quant Q8_0=cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q8_0.gguf --out runs/quant-check/validation/planted-wrongmodel --prompts tools/lfm3_prompts.json --workloads workloads/qa-exact.jsonl workloads/json-extract.jsonl workloads/tool-calls.jsonl --k 32 --steps 64 --gen-k 8 --backend cuda --threads 8 --config quantcheck.toml",
+     "exitCode": 1,
+     "wallSeconds": 62.9,
+     "verdict": {
+      "passed": false,
+      "smallestQuant": null,
+      "failures": [
+       {
+        "quant": "Q8_0",
+        "metric": "kld",
+        "value": 0.10868966360470728,
+        "threshold": 0.02
+       },
+       {
+        "quant": "Q8_0",
+        "metric": "confident_flip_rate",
+        "value": 0.0283203125,
+        "threshold": 0.005
+       }
+      ]
+     },
+     "fidelity": {
+      "Q8_0": {
+       "kldMean": 0.10868966360470728,
+       "kldMeanAboveFloor": null,
+       "confidentFlips": 29,
+       "confidentFlipRate": 0.0283203125,
+       "flipsAboveFloor": null,
+       "chatTemplate": {
+        "sha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+        "referenceSha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+        "matches": true
+       }
+      }
+     },
+     "outcomes": {
+      "qa-exact": {
+       "Q8_0": {
+        "cases": 61,
+        "unchangedPass": 53,
+        "regression": 2
+       }
+      },
+      "json-extract": {
+       "Q8_0": {
+        "cases": 53,
+        "unchangedPass": 53,
+        "regression": 0
+       }
+      },
+      "tool-calls": {
+       "Q8_0": {
+        "cases": 55,
+        "unchangedPass": 54,
+        "regression": 0
+       }
+      }
+     },
+     "report": "runs/quant-check/validation/planted-wrongmodel/report.json",
+     "caught": true,
+     "reference": {
+      "path": "cache/gguf/LFM3-1.7B-Q3_K_M.gguf",
+      "sha256": "8473d37e24b5eb303687da902fbdaacf829e49978009b7d19a3257c21edf0c7d"
+     },
+     "quant": {
+      "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q8_0.gguf",
+      "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6"
+     }
+    }
+   ],
+   "allCaught": true,
+   "thresholdsFile": "quantcheck.toml",
+   "thresholdsSha256": "06fe3d3e71c4ed483ef01d6917acc1337a1d05f2700bcf1cae83afd0f3164709"
+  },
+  "kldAgreement": {
+   "text": {
+    "file": "workloads/kl-text.txt",
+    "sha256": "c6349e6c4efe154d32d56d8f9e66032e99a6913b11f622d8281dcc89f7bdfeb3",
+    "bytes": 6022
+   },
+   "context": {
+    "nCtx": 512,
+    "nBatch": 512,
+    "nVocab": 128000,
+    "chunks": 2,
+    "positionsPerChunk": 255,
+    "positions": 510,
+    "layout": "force prompt = chunk tokens[0..n_ctx/2], reference = tokens[n_ctx/2+1..n_ctx-1]"
+   },
+   "base": {
+    "model": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-BF16.gguf",
+    "sha256": "39158a79f56edb85e0c4252ce6447b8d7883ef82ffedd02f0cda7c84da5e9f68",
+    "command": "'G:\\larplens\\build\\bin\\llama-perplexity.exe' -m 'G:\\larplens\\cache\\gguf\\models--LiquidAI--LFM3-1.7B-GGUF\\snapshots\\cd0c74c575b5c416f3011b5b4c298077f26ca8c2\\LFM3-1.7B-BF16.gguf' -f 'G:\\larplens\\workloads\\kl-text.txt' -c 512 -b 512 -t 8 -ngl 99 --kl-divergence-base 'G:\\larplens\\runs\\quant-check\\validation\\kl\\base.bin'"
+   },
+   "llamaPerplexity": {
+    "Q4_K_M": {
+     "meanKld": 0.063116,
+     "maxKld": 0.948121,
+     "medianKld": 0.04583,
+     "sameTopPct": 84.902,
+     "pplRatio": 1.032199,
+     "command": "'G:\\larplens\\build\\bin\\llama-perplexity.exe' -m 'G:\\larplens\\cache\\gguf\\models--LiquidAI--LFM3-1.7B-GGUF\\snapshots\\cd0c74c575b5c416f3011b5b4c298077f26ca8c2\\LFM3-1.7B-Q4_K_M.gguf' -f 'G:\\larplens\\workloads\\kl-text.txt' -c 512 -b 512 -t 8 -ngl 99 --kl-divergence --kl-divergence-base 'G:\\larplens\\runs\\quant-check\\validation\\kl\\base.bin'"
+    },
+    "Q8_0": {
+     "meanKld": 0.001171,
+     "maxKld": 0.009095,
+     "medianKld": 0.000908,
+     "sameTopPct": 97.451,
+     "pplRatio": 1.002734,
+     "command": "'G:\\larplens\\build\\bin\\llama-perplexity.exe' -m 'G:\\larplens\\cache\\gguf\\models--LiquidAI--LFM3-1.7B-GGUF\\snapshots\\cd0c74c575b5c416f3011b5b4c298077f26ca8c2\\LFM3-1.7B-Q8_0.gguf' -f 'G:\\larplens\\workloads\\kl-text.txt' -c 512 -b 512 -t 8 -ngl 99 --kl-divergence --kl-divergence-base 'G:\\larplens\\runs\\quant-check\\validation\\kl\\base.bin'"
+    }
+   },
+   "ours": {
+    "Q4_K_M": {
+     "32": {
+      "meanKld": 0.047940674367370706,
+      "maxKld": 0.9442363747151901,
+      "top1Pct": 84.90196078431373,
+      "positions": 510
+     },
+     "512": {
+      "meanKld": 0.06087154804668758,
+      "maxKld": 0.9474894955436965,
+      "top1Pct": 84.90196078431373,
+      "positions": 510
+     }
+    },
+    "Q8_0": {
+     "32": {
+      "meanKld": 0.0009199794544212701,
+      "maxKld": 0.007661009880523292,
+      "top1Pct": 97.45098039215686,
+      "positions": 510
+     },
+     "512": {
+      "meanKld": 0.0011321652581830685,
+      "maxKld": 0.0082381795885193,
+      "top1Pct": 97.45098039215686,
+      "positions": 510
+     }
+    }
+   },
+   "comparison": {
+    "Q4_K_M": {
+     "llamaPerplexity": {
+      "meanKld": 0.063116,
+      "maxKld": 0.948121,
+      "sameTopPct": 84.902
+     },
+     "oursK32": {
+      "meanKld": 0.047940674367370706,
+      "top1Pct": 84.90196078431373,
+      "meanKldGap": -0.0151753256326293,
+      "top1PctGap": -3.9215686271631967e-05
+     },
+     "oursKTight": {
+      "k": 512,
+      "meanKld": 0.06087154804668758,
+      "top1Pct": 84.90196078431373,
+      "meanKldGap": -0.0022444519533124235,
+      "top1PctGap": -3.9215686271631967e-05
+     }
+    },
+    "Q8_0": {
+     "llamaPerplexity": {
+      "meanKld": 0.001171,
+      "maxKld": 0.009095,
+      "sameTopPct": 97.451
+     },
+     "oursK32": {
+      "meanKld": 0.0009199794544212701,
+      "top1Pct": 97.45098039215686,
+      "meanKldGap": -0.0002510205455787299,
+      "top1PctGap": -1.9607843128710556e-05
+     },
+     "oursKTight": {
+      "k": 512,
+      "meanKld": 0.0011321652581830685,
+      "top1Pct": 97.45098039215686,
+      "meanKldGap": -3.883474181693141e-05,
+      "top1PctGap": -1.9607843128710556e-05
+     }
+    }
+   },
+   "orderedQ8BetterThanQ4": true,
+   "agrees": true,
+   "engine": {
+    "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+    "buildFlags": {
+     "CMAKE_CUDA_ARCHITECTURES": "86",
+     "CMAKE_GENERATOR": "Visual Studio 17 2022",
+     "GGML_CUDA": "ON"
+    },
+    "tool": {
+     "name": "qc_logits/1",
+     "mode": "force"
+    },
+    "backend": "CUDA",
+    "n_gpu_layers": 99,
+    "threads": 8,
+    "threadsBatch": 8,
+    "device": "NVIDIA GeForce RTX 3080 Ti",
+    "gpu": "NVIDIA GeForce RTX 3080 Ti",
+    "driver": "621.40"
+   },
+   "gapExplanation": [
+    "Our mean KLD is a lower bound from the stored top-k (coarsened lumped tail); llama-perplexity sums the full vocabulary. Raising k from 32 to 512 closes most of the gap.",
+    "llama-perplexity sums only base tokens with log p_base > -16 (p_base > 1.1e-7); our top-k includes the largest base tokens without that cut.",
+    "Context/batching differs slightly: llama-perplexity decodes each 512-token chunk with logits requested from position 256 on, and the base log-probs are stored as uint16; our force pass decodes 511 tokens in one batch (one token shorter) and keeps float64 top-k log-probs, so rounding differs at the 1e-4 level.",
+    "Same-top-token % agrees because both compare the full-vocab argmax with the reference argmax."
+   ]
+  },
+  "speed": {
+   "prompts": {
+    "file": "workloads/speed-200.json",
+    "sha256": "d9fe6263e875b501f0058aa0107f25eb4aba90383db7c1149c31330f544dcacc",
+    "count": 200,
+    "promptsSha256": "84c3a2682515cc3572743867fff07e665a1ea6389d62d64fc84f3be37b64d7f2",
+    "steps": 32,
+    "k": 32,
+    "positions": 6400
+   },
+   "criterion": "200 prompts per quant in minutes on a laptop (teacher-forced force scoring)",
+   "refpackWallSeconds": 60.6,
+   "quants": {
+    "Q8_0": {
+     "cuda": {
+      "wallSeconds": 10.3,
+      "positions": 6400,
+      "positionsPerSecond": 623.5,
+      "withinThreeMinutes": true,
+      "kldMean": 0.002243011993233165,
+      "engine": {
+       "backend": "CUDA",
+       "threads": 8,
+       "n_gpu_layers": 99,
+       "gpu": "NVIDIA GeForce RTX 3080 Ti",
+       "driver": "621.40"
+      }
+     },
+     "cpu": {
+      "wallSeconds": 51.2,
+      "positions": 6400,
+      "positionsPerSecond": 124.9,
+      "withinThreeMinutes": true,
+      "kldMean": 0.002253552608487173,
+      "engine": {
+       "backend": "CPU",
+       "threads": 8,
+       "n_gpu_layers": 0,
+       "gpu": "NVIDIA GeForce RTX 3080 Ti",
+       "driver": "621.40"
+      }
+     }
+    },
+    "Q4_K_M": {
+     "cuda": {
+      "wallSeconds": 9.2,
+      "positions": 6400,
+      "positionsPerSecond": 697.8,
+      "withinThreeMinutes": true,
+      "kldMean": 0.04905535488052187,
+      "engine": {
+       "backend": "CUDA",
+       "threads": 8,
+       "n_gpu_layers": 99,
+       "gpu": "NVIDIA GeForce RTX 3080 Ti",
+       "driver": "621.40"
+      }
+     },
+     "cpu": {
+      "wallSeconds": 36.5,
+      "positions": 6400,
+      "positionsPerSecond": 175.6,
+      "withinThreeMinutes": true,
+      "kldMean": 0.04925671606914242,
+      "engine": {
+       "backend": "CPU",
+       "threads": 8,
+       "n_gpu_layers": 0,
+       "gpu": "NVIDIA GeForce RTX 3080 Ti",
+       "driver": "621.40"
+      }
+     }
+    },
+    "Q3_K_M": {
+     "cuda": {
+      "wallSeconds": 9.1,
+      "positions": 6400,
+      "positionsPerSecond": 703.8,
+      "withinThreeMinutes": true,
+      "kldMean": 0.12869041111468316,
+      "engine": {
+       "backend": "CUDA",
+       "threads": 8,
+       "n_gpu_layers": 99,
+       "gpu": "NVIDIA GeForce RTX 3080 Ti",
+       "driver": "621.40"
+      }
+     },
+     "cpu": {
+      "wallSeconds": 32.8,
+      "positions": 6400,
+      "positionsPerSecond": 194.9,
+      "withinThreeMinutes": true,
+      "kldMean": 0.127896479384252,
+      "engine": {
+       "backend": "CPU",
+       "threads": 8,
+       "n_gpu_layers": 0,
+       "gpu": "NVIDIA GeForce RTX 3080 Ti",
+       "driver": "621.40"
+      }
+     }
+    }
+   },
+   "allWithinThreeMinutes": true,
+   "engine": {
+    "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+    "buildFlags": {
+     "CMAKE_CUDA_ARCHITECTURES": "86",
+     "CMAKE_GENERATOR": "Visual Studio 17 2022",
+     "GGML_CUDA": "ON"
+    },
+    "tool": {
+     "name": "qc_logits/1",
+     "mode": "gen"
+    },
+    "backend": "CUDA",
+    "n_gpu_layers": 99,
+    "threads": 8,
+    "threadsBatch": 8,
+    "device": "NVIDIA GeForce RTX 3080 Ti",
+    "gpu": "NVIDIA GeForce RTX 3080 Ti",
+    "driver": "621.40"
+   }
+  }
+ }
+}

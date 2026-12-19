@@ -1,0 +1,62 @@
+{
+ "model": "LiquidAI/LFM3-1.7B",
+ "repo": "LiquidAI/LFM3-1.7B-GGUF",
+ "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+ "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+ "quants": {
+  "BF16": {
+   "quant": "BF16",
+   "file": "LFM3-1.7B-BF16.gguf",
+   "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-BF16.gguf",
+   "bytes": 3466626336,
+   "sha256": "39158a79f56edb85e0c4252ce6447b8d7883ef82ffedd02f0cda7c84da5e9f68",
+   "source": "LiquidAI/LFM3-1.7B-GGUF",
+   "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2"
+  },
+  "Q3_K_M": {
+   "quant": "Q3_K_M",
+   "file": "LFM3-1.7B-Q3_K_M.gguf",
+   "path": "cache/gguf/LFM3-1.7B-Q3_K_M.gguf",
+   "bytes": 914905056,
+   "sha256": "8473d37e24b5eb303687da902fbdaacf829e49978009b7d19a3257c21edf0c7d",
+   "source": "derived from LFM3-1.7B-BF16.gguf with llama-quantize (llama.cpp e922afc6eaafefa3aafe1ef5a806643171b46841)",
+   "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2"
+  },
+  "Q4_K_M": {
+   "quant": "Q4_K_M",
+   "file": "LFM3-1.7B-Q4_K_M.gguf",
+   "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q4_K_M.gguf",
+   "bytes": 1099627808,
+   "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+   "source": "LiquidAI/LFM3-1.7B-GGUF",
+   "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2"
+  },
+  "Q5_K_M": {
+   "quant": "Q5_K_M",
+   "file": "LFM3-1.7B-Q5_K_M.gguf",
+   "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q5_K_M.gguf",
+   "bytes": 1258663200,
+   "sha256": "41e51fb0be5f472d323055f2734d986d5a2429570973508fa6322f3f07f6d7f3",
+   "source": "LiquidAI/LFM3-1.7B-GGUF",
+   "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2"
+  },
+  "Q6_K": {
+   "quant": "Q6_K",
+   "file": "LFM3-1.7B-Q6_K.gguf",
+   "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q6_K.gguf",
+   "bytes": 1427638304,
+   "sha256": "54e1bd947c77167823d45bf495f1c3e2d226ca7fb242f83cfa141ee3a6ab55c6",
+   "source": "LiquidAI/LFM3-1.7B-GGUF",
+   "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2"
+  },
+  "Q8_0": {
+   "quant": "Q8_0",
+   "file": "LFM3-1.7B-Q8_0.gguf",
+   "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q8_0.gguf",
+   "bytes": 1846238496,
+   "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
+   "source": "LiquidAI/LFM3-1.7B-GGUF",
+   "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2"
+  }
+ }
+}

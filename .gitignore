@@ -1,0 +1,10 @@
+third_party/
+build/
+cache/
+runs/
+node_modules/
+web-viewer/dist/
+.empryo/
+*.gguf
+__pycache__/
+*.pyc

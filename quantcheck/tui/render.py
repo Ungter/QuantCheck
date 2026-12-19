@@ -170,7 +170,7 @@ def count_cell(n, color):
 
 def regress_cell(row, preset, limit):
     if preset not in row.preset_cases:
-        return Text('·', style=MUTED)
+        return Text('-', style=MUTED)
     n = row.regressions.get(preset, 0)
     if limit is not None and n > limit:
         style = f'bold {RED}'
@@ -337,7 +337,11 @@ def activity(state, mode_note, finished):
             who += f" · {ev['preset']}"
         t.append(f" {who} on {ev['backend']}")
         if ev['total']:
-            t.append(f"  {ev['done'] or 0}/{ev['total']}", style=MUTED)
+            done = ev['done'] or 0
+            row = state.rows.get((ev['quant'], ev['backend']))
+            if ev['stage'] == 'score' and row is not None and ev['status'] != 'done':
+                done = row.positions                    # positions stream between stage events
+            t.append(f"  {done}/{ev['total']}", style=MUTED)
             unit = {'score': 'positions', 'refpack': 'prompt passes', 'outcomes': 'cases'}[ev['stage']]
             t.append(f' {unit}', style=MUTED)
     t.append(f'   t {state.t:.1f} s', style=MUTED)
@@ -540,7 +544,7 @@ def divergence_texts(ref, quant):
             t.append(visible(text) or '(empty)')
         else:
             t.append(visible(text[:i]))
-            t.append(visible(text[i:]) or '∅', style=f'bold {color} underline')
+            t.append(visible(text[i:]) or '⟨end⟩', style=f'bold {color} underline')
         out.append(t)
     return out, i
 

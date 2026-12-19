@@ -1,0 +1,7266 @@
+{
+ "format": "quantcheck-outcomes/1",
+ "createdUtc": "2026-12-19T15:02:30Z",
+ "model": "LiquidAI/LFM3-1.7B",
+ "repo": "LiquidAI/LFM3-1.7B-GGUF",
+ "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+ "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+ "engine": {
+  "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+  "buildFlags": {
+   "CMAKE_CUDA_ARCHITECTURES": "86",
+   "CMAKE_GENERATOR": "Visual Studio 17 2022",
+   "GGML_CUDA": "ON"
+  },
+  "tool": {
+   "name": "qc_logits/1",
+   "mode": "gen"
+  },
+  "backend": "CUDA",
+  "n_gpu_layers": 99,
+  "threads": 8,
+  "threadsBatch": 8,
+  "device": "NVIDIA GeForce RTX 3080 Ti",
+  "gpu": "NVIDIA GeForce RTX 3080 Ti",
+  "driver": "621.40"
+ },
+ "chatTemplate": {
+  "sha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+  "model": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-BF16.gguf",
+  "bosToken": "<|startoftext|>",
+  "eosToken": "<|im_end|>",
+  "enableThinkingDefault": false
+ },
+ "generation": {
+  "tool": "qc_logits gen",
+  "k": 8,
+  "stopEog": true,
+  "greedy": true,
+  "answerText": "text after the last </think>"
+ },
+ "weights": {
+  "BF16": {
+   "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-BF16.gguf",
+   "sha256": "39158a79f56edb85e0c4252ce6447b8d7883ef82ffedd02f0cda7c84da5e9f68",
+   "bytes": 3466626336
+  },
+  "Q3_K_M": {
+   "path": "cache/gguf/LFM3-1.7B-Q3_K_M.gguf",
+   "sha256": "8473d37e24b5eb303687da902fbdaacf829e49978009b7d19a3257c21edf0c7d",
+   "bytes": 914905056
+  },
+  "Q4_K_M": {
+   "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q4_K_M.gguf",
+   "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+   "bytes": 1099627808
+  },
+  "Q5_K_M": {
+   "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q5_K_M.gguf",
+   "sha256": "41e51fb0be5f472d323055f2734d986d5a2429570973508fa6322f3f07f6d7f3",
+   "bytes": 1258663200
+  },
+  "Q6_K": {
+   "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q6_K.gguf",
+   "sha256": "54e1bd947c77167823d45bf495f1c3e2d226ca7fb242f83cfa141ee3a6ab55c6",
+   "bytes": 1427638304
+  },
+  "Q8_0": {
+   "path": "cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q8_0.gguf",
+   "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
+   "bytes": 1846238496
+  }
+ },
+ "expectedOrder": [
+  "Q8_0",
+  "Q6_K",
+  "Q5_K_M",
+  "Q4_K_M",
+  "Q3_K_M"
+ ],
+ "presets": [
+  {
+   "file": "workloads/qa-exact.jsonl",
+   "sha256": "34a0a039ab903968e09bba2a50fab645e57fdfff7a0261d48a500ab50bdc0f79",
+   "caseCount": 61,
+   "promptsSha256": "93dfff1e9926030ff0fe5b58d405a80ecdda8221ceaad7eced2845c8541331f3",
+   "reference": {
+    "quant": "BF16",
+    "sha256": "39158a79f56edb85e0c4252ce6447b8d7883ef82ffedd02f0cda7c84da5e9f68",
+    "passed": 61,
+    "failed": 0,
+    "cases": [
+     {
+      "id": "capital-france",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "capital-japan",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "capital-italy",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "capital-spain",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "capital-germany",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "capital-uk",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "capital-egypt",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "capital-turkey",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "capital-russia",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "capital-canada",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "days-week",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "hours-day",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "minutes-hour",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "seconds-minute",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "legs-spider",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "sides-square",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "colors-rainbow",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "add-7-5",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "add-10-5",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "mul-6-7",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "mul-8-9",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "mul-12-11",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "mul-13-13",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "div-100-10",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "letter-after-c",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "letter-before-g",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "seq-even",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "seq-fives",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "seq-hundreds",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "seq-halves",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "largest-planet",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "smallest-planet",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "closest-planet-sun",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "red-planet",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "ocean-largest",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "symbol-water",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "symbol-iron",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "element-helium",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "opposite-hot",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "opposite-big",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "opposite-up",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "opposite-day",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "opposite-fast",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "plural-child",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "plural-mouse",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "past-go",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "past-eat",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "past-write",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "first-month",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "last-month",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "country-eiffel",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "country-pyramids",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "country-great-wall",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "country-kangaroo",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "color-grass",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "language-brazil",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "language-japan",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "language-egypt",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "currency-japan",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "currency-uk",
+      "passed": true,
+      "reason": "exact match"
+     },
+     {
+      "id": "currency-usa",
+      "passed": true,
+      "reason": "exact match"
+     }
+    ]
+   },
+   "quants": {
+    "Q8_0": {
+     "quant": "Q8_0",
+     "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "gen"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "summary": {
+      "cases": 61,
+      "outcomes": {
+       "unchanged_pass": 58,
+       "unchanged_fail": 0,
+       "regression": 3,
+       "improvement": 0
+      },
+      "referencePassed": 61,
+      "quantPassed": 58,
+      "divergence": {
+       "identical": 56,
+       "diverged": 5,
+       "medianFirstPosition": 2.0,
+       "minFirstPosition": 1,
+       "maxFirstPosition": 14
+      },
+      "regressions": [
+       "seq-halves",
+       "language-egypt",
+       "currency-uk"
+      ],
+      "improvements": []
+     },
+     "regressions": [
+      {
+       "id": "seq-halves",
+       "firstDivergence": {
+        "position": 1,
+        "kind": "token",
+        "refToken": 124900,
+        "quantToken": 207
+       },
+       "refText": "4",
+       "quantText": "4\nWait, let's check the sequence: 64, 32, 16, 8. Each number is half of the previous one. So the next number is 8 / ",
+       "refReason": "exact match",
+       "quantReason": "normalized answer \"4 wait, let's check the sequence: 64, 32, 16, 8. each number is half of the prev\" not accepted"
+      },
+      {
+       "id": "language-egypt",
+       "firstDivergence": {
+        "position": 14,
+        "kind": "token",
+        "refToken": 1028,
+        "quantToken": 4909
+       },
+       "refText": "Egyptian Arabic (or Arabic) is the official language. The most common answer is \"Arabic\". I'll give the standard official language name.\n\nArabic</think>Arabic",
+       "quantText": "Egyptian Arabic (or Arabic) is the official language. The primary official language is Arabic. The user asks for just the language name. So answer: Arabic. But note: Egypt's official",
+       "refReason": "exact match",
+       "quantReason": "normalized answer 'egyptian arabic (or arabic) is the official language. the primary official langu' not accepted"
+      },
+      {
+       "id": "currency-uk",
+       "firstDivergence": {
+        "position": 2,
+        "kind": "token",
+        "refToken": 13864,
+        "quantToken": 63190
+       },
+       "refText": "Pound sterling",
+       "quantText": "Pound Sterling (GBP) or simply Pound. The currency of the United Kingdom is the British Pound Sterling, commonly abbreviated as GBP. The user asked for just the currency name",
+       "refReason": "exact match",
+       "quantReason": "normalized answer 'pound sterling (gbp) or simply pound. the currency of the united kingdom is the ' not accepted"
+      }
+     ],
+     "improvements": [],
+     "cases": [
+      {
+       "id": "capital-france",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-japan",
+       "class": "unchanged_pass",
+       "firstDivergence": 2,
+       "kind": "token"
+      },
+      {
+       "id": "capital-italy",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-spain",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-germany",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-uk",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-egypt",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-turkey",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-russia",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-canada",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "days-week",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "hours-day",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "minutes-hour",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seconds-minute",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "legs-spider",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "sides-square",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "colors-rainbow",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "add-7-5",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "add-10-5",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "mul-6-7",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "mul-8-9",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "mul-12-11",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "mul-13-13",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "div-100-10",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "letter-after-c",
+       "class": "unchanged_pass",
+       "firstDivergence": 1,
+       "kind": "token"
+      },
+      {
+       "id": "letter-before-g",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seq-even",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seq-fives",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seq-hundreds",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seq-halves",
+       "class": "regression",
+       "firstDivergence": 1,
+       "kind": "token"
+      },
+      {
+       "id": "largest-planet",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "smallest-planet",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "closest-planet-sun",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "red-planet",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "ocean-largest",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "symbol-water",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "symbol-iron",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "element-helium",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-hot",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-big",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-up",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-day",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-fast",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "plural-child",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "plural-mouse",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "past-go",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "past-eat",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "past-write",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "first-month",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "last-month",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-eiffel",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-pyramids",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-great-wall",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-kangaroo",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "color-grass",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "language-brazil",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "language-japan",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "language-egypt",
+       "class": "regression",
+       "firstDivergence": 14,
+       "kind": "token"
+      },
+      {
+       "id": "currency-japan",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-uk",
+       "class": "regression",
+       "firstDivergence": 2,
+       "kind": "token"
+      },
+      {
+       "id": "currency-usa",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      }
+     ]
+    },
+    "Q6_K": {
+     "quant": "Q6_K",
+     "sha256": "54e1bd947c77167823d45bf495f1c3e2d226ca7fb242f83cfa141ee3a6ab55c6",
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "gen"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "summary": {
+      "cases": 61,
+      "outcomes": {
+       "unchanged_pass": 57,
+       "unchanged_fail": 0,
+       "regression": 4,
+       "improvement": 0
+      },
+      "referencePassed": 61,
+      "quantPassed": 57,
+      "divergence": {
+       "identical": 54,
+       "diverged": 7,
+       "medianFirstPosition": 1.0,
+       "minFirstPosition": 0,
+       "maxFirstPosition": 5
+      },
+      "regressions": [
+       "div-100-10",
+       "seq-halves",
+       "language-egypt",
+       "currency-uk"
+      ],
+      "improvements": []
+     },
+     "regressions": [
+      {
+       "id": "div-100-10",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 654,
+        "quantToken": 1607
+       },
+       "refText": "10",
+       "quantText": "40",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '40' not accepted"
+      },
+      {
+       "id": "seq-halves",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 28,
+        "quantToken": 32
+       },
+       "refText": "4",
+       "quantText": "8 / 2 = 4, 4 / 2 = 2, 2 / 2 = 1, 1 / 2 = 0.5? Wait, the",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '8 / 2 = 4, 4 / 2 = 2, 2 / 2 = 1, 1 / 2 = 0.5? wait, the' not accepted"
+      },
+      {
+       "id": "language-egypt",
+       "firstDivergence": {
+        "position": 5,
+        "kind": "token",
+        "refToken": 276,
+        "quantToken": 38216
+       },
+       "refText": "Egyptian Arabic (or Arabic) is the official language. The most common answer is \"Arabic\". I'll give the standard official language name.\n\nArabic</think>Arabic",
+       "quantText": "Egyptian Arabic (Modern Standard Arabic) is the official language. However, the primary official language is Arabic. The question asks for the official language of Egypt. The official language is Arabic. I",
+       "refReason": "exact match",
+       "quantReason": "normalized answer 'egyptian arabic (modern standard arabic) is the official language. however, the ' not accepted"
+      },
+      {
+       "id": "currency-uk",
+       "firstDivergence": {
+        "position": 2,
+        "kind": "token",
+        "refToken": 13864,
+        "quantToken": 63190
+       },
+       "refText": "Pound sterling",
+       "quantText": "Pound Sterling (GBP) or simply GBP. The currency of the United Kingdom is the British Pound, known as the pound sterling. The currency code is GBP. The user",
+       "refReason": "exact match",
+       "quantReason": "normalized answer 'pound sterling (gbp) or simply gbp. the currency of the united kingdom is the br' not accepted"
+      }
+     ],
+     "improvements": [],
+     "cases": [
+      {
+       "id": "capital-france",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-japan",
+       "class": "unchanged_pass",
+       "firstDivergence": 2,
+       "kind": "token"
+      },
+      {
+       "id": "capital-italy",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-spain",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-germany",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-uk",
+       "class": "unchanged_pass",
+       "firstDivergence": 1,
+       "kind": "token"
+      },
+      {
+       "id": "capital-egypt",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-turkey",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-russia",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-canada",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "days-week",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "hours-day",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "minutes-hour",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seconds-minute",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "legs-spider",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "sides-square",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "colors-rainbow",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "add-7-5",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "add-10-5",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "mul-6-7",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "mul-8-9",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "mul-12-11",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "mul-13-13",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "div-100-10",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "letter-after-c",
+       "class": "unchanged_pass",
+       "firstDivergence": 1,
+       "kind": "token"
+      },
+      {
+       "id": "letter-before-g",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seq-even",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seq-fives",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seq-hundreds",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seq-halves",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "largest-planet",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "smallest-planet",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "closest-planet-sun",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "red-planet",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "ocean-largest",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "symbol-water",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "symbol-iron",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "element-helium",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-hot",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-big",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-up",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-day",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-fast",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "plural-child",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "plural-mouse",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "past-go",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "past-eat",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "past-write",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "first-month",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "last-month",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-eiffel",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-pyramids",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-great-wall",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-kangaroo",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "color-grass",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "language-brazil",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "language-japan",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "language-egypt",
+       "class": "regression",
+       "firstDivergence": 5,
+       "kind": "token"
+      },
+      {
+       "id": "currency-japan",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-uk",
+       "class": "regression",
+       "firstDivergence": 2,
+       "kind": "token"
+      },
+      {
+       "id": "currency-usa",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      }
+     ]
+    },
+    "Q5_K_M": {
+     "quant": "Q5_K_M",
+     "sha256": "41e51fb0be5f472d323055f2734d986d5a2429570973508fa6322f3f07f6d7f3",
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "gen"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "summary": {
+      "cases": 61,
+      "outcomes": {
+       "unchanged_pass": 54,
+       "unchanged_fail": 0,
+       "regression": 7,
+       "improvement": 0
+      },
+      "referencePassed": 61,
+      "quantPassed": 54,
+      "divergence": {
+       "identical": 49,
+       "diverged": 12,
+       "medianFirstPosition": 0.0,
+       "minFirstPosition": 0,
+       "maxFirstPosition": 24
+      },
+      "regressions": [
+       "sides-square",
+       "mul-6-7",
+       "mul-12-11",
+       "seq-halves",
+       "symbol-iron",
+       "element-helium",
+       "currency-uk"
+      ],
+      "improvements": []
+     },
+     "regressions": [
+      {
+       "id": "sides-square",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 28,
+        "quantToken": 31
+       },
+       "refText": "4",
+       "quantText": "7",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '7' not accepted"
+      },
+      {
+       "id": "mul-6-7",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 3843,
+        "quantToken": 1696
+       },
+       "refText": "42",
+       "quantText": "21",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '21' not accepted"
+      },
+      {
+       "id": "mul-12-11",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 12955,
+        "quantToken": 28554
+       },
+       "refText": "132",
+       "quantText": "432",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '432' not accepted"
+      },
+      {
+       "id": "seq-halves",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 28,
+        "quantToken": 32
+       },
+       "refText": "4",
+       "quantText": "8 / 2 = 4? Wait, the sequence is 64, 32, 16, 8. Each term is half the previous term. So next is 8 / ",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '8 / 2 = 4? wait, the sequence is 64, 32, 16, 8. each term is half the previous t' not accepted"
+      },
+      {
+       "id": "symbol-iron",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 10923,
+        "quantToken": 45
+       },
+       "refText": "Fe",
+       "quantText": "E",
+       "refReason": "exact match",
+       "quantReason": "normalized answer 'e' not accepted"
+      },
+      {
+       "id": "element-helium",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 26,
+        "quantToken": 31
+       },
+       "refText": "2",
+       "quantText": "7",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '7' not accepted"
+      },
+      {
+       "id": "currency-uk",
+       "firstDivergence": {
+        "position": 2,
+        "kind": "token",
+        "refToken": 13864,
+        "quantToken": 63190
+       },
+       "refText": "Pound sterling",
+       "quantText": "Pound Sterling (GBP) or simply Pound. The currency of the United Kingdom is the British Pound, known as the pound sterling. The currency name is Pound Sterling or P",
+       "refReason": "exact match",
+       "quantReason": "normalized answer 'pound sterling (gbp) or simply pound. the currency of the united kingdom is the ' not accepted"
+      }
+     ],
+     "improvements": [],
+     "cases": [
+      {
+       "id": "capital-france",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-japan",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-italy",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-spain",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-germany",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-uk",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-egypt",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-turkey",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-russia",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-canada",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "days-week",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "hours-day",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "minutes-hour",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seconds-minute",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "legs-spider",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "sides-square",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "colors-rainbow",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "add-7-5",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "add-10-5",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "mul-6-7",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "mul-8-9",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "mul-12-11",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "mul-13-13",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "div-100-10",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "letter-after-c",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "letter-before-g",
+       "class": "unchanged_pass",
+       "firstDivergence": 1,
+       "kind": "token"
+      },
+      {
+       "id": "seq-even",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seq-fives",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seq-hundreds",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seq-halves",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "largest-planet",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "smallest-planet",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "closest-planet-sun",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "red-planet",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "ocean-largest",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "symbol-water",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "symbol-iron",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "element-helium",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "opposite-hot",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-big",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-up",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-day",
+       "class": "unchanged_pass",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "opposite-fast",
+       "class": "unchanged_pass",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "plural-child",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "plural-mouse",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "past-go",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "past-eat",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "past-write",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "first-month",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "last-month",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-eiffel",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-pyramids",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-great-wall",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-kangaroo",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "color-grass",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "language-brazil",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "language-japan",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "language-egypt",
+       "class": "unchanged_pass",
+       "firstDivergence": 24,
+       "kind": "token"
+      },
+      {
+       "id": "currency-japan",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-uk",
+       "class": "regression",
+       "firstDivergence": 2,
+       "kind": "token"
+      },
+      {
+       "id": "currency-usa",
+       "class": "unchanged_pass",
+       "firstDivergence": 2,
+       "kind": "token"
+      }
+     ]
+    },
+    "Q4_K_M": {
+     "quant": "Q4_K_M",
+     "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "gen"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "summary": {
+      "cases": 61,
+      "outcomes": {
+       "unchanged_pass": 46,
+       "unchanged_fail": 0,
+       "regression": 15,
+       "improvement": 0
+      },
+      "referencePassed": 61,
+      "quantPassed": 46,
+      "divergence": {
+       "identical": 39,
+       "diverged": 22,
+       "medianFirstPosition": 0.0,
+       "minFirstPosition": 0,
+       "maxFirstPosition": 5
+      },
+      "regressions": [
+       "days-week",
+       "hours-day",
+       "legs-spider",
+       "add-7-5",
+       "add-10-5",
+       "mul-6-7",
+       "mul-8-9",
+       "mul-12-11",
+       "mul-13-13",
+       "div-100-10",
+       "seq-even",
+       "seq-halves",
+       "symbol-iron",
+       "past-eat",
+       "language-egypt"
+      ],
+      "improvements": []
+     },
+     "regressions": [
+      {
+       "id": "days-week",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 31,
+        "quantToken": 1975
+       },
+       "refText": "7",
+       "quantText": "70",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '70' not accepted"
+      },
+      {
+       "id": "hours-day",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 1325,
+        "quantToken": 19482
+       },
+       "refText": "24",
+       "quantText": "720",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '720' not accepted"
+      },
+      {
+       "id": "legs-spider",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 32,
+        "quantToken": 942
+       },
+       "refText": "8",
+       "quantText": "16? No, spiders have 8 legs. The question asks \"How many legs does a spider have? Answer with just the number.\" So the answer is 8.\n\nLet me confirm: Sp",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '16? no, spiders have 8 legs. the question asks \"how many legs does a spider have' not accepted"
+      },
+      {
+       "id": "add-7-5",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 873,
+        "quantToken": 31
+       },
+       "refText": "12",
+       "quantText": "7 + 5 = 12\n\n12",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '7 + 5 = 12 12' not accepted"
+      },
+      {
+       "id": "add-10-5",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 885,
+        "quantToken": 654
+       },
+       "refText": "15",
+       "quantText": "10 + 5 = 15\n\n15",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '10 + 5 = 15 15' not accepted"
+      },
+      {
+       "id": "mul-6-7",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 3843,
+        "quantToken": 30
+       },
+       "refText": "42",
+       "quantText": "6 x 7 = 42\n\n42",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '6 x 7 = 42 42' not accepted"
+      },
+      {
+       "id": "mul-8-9",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 7832,
+        "quantToken": 32
+       },
+       "refText": "72",
+       "quantText": "8 x 9 = 72\n\n72",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '8 x 9 = 72 72' not accepted"
+      },
+      {
+       "id": "mul-12-11",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 12955,
+        "quantToken": 873
+       },
+       "refText": "132",
+       "quantText": "12 x 11 = 132\n\n132",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '12 x 11 = 132 132' not accepted"
+      },
+      {
+       "id": "mul-13-13",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 10732,
+        "quantToken": 1031
+       },
+       "refText": "169",
+       "quantText": "13 x 13 = 169\n\n169",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '13 x 13 = 169 169' not accepted"
+      },
+      {
+       "id": "div-100-10",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 654,
+        "quantToken": 1595
+       },
+       "refText": "10",
+       "quantText": "100 / 10 = 10\n\n10",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '100 / 10 = 10 10' not accepted"
+      },
+      {
+       "id": "seq-even",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 654,
+        "quantToken": 32
+       },
+       "refText": "10",
+       "quantText": "8, 10, 12, 14, 16. The next number is 16.\n\n16",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '8, 10, 12, 14, 16. the next number is 16. 16' not accepted"
+      },
+      {
+       "id": "seq-halves",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 28,
+        "quantToken": 32
+       },
+       "refText": "4",
+       "quantText": "8\nWait, let's check the sequence: 64, 32, 16, 8. Each number is half of the previous one. So the next number is 8 / ",
+       "refReason": "exact match",
+       "quantReason": "normalized answer \"8 wait, let's check the sequence: 64, 32, 16, 8. each number is half of the prev\" not accepted"
+      },
+      {
+       "id": "symbol-iron",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 10923,
+        "quantToken": 45
+       },
+       "refText": "Fe",
+       "quantText": "E",
+       "refReason": "exact match",
+       "quantReason": "normalized answer 'e' not accepted"
+      },
+      {
+       "id": "past-eat",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 430,
+        "quantToken": 45
+       },
+       "refText": "ate",
+       "quantText": "Eaten",
+       "refReason": "exact match",
+       "quantReason": "normalized answer 'eaten' not accepted"
+      },
+      {
+       "id": "language-egypt",
+       "firstDivergence": {
+        "position": 5,
+        "kind": "token",
+        "refToken": 276,
+        "quantToken": 38216
+       },
+       "refText": "Egyptian Arabic (or Arabic) is the official language. The most common answer is \"Arabic\". I'll give the standard official language name.\n\nArabic</think>Arabic",
+       "quantText": "Egyptian Arabic (Modern Standard Arabic) is the official language. However, the primary official language is Arabic. The question asks for the official language of Egypt. Egypt's official language is Arabic.",
+       "refReason": "exact match",
+       "quantReason": "normalized answer 'egyptian arabic (modern standard arabic) is the official language. however, the ' not accepted"
+      }
+     ],
+     "improvements": [],
+     "cases": [
+      {
+       "id": "capital-france",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-japan",
+       "class": "unchanged_pass",
+       "firstDivergence": 2,
+       "kind": "token"
+      },
+      {
+       "id": "capital-italy",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-spain",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-germany",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-uk",
+       "class": "unchanged_pass",
+       "firstDivergence": 1,
+       "kind": "token"
+      },
+      {
+       "id": "capital-egypt",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-turkey",
+       "class": "unchanged_pass",
+       "firstDivergence": 2,
+       "kind": "token"
+      },
+      {
+       "id": "capital-russia",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-canada",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "days-week",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "hours-day",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "minutes-hour",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seconds-minute",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "legs-spider",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "sides-square",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "colors-rainbow",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "add-7-5",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "add-10-5",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "mul-6-7",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "mul-8-9",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "mul-12-11",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "mul-13-13",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "div-100-10",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "letter-after-c",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "letter-before-g",
+       "class": "unchanged_pass",
+       "firstDivergence": 1,
+       "kind": "token"
+      },
+      {
+       "id": "seq-even",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "seq-fives",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seq-hundreds",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seq-halves",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "largest-planet",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "smallest-planet",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "closest-planet-sun",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "red-planet",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "ocean-largest",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "symbol-water",
+       "class": "unchanged_pass",
+       "firstDivergence": 3,
+       "kind": "token"
+      },
+      {
+       "id": "symbol-iron",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "element-helium",
+       "class": "unchanged_pass",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "opposite-hot",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-big",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-up",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-day",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-fast",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "plural-child",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "plural-mouse",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "past-go",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "past-eat",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "past-write",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "first-month",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "last-month",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-eiffel",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-pyramids",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-great-wall",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-kangaroo",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "color-grass",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "language-brazil",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "language-japan",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "language-egypt",
+       "class": "regression",
+       "firstDivergence": 5,
+       "kind": "token"
+      },
+      {
+       "id": "currency-japan",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-uk",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-usa",
+       "class": "unchanged_pass",
+       "firstDivergence": 0,
+       "kind": "token"
+      }
+     ]
+    },
+    "Q3_K_M": {
+     "quant": "Q3_K_M",
+     "sha256": "8473d37e24b5eb303687da902fbdaacf829e49978009b7d19a3257c21edf0c7d",
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "gen"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "summary": {
+      "cases": 61,
+      "outcomes": {
+       "unchanged_pass": 55,
+       "unchanged_fail": 0,
+       "regression": 6,
+       "improvement": 0
+      },
+      "referencePassed": 61,
+      "quantPassed": 55,
+      "divergence": {
+       "identical": 49,
+       "diverged": 12,
+       "medianFirstPosition": 0.0,
+       "minFirstPosition": 0,
+       "maxFirstPosition": 2
+      },
+      "regressions": [
+       "letter-before-g",
+       "seq-even",
+       "seq-hundreds",
+       "seq-halves",
+       "past-eat",
+       "currency-japan"
+      ],
+      "improvements": []
+     },
+     "regressions": [
+      {
+       "id": "letter-before-g",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 46,
+        "quantToken": 45
+       },
+       "refText": "F</think>F",
+       "quantText": "E</think>E",
+       "refReason": "exact match",
+       "quantReason": "normalized answer 'e' not accepted"
+      },
+      {
+       "id": "seq-even",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 654,
+        "quantToken": 873
+       },
+       "refText": "10",
+       "quantText": "12",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '12' not accepted"
+      },
+      {
+       "id": "seq-hundreds",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 5518,
+        "quantToken": 4590
+       },
+       "refText": "400",
+       "quantText": "300\n\nWait, the sequence is 100, 200, 300. The next number in this arithmetic sequence (adding 100 each time) is 400.\n\n300? No, 100",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '300 wait, the sequence is 100, 200, 300. the next number in this arithmetic sequ' not accepted"
+      },
+      {
+       "id": "seq-halves",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 28,
+        "quantToken": 32
+       },
+       "refText": "4",
+       "quantText": "8",
+       "refReason": "exact match",
+       "quantReason": "normalized answer '8' not accepted"
+      },
+      {
+       "id": "past-eat",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 430,
+        "quantToken": 64636
+       },
+       "refText": "ate",
+       "quantText": "eat",
+       "refReason": "exact match",
+       "quantReason": "normalized answer 'eat' not accepted"
+      },
+      {
+       "id": "currency-japan",
+       "firstDivergence": {
+        "position": 0,
+        "kind": "token",
+        "refToken": 65,
+        "quantToken": 41275
+       },
+       "refText": "Yen",
+       "quantText": "Japanese Yen (JPY)</think>Japanese Yen (JPY)",
+       "refReason": "exact match",
+       "quantReason": "normalized answer 'japanese yen (jpy)' not accepted"
+      }
+     ],
+     "improvements": [],
+     "cases": [
+      {
+       "id": "capital-france",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-japan",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-italy",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-spain",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-germany",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-uk",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-egypt",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-turkey",
+       "class": "unchanged_pass",
+       "firstDivergence": 2,
+       "kind": "token"
+      },
+      {
+       "id": "capital-russia",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "capital-canada",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "days-week",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "hours-day",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "minutes-hour",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seconds-minute",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "legs-spider",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "sides-square",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "colors-rainbow",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "add-7-5",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "add-10-5",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "mul-6-7",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "mul-8-9",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "mul-12-11",
+       "class": "unchanged_pass",
+       "firstDivergence": 1,
+       "kind": "token"
+      },
+      {
+       "id": "mul-13-13",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "div-100-10",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "letter-after-c",
+       "class": "unchanged_pass",
+       "firstDivergence": 1,
+       "kind": "token"
+      },
+      {
+       "id": "letter-before-g",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "seq-even",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "seq-fives",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "seq-hundreds",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "seq-halves",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "largest-planet",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "smallest-planet",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "closest-planet-sun",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "red-planet",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "ocean-largest",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "symbol-water",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "symbol-iron",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "element-helium",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-hot",
+       "class": "unchanged_pass",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "opposite-big",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-up",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-day",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "opposite-fast",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "plural-child",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "plural-mouse",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "past-go",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "past-eat",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "past-write",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "first-month",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "last-month",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-eiffel",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-pyramids",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-great-wall",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "country-kangaroo",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "color-grass",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "language-brazil",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "language-japan",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "language-egypt",
+       "class": "unchanged_pass",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "currency-japan",
+       "class": "regression",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "currency-uk",
+       "class": "unchanged_pass",
+       "firstDivergence": 0,
+       "kind": "token"
+      },
+      {
+       "id": "currency-usa",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "file": "workloads/json-extract.jsonl",
+   "sha256": "6d73906756f8077ba33d0621e6782065246b919adfd4b2b83205b2dd3f6aaee9",
+   "caseCount": 53,
+   "promptsSha256": "3ee69bd77f4a4073e7ed70b1f2d3a661270bcad27ca78b5c39100d687dd7524c",
+   "reference": {
+    "quant": "BF16",
+    "sha256": "39158a79f56edb85e0c4252ce6447b8d7883ef82ffedd02f0cda7c84da5e9f68",
+    "passed": 53,
+    "failed": 0,
+    "cases": [
+     {
+      "id": "person-01",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "person-02",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "person-03",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "person-04",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "person-05",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "person-06",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "person-07",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "person-08",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "person-09",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "person-10",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "product-01",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "product-02",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "product-03",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "product-04",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "product-05",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "product-06",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "product-07",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "product-08",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "order-01",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "order-02",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "order-03",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "order-04",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "order-05",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "order-06",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "order-07",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "weather-01",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "weather-02",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "weather-03",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "weather-04",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "weather-05",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "weather-06",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "book-01",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "book-02",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "book-03",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "book-04",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "book-05",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "book-06",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "list-01",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "list-02",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "list-03",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "list-04",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "list-05",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "list-06",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "packing-01",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "packing-02",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "packing-03",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "packing-04",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "packing-05",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "address-01",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "address-02",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "address-03",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "address-04",
+      "passed": true,
+      "reason": "schema valid"
+     },
+     {
+      "id": "address-05",
+      "passed": true,
+      "reason": "schema valid"
+     }
+    ]
+   },
+   "quants": {
+    "Q8_0": {
+     "quant": "Q8_0",
+     "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "gen"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "summary": {
+      "cases": 53,
+      "outcomes": {
+       "unchanged_pass": 53,
+       "unchanged_fail": 0,
+       "regression": 0,
+       "improvement": 0
+      },
+      "referencePassed": 53,
+      "quantPassed": 53,
+      "divergence": {
+       "identical": 53,
+       "diverged": 0,
+       "medianFirstPosition": null,
+       "minFirstPosition": null,
+       "maxFirstPosition": null
+      },
+      "regressions": [],
+      "improvements": []
+     },
+     "regressions": [],
+     "improvements": [],
+     "cases": [
+      {
+       "id": "person-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-09",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-10",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      }
+     ]
+    },
+    "Q6_K": {
+     "quant": "Q6_K",
+     "sha256": "54e1bd947c77167823d45bf495f1c3e2d226ca7fb242f83cfa141ee3a6ab55c6",
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "gen"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "summary": {
+      "cases": 53,
+      "outcomes": {
+       "unchanged_pass": 53,
+       "unchanged_fail": 0,
+       "regression": 0,
+       "improvement": 0
+      },
+      "referencePassed": 53,
+      "quantPassed": 53,
+      "divergence": {
+       "identical": 53,
+       "diverged": 0,
+       "medianFirstPosition": null,
+       "minFirstPosition": null,
+       "maxFirstPosition": null
+      },
+      "regressions": [],
+      "improvements": []
+     },
+     "regressions": [],
+     "improvements": [],
+     "cases": [
+      {
+       "id": "person-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-09",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-10",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      }
+     ]
+    },
+    "Q5_K_M": {
+     "quant": "Q5_K_M",
+     "sha256": "41e51fb0be5f472d323055f2734d986d5a2429570973508fa6322f3f07f6d7f3",
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "gen"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "summary": {
+      "cases": 53,
+      "outcomes": {
+       "unchanged_pass": 53,
+       "unchanged_fail": 0,
+       "regression": 0,
+       "improvement": 0
+      },
+      "referencePassed": 53,
+      "quantPassed": 53,
+      "divergence": {
+       "identical": 53,
+       "diverged": 0,
+       "medianFirstPosition": null,
+       "minFirstPosition": null,
+       "maxFirstPosition": null
+      },
+      "regressions": [],
+      "improvements": []
+     },
+     "regressions": [],
+     "improvements": [],
+     "cases": [
+      {
+       "id": "person-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-09",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-10",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      }
+     ]
+    },
+    "Q4_K_M": {
+     "quant": "Q4_K_M",
+     "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "gen"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "summary": {
+      "cases": 53,
+      "outcomes": {
+       "unchanged_pass": 53,
+       "unchanged_fail": 0,
+       "regression": 0,
+       "improvement": 0
+      },
+      "referencePassed": 53,
+      "quantPassed": 53,
+      "divergence": {
+       "identical": 53,
+       "diverged": 0,
+       "medianFirstPosition": null,
+       "minFirstPosition": null,
+       "maxFirstPosition": null
+      },
+      "regressions": [],
+      "improvements": []
+     },
+     "regressions": [],
+     "improvements": [],
+     "cases": [
+      {
+       "id": "person-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-09",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-10",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      }
+     ]
+    },
+    "Q3_K_M": {
+     "quant": "Q3_K_M",
+     "sha256": "8473d37e24b5eb303687da902fbdaacf829e49978009b7d19a3257c21edf0c7d",
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "gen"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "summary": {
+      "cases": 53,
+      "outcomes": {
+       "unchanged_pass": 53,
+       "unchanged_fail": 0,
+       "regression": 0,
+       "improvement": 0
+      },
+      "referencePassed": 53,
+      "quantPassed": 53,
+      "divergence": {
+       "identical": 46,
+       "diverged": 7,
+       "medianFirstPosition": 1.0,
+       "minFirstPosition": 1,
+       "maxFirstPosition": 1
+      },
+      "regressions": [],
+      "improvements": []
+     },
+     "regressions": [],
+     "improvements": [],
+     "cases": [
+      {
+       "id": "person-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-09",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "person-10",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-04",
+       "class": "unchanged_pass",
+       "firstDivergence": 1,
+       "kind": "token"
+      },
+      {
+       "id": "product-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "product-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "order-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "book-01",
+       "class": "unchanged_pass",
+       "firstDivergence": 1,
+       "kind": "token"
+      },
+      {
+       "id": "book-02",
+       "class": "unchanged_pass",
+       "firstDivergence": 1,
+       "kind": "token"
+      },
+      {
+       "id": "book-03",
+       "class": "unchanged_pass",
+       "firstDivergence": 1,
+       "kind": "token"
+      },
+      {
+       "id": "book-04",
+       "class": "unchanged_pass",
+       "firstDivergence": 1,
+       "kind": "token"
+      },
+      {
+       "id": "book-05",
+       "class": "unchanged_pass",
+       "firstDivergence": 1,
+       "kind": "token"
+      },
+      {
+       "id": "book-06",
+       "class": "unchanged_pass",
+       "firstDivergence": 1,
+       "kind": "token"
+      },
+      {
+       "id": "list-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "list-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "packing-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "address-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "file": "workloads/tool-calls.jsonl",
+   "sha256": "b87f98e0579c1c1d132f1619dc6cb0d7776dad2928b2ef5b40240eb3c8c22248",
+   "caseCount": 55,
+   "promptsSha256": "d36f184d2d1b49e22b066e1d48558f9b58e2ea570ce8d78e271bc69cb4ea00f5",
+   "reference": {
+    "quant": "BF16",
+    "sha256": "39158a79f56edb85e0c4252ce6447b8d7883ef82ffedd02f0cda7c84da5e9f68",
+    "passed": 55,
+    "failed": 0,
+    "cases": [
+     {
+      "id": "weather-01",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "weather-02",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "weather-03",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "weather-04",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "weather-05",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "weather-06",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "weather-07",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "weather-08",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "weather-09",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "weather-10",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "weather-11",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "weather-12",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "currency-01",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "currency-02",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "currency-03",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "currency-04",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "currency-05",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "currency-06",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "currency-07",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "currency-08",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "currency-09",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "currency-10",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "alarm-01",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "alarm-02",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "alarm-03",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "alarm-04",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "alarm-05",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "alarm-06",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "alarm-07",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "alarm-08",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "email-01",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "email-02",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "email-03",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "email-04",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "email-05",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "email-06",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "stock-01",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "stock-02",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "stock-03",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "stock-04",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "stock-05",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "stock-06",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "stock-07",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "stock-08",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "flight-01",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "flight-02",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "flight-03",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "flight-04",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "flight-05",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "flight-06",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "wiki-01",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "wiki-02",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "wiki-03",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "wiki-04",
+      "passed": true,
+      "reason": "tool call matched"
+     },
+     {
+      "id": "wiki-05",
+      "passed": true,
+      "reason": "tool call matched"
+     }
+    ]
+   },
+   "quants": {
+    "Q8_0": {
+     "quant": "Q8_0",
+     "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "gen"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "summary": {
+      "cases": 55,
+      "outcomes": {
+       "unchanged_pass": 55,
+       "unchanged_fail": 0,
+       "regression": 0,
+       "improvement": 0
+      },
+      "referencePassed": 55,
+      "quantPassed": 55,
+      "divergence": {
+       "identical": 53,
+       "diverged": 2,
+       "medianFirstPosition": 2.0,
+       "minFirstPosition": 2,
+       "maxFirstPosition": 2
+      },
+      "regressions": [],
+      "improvements": []
+     },
+     "regressions": [],
+     "improvements": [],
+     "cases": [
+      {
+       "id": "weather-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-09",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-10",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-11",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-12",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-09",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-10",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-08",
+       "class": "unchanged_pass",
+       "firstDivergence": 2,
+       "kind": "token"
+      },
+      {
+       "id": "flight-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-04",
+       "class": "unchanged_pass",
+       "firstDivergence": 2,
+       "kind": "token"
+      },
+      {
+       "id": "wiki-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      }
+     ]
+    },
+    "Q6_K": {
+     "quant": "Q6_K",
+     "sha256": "54e1bd947c77167823d45bf495f1c3e2d226ca7fb242f83cfa141ee3a6ab55c6",
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "gen"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "summary": {
+      "cases": 55,
+      "outcomes": {
+       "unchanged_pass": 55,
+       "unchanged_fail": 0,
+       "regression": 0,
+       "improvement": 0
+      },
+      "referencePassed": 55,
+      "quantPassed": 55,
+      "divergence": {
+       "identical": 55,
+       "diverged": 0,
+       "medianFirstPosition": null,
+       "minFirstPosition": null,
+       "maxFirstPosition": null
+      },
+      "regressions": [],
+      "improvements": []
+     },
+     "regressions": [],
+     "improvements": [],
+     "cases": [
+      {
+       "id": "weather-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-09",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-10",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-11",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-12",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-09",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-10",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      }
+     ]
+    },
+    "Q5_K_M": {
+     "quant": "Q5_K_M",
+     "sha256": "41e51fb0be5f472d323055f2734d986d5a2429570973508fa6322f3f07f6d7f3",
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "gen"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "summary": {
+      "cases": 55,
+      "outcomes": {
+       "unchanged_pass": 55,
+       "unchanged_fail": 0,
+       "regression": 0,
+       "improvement": 0
+      },
+      "referencePassed": 55,
+      "quantPassed": 55,
+      "divergence": {
+       "identical": 54,
+       "diverged": 1,
+       "medianFirstPosition": 2.0,
+       "minFirstPosition": 2,
+       "maxFirstPosition": 2
+      },
+      "regressions": [],
+      "improvements": []
+     },
+     "regressions": [],
+     "improvements": [],
+     "cases": [
+      {
+       "id": "weather-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-09",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-10",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-11",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-12",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-09",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-10",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-08",
+       "class": "unchanged_pass",
+       "firstDivergence": 2,
+       "kind": "token"
+      },
+      {
+       "id": "flight-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      }
+     ]
+    },
+    "Q4_K_M": {
+     "quant": "Q4_K_M",
+     "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "gen"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "summary": {
+      "cases": 55,
+      "outcomes": {
+       "unchanged_pass": 55,
+       "unchanged_fail": 0,
+       "regression": 0,
+       "improvement": 0
+      },
+      "referencePassed": 55,
+      "quantPassed": 55,
+      "divergence": {
+       "identical": 52,
+       "diverged": 3,
+       "medianFirstPosition": 2.0,
+       "minFirstPosition": 2,
+       "maxFirstPosition": 2
+      },
+      "regressions": [],
+      "improvements": []
+     },
+     "regressions": [],
+     "improvements": [],
+     "cases": [
+      {
+       "id": "weather-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-06",
+       "class": "unchanged_pass",
+       "firstDivergence": 2,
+       "kind": "token"
+      },
+      {
+       "id": "weather-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-09",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-10",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-11",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-12",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-09",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-10",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-02",
+       "class": "unchanged_pass",
+       "firstDivergence": 2,
+       "kind": "token"
+      },
+      {
+       "id": "wiki-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-04",
+       "class": "unchanged_pass",
+       "firstDivergence": 2,
+       "kind": "token"
+      },
+      {
+       "id": "wiki-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      }
+     ]
+    },
+    "Q3_K_M": {
+     "quant": "Q3_K_M",
+     "sha256": "8473d37e24b5eb303687da902fbdaacf829e49978009b7d19a3257c21edf0c7d",
+     "engine": {
+      "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+      "buildFlags": {
+       "CMAKE_CUDA_ARCHITECTURES": "86",
+       "CMAKE_GENERATOR": "Visual Studio 17 2022",
+       "GGML_CUDA": "ON"
+      },
+      "tool": {
+       "name": "qc_logits/1",
+       "mode": "gen"
+      },
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "NVIDIA GeForce RTX 3080 Ti",
+      "gpu": "NVIDIA GeForce RTX 3080 Ti",
+      "driver": "621.40"
+     },
+     "summary": {
+      "cases": 55,
+      "outcomes": {
+       "unchanged_pass": 54,
+       "unchanged_fail": 0,
+       "regression": 1,
+       "improvement": 0
+      },
+      "referencePassed": 55,
+      "quantPassed": 54,
+      "divergence": {
+       "identical": 45,
+       "diverged": 10,
+       "medianFirstPosition": 9.0,
+       "minFirstPosition": 2,
+       "maxFirstPosition": 9
+      },
+      "regressions": [
+       "alarm-08"
+      ],
+      "improvements": []
+     },
+     "regressions": [
+      {
+       "id": "alarm-08",
+       "firstDivergence": {
+        "position": 9,
+        "kind": "token",
+        "refToken": 7511,
+        "quantToken": 2782
+       },
+       "refText": "<tool_call>\n<function=set_alarm>\n<parameter=time>\n18:20\n</parameter>\n<parameter=label>\npick up kids\n</parameter>\n</function>\n</tool_call>",
+       "quantText": "<tool_call>\n<function=set_alarm>\n<parameter=label>\npick up kids\"\n</parameter>\n<parameter=time>\n18:20\n</parameter>\n</function>\n</tool_call>",
+       "refReason": "tool call matched",
+       "quantReason": "arguments {\"label\": \"pick up kids\\\"\", \"time\": \"18:20\"} != {\"label\": \"pick up kids\", \"time\": \"18:20\"}"
+      }
+     ],
+     "improvements": [],
+     "cases": [
+      {
+       "id": "weather-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-09",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-10",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-11",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "weather-12",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-01",
+       "class": "unchanged_pass",
+       "firstDivergence": 2,
+       "kind": "token"
+      },
+      {
+       "id": "currency-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-03",
+       "class": "unchanged_pass",
+       "firstDivergence": 2,
+       "kind": "token"
+      },
+      {
+       "id": "currency-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-09",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "currency-10",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "alarm-01",
+       "class": "unchanged_pass",
+       "firstDivergence": 9,
+       "kind": "token"
+      },
+      {
+       "id": "alarm-02",
+       "class": "unchanged_pass",
+       "firstDivergence": 9,
+       "kind": "token"
+      },
+      {
+       "id": "alarm-03",
+       "class": "unchanged_pass",
+       "firstDivergence": 9,
+       "kind": "token"
+      },
+      {
+       "id": "alarm-04",
+       "class": "unchanged_pass",
+       "firstDivergence": 9,
+       "kind": "token"
+      },
+      {
+       "id": "alarm-05",
+       "class": "unchanged_pass",
+       "firstDivergence": 9,
+       "kind": "token"
+      },
+      {
+       "id": "alarm-06",
+       "class": "unchanged_pass",
+       "firstDivergence": 9,
+       "kind": "token"
+      },
+      {
+       "id": "alarm-07",
+       "class": "unchanged_pass",
+       "firstDivergence": 9,
+       "kind": "token"
+      },
+      {
+       "id": "alarm-08",
+       "class": "regression",
+       "firstDivergence": 9,
+       "kind": "token"
+      },
+      {
+       "id": "email-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "email-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-07",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "stock-08",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "flight-06",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-01",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-02",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-03",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-04",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      },
+      {
+       "id": "wiki-05",
+       "class": "unchanged_pass",
+       "firstDivergence": null,
+       "kind": "identical"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

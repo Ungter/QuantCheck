@@ -1,0 +1,931 @@
+{
+ "format": "quantcheck-report/1",
+ "createdUtc": "2026-12-19T18:21:25Z",
+ "model": "LiquidAI/LFM3-1.7B",
+ "repo": "LiquidAI/LFM3-1.7B-GGUF",
+ "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+ "run": {
+  "backend": "CPU",
+  "threads": 8,
+  "n_gpu_layers": 0,
+  "device": "NVIDIA GeForce RTX 3080 Ti",
+  "gpu": "NVIDIA GeForce RTX 3080 Ti",
+  "driver": "621.40",
+  "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+  "buildFlags": {
+   "CMAKE_CUDA_ARCHITECTURES": "86",
+   "CMAKE_GENERATOR": "Visual Studio 17 2022",
+   "GGML_CUDA": "ON"
+  },
+  "variants": [
+   "plain"
+  ]
+ },
+ "thresholds": {
+  "source": "quantcheck.toml",
+  "marginThreshold": 0.6931471805599453,
+  "maxKld": 0.02,
+  "maxConfidentFlipRate": 0.005,
+  "maxOutcomeRegressions": {
+   "default": 0,
+   "presets": {
+    "qa-exact": 8,
+    "json-extract": 0,
+    "tool-calls": 0
+   }
+  },
+  "requireTemplateMatch": true
+ },
+ "fidelity": {
+  "positions": 1024,
+  "k": 32,
+  "marginThreshold": 0.6931471805599453,
+  "effectiveMarginThreshold": 0.6931471805599453,
+  "kldMethod": "coarsened lumped-tail lower bound: KLD(p\u0303||q\u0303) <= KLD(p||q); exact when k == vocab",
+  "perQuant": [
+   {
+    "quant": "Q8_0",
+    "bytes": 1846238496,
+    "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
+    "positions": 1024,
+    "k": 32,
+    "kldMean": 0.0016282435934215419,
+    "kldByVariant": [
+     0.0016282435934215419
+    ],
+    "confidentFlipRate": 0.0,
+    "confidentFlipRateByVariant": [
+     0.0
+    ],
+    "top1Agreement": {
+     "agree": 1013,
+     "total": 1024,
+     "rate": 0.9892578125
+    },
+    "confidentFlips": 0,
+    "nearTieFlips": 11,
+    "flipsTotal": 11,
+    "chatTemplate": {
+     "sha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "referenceSha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "matches": true
+    },
+    "engine": {
+     "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+     "buildFlags": {
+      "CMAKE_CUDA_ARCHITECTURES": "86",
+      "CMAKE_GENERATOR": "Visual Studio 17 2022",
+      "GGML_CUDA": "ON"
+     },
+     "tool": {
+      "name": "qc_logits/1",
+      "mode": "force"
+     },
+     "backend": "CPU",
+     "n_gpu_layers": 0,
+     "threads": 8,
+     "threadsBatch": 8,
+     "device": "NVIDIA GeForce RTX 3080 Ti",
+     "gpu": "NVIDIA GeForce RTX 3080 Ti",
+     "driver": "621.40"
+    },
+    "failures": [],
+    "flipsAboveFloor": 0,
+    "confidentFlipRateAboveFloor": 0.0,
+    "kldMeanAboveFloor": 0.0015776132417623476,
+    "passed": true
+   },
+   {
+    "quant": "Q5_K_M",
+    "bytes": 1258663200,
+    "sha256": "41e51fb0be5f472d323055f2734d986d5a2429570973508fa6322f3f07f6d7f3",
+    "positions": 1024,
+    "k": 32,
+    "kldMean": 0.015912239536804904,
+    "kldByVariant": [
+     0.015912239536804904
+    ],
+    "confidentFlipRate": 0.00390625,
+    "confidentFlipRateByVariant": [
+     0.00390625
+    ],
+    "top1Agreement": {
+     "agree": 989,
+     "total": 1024,
+     "rate": 0.9658203125
+    },
+    "confidentFlips": 4,
+    "nearTieFlips": 31,
+    "flipsTotal": 35,
+    "chatTemplate": {
+     "sha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "referenceSha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "matches": true
+    },
+    "engine": {
+     "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+     "buildFlags": {
+      "CMAKE_CUDA_ARCHITECTURES": "86",
+      "CMAKE_GENERATOR": "Visual Studio 17 2022",
+      "GGML_CUDA": "ON"
+     },
+     "tool": {
+      "name": "qc_logits/1",
+      "mode": "force"
+     },
+     "backend": "CPU",
+     "n_gpu_layers": 0,
+     "threads": 8,
+     "threadsBatch": 8,
+     "device": "NVIDIA GeForce RTX 3080 Ti",
+     "gpu": "NVIDIA GeForce RTX 3080 Ti",
+     "driver": "621.40"
+    },
+    "failures": [
+     {
+      "quant": "Q5_K_M",
+      "metric": "outcome_regressions",
+      "preset": "json-extract",
+      "value": 1,
+      "threshold": 0
+     }
+    ],
+    "flipsAboveFloor": 4,
+    "confidentFlipRateAboveFloor": 0.00390625,
+    "kldMeanAboveFloor": 0.01586160918514571,
+    "passed": false
+   },
+   {
+    "quant": "Q4_K_M",
+    "bytes": 1099627808,
+    "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+    "positions": 1024,
+    "k": 32,
+    "kldMean": 0.03446344796799046,
+    "kldByVariant": [
+     0.03446344796799046
+    ],
+    "confidentFlipRate": 0.0068359375,
+    "confidentFlipRateByVariant": [
+     0.0068359375
+    ],
+    "top1Agreement": {
+     "agree": 968,
+     "total": 1024,
+     "rate": 0.9453125
+    },
+    "confidentFlips": 7,
+    "nearTieFlips": 49,
+    "flipsTotal": 56,
+    "chatTemplate": {
+     "sha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "referenceSha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "matches": true
+    },
+    "engine": {
+     "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+     "buildFlags": {
+      "CMAKE_CUDA_ARCHITECTURES": "86",
+      "CMAKE_GENERATOR": "Visual Studio 17 2022",
+      "GGML_CUDA": "ON"
+     },
+     "tool": {
+      "name": "qc_logits/1",
+      "mode": "force"
+     },
+     "backend": "CPU",
+     "n_gpu_layers": 0,
+     "threads": 8,
+     "threadsBatch": 8,
+     "device": "NVIDIA GeForce RTX 3080 Ti",
+     "gpu": "NVIDIA GeForce RTX 3080 Ti",
+     "driver": "621.40"
+    },
+    "failures": [
+     {
+      "quant": "Q4_K_M",
+      "metric": "kld_above_floor",
+      "value": 0.03441281761633127,
+      "threshold": 0.02
+     },
+     {
+      "quant": "Q4_K_M",
+      "metric": "confident_flip_rate_above_floor",
+      "value": 0.0068359375,
+      "threshold": 0.005
+     },
+     {
+      "quant": "Q4_K_M",
+      "metric": "outcome_regressions",
+      "preset": "tool-calls",
+      "value": 2,
+      "threshold": 0
+     }
+    ],
+    "flipsAboveFloor": 7,
+    "confidentFlipRateAboveFloor": 0.0068359375,
+    "kldMeanAboveFloor": 0.03441281761633127,
+    "passed": false
+   },
+   {
+    "quant": "Q3_K_M",
+    "bytes": 914905056,
+    "sha256": "8473d37e24b5eb303687da902fbdaacf829e49978009b7d19a3257c21edf0c7d",
+    "positions": 1024,
+    "k": 32,
+    "kldMean": 0.11523485768647776,
+    "kldByVariant": [
+     0.11523485768647776
+    ],
+    "confidentFlipRate": 0.0419921875,
+    "confidentFlipRateByVariant": [
+     0.0419921875
+    ],
+    "top1Agreement": {
+     "agree": 913,
+     "total": 1024,
+     "rate": 0.8916015625
+    },
+    "confidentFlips": 43,
+    "nearTieFlips": 68,
+    "flipsTotal": 111,
+    "chatTemplate": {
+     "sha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "referenceSha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "matches": true
+    },
+    "engine": {
+     "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+     "buildFlags": {
+      "CMAKE_CUDA_ARCHITECTURES": "86",
+      "CMAKE_GENERATOR": "Visual Studio 17 2022",
+      "GGML_CUDA": "ON"
+     },
+     "tool": {
+      "name": "qc_logits/1",
+      "mode": "force"
+     },
+     "backend": "CPU",
+     "n_gpu_layers": 0,
+     "threads": 8,
+     "threadsBatch": 8,
+     "device": "NVIDIA GeForce RTX 3080 Ti",
+     "gpu": "NVIDIA GeForce RTX 3080 Ti",
+     "driver": "621.40"
+    },
+    "failures": [
+     {
+      "quant": "Q3_K_M",
+      "metric": "kld_above_floor",
+      "value": 0.11518422733481856,
+      "threshold": 0.02
+     },
+     {
+      "quant": "Q3_K_M",
+      "metric": "confident_flip_rate_above_floor",
+      "value": 0.0419921875,
+      "threshold": 0.005
+     },
+     {
+      "quant": "Q3_K_M",
+      "metric": "outcome_regressions",
+      "preset": "tool-calls",
+      "value": 1,
+      "threshold": 0
+     }
+    ],
+    "flipsAboveFloor": 43,
+    "confidentFlipRateAboveFloor": 0.0419921875,
+    "kldMeanAboveFloor": 0.11518422733481856,
+    "passed": false
+   },
+   {
+    "quant": "QAD-Q4_0",
+    "bytes": 1049615680,
+    "sha256": "43a7d09a0e9cba91b63eb7052488b9564569bddfd65754d2e426465e572a7452",
+    "positions": 1024,
+    "k": 32,
+    "kldMean": 0.07995130099415454,
+    "kldByVariant": [
+     0.07995130099415454
+    ],
+    "confidentFlipRate": 0.0205078125,
+    "confidentFlipRateByVariant": [
+     0.0205078125
+    ],
+    "top1Agreement": {
+     "agree": 949,
+     "total": 1024,
+     "rate": 0.9267578125
+    },
+    "confidentFlips": 21,
+    "nearTieFlips": 54,
+    "flipsTotal": 75,
+    "chatTemplate": {
+     "sha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "referenceSha256": "f45005c50cd2a97329722bf3a2dee9f16c04cdf825a589b280fb7e99e6827818",
+     "matches": true
+    },
+    "engine": {
+     "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+     "buildFlags": {
+      "CMAKE_CUDA_ARCHITECTURES": "86",
+      "CMAKE_GENERATOR": "Visual Studio 17 2022",
+      "GGML_CUDA": "ON"
+     },
+     "tool": {
+      "name": "qc_logits/1",
+      "mode": "force"
+     },
+     "backend": "CPU",
+     "n_gpu_layers": 0,
+     "threads": 8,
+     "threadsBatch": 8,
+     "device": "NVIDIA GeForce RTX 3080 Ti",
+     "gpu": "NVIDIA GeForce RTX 3080 Ti",
+     "driver": "621.40"
+    },
+    "failures": [
+     {
+      "quant": "QAD-Q4_0",
+      "metric": "kld_above_floor",
+      "value": 0.07990067064249534,
+      "threshold": 0.02
+     },
+     {
+      "quant": "QAD-Q4_0",
+      "metric": "confident_flip_rate_above_floor",
+      "value": 0.0205078125,
+      "threshold": 0.005
+     }
+    ],
+    "flipsAboveFloor": 21,
+    "confidentFlipRateAboveFloor": 0.0205078125,
+    "kldMeanAboveFloor": 0.07990067064249534,
+    "passed": false
+   }
+  ]
+ },
+ "outcomes": {
+  "presets": [
+   {
+    "preset": "json-extract",
+    "file": "workloads/json-extract.jsonl",
+    "caseCount": 53,
+    "sha256": "6d73906756f8077ba33d0621e6782065246b919adfd4b2b83205b2dd3f6aaee9",
+    "promptsSha256": "3ee69bd77f4a4073e7ed70b1f2d3a661270bcad27ca78b5c39100d687dd7524c",
+    "perQuant": [
+     {
+      "quant": "Q8_0",
+      "cases": 53,
+      "unchangedPass": 53,
+      "unchangedFail": 0,
+      "regression": 0,
+      "improvement": 0,
+      "identical": 53,
+      "medianFirstDivergence": null,
+      "regressionThreshold": 0,
+      "passed": true
+     },
+     {
+      "quant": "Q5_K_M",
+      "cases": 53,
+      "unchangedPass": 52,
+      "unchangedFail": 0,
+      "regression": 1,
+      "improvement": 0,
+      "identical": 52,
+      "medianFirstDivergence": 23.0,
+      "regressionThreshold": 0,
+      "passed": false
+     },
+     {
+      "quant": "Q4_K_M",
+      "cases": 53,
+      "unchangedPass": 53,
+      "unchangedFail": 0,
+      "regression": 0,
+      "improvement": 0,
+      "identical": 52,
+      "medianFirstDivergence": 30.0,
+      "regressionThreshold": 0,
+      "passed": true
+     },
+     {
+      "quant": "Q3_K_M",
+      "cases": 53,
+      "unchangedPass": 53,
+      "unchangedFail": 0,
+      "regression": 0,
+      "improvement": 0,
+      "identical": 43,
+      "medianFirstDivergence": 1.0,
+      "regressionThreshold": 0,
+      "passed": true
+     },
+     {
+      "quant": "QAD-Q4_0",
+      "cases": 53,
+      "unchangedPass": 53,
+      "unchangedFail": 0,
+      "regression": 0,
+      "improvement": 0,
+      "identical": 53,
+      "medianFirstDivergence": null,
+      "regressionThreshold": 0,
+      "passed": true
+     }
+    ]
+   },
+   {
+    "preset": "tool-calls",
+    "file": "workloads/tool-calls.jsonl",
+    "caseCount": 55,
+    "sha256": "b87f98e0579c1c1d132f1619dc6cb0d7776dad2928b2ef5b40240eb3c8c22248",
+    "promptsSha256": "d36f184d2d1b49e22b066e1d48558f9b58e2ea570ce8d78e271bc69cb4ea00f5",
+    "perQuant": [
+     {
+      "quant": "Q8_0",
+      "cases": 55,
+      "unchangedPass": 55,
+      "unchangedFail": 0,
+      "regression": 0,
+      "improvement": 0,
+      "identical": 53,
+      "medianFirstDivergence": 2.0,
+      "regressionThreshold": 0,
+      "passed": true
+     },
+     {
+      "quant": "Q5_K_M",
+      "cases": 55,
+      "unchangedPass": 55,
+      "unchangedFail": 0,
+      "regression": 0,
+      "improvement": 0,
+      "identical": 55,
+      "medianFirstDivergence": null,
+      "regressionThreshold": 0,
+      "passed": true
+     },
+     {
+      "quant": "Q4_K_M",
+      "cases": 55,
+      "unchangedPass": 53,
+      "unchangedFail": 0,
+      "regression": 2,
+      "improvement": 0,
+      "identical": 50,
+      "medianFirstDivergence": 2.0,
+      "regressionThreshold": 0,
+      "passed": false
+     },
+     {
+      "quant": "Q3_K_M",
+      "cases": 55,
+      "unchangedPass": 54,
+      "unchangedFail": 0,
+      "regression": 1,
+      "improvement": 0,
+      "identical": 46,
+      "medianFirstDivergence": 9.0,
+      "regressionThreshold": 0,
+      "passed": false
+     },
+     {
+      "quant": "QAD-Q4_0",
+      "cases": 55,
+      "unchangedPass": 55,
+      "unchangedFail": 0,
+      "regression": 0,
+      "improvement": 0,
+      "identical": 55,
+      "medianFirstDivergence": null,
+      "regressionThreshold": 0,
+      "passed": true
+     }
+    ]
+   }
+  ]
+ },
+ "noiseFloor": {
+  "status": "measured",
+  "note": "flips and KLD are reported and gated above this floor: flips with a reference margin above flipMaxMargin, mean KLD above kldMeanMax",
+  "source": "runs/quant-check/validation/noise-floor.json",
+  "sha256": "229112dd443bb3cea8c84c571d585a8b1e86f809400c190d0c7682cd0e44aa95",
+  "modelSha256": "39158a79f56edb85e0c4252ce6447b8d7883ef82ffedd02f0cda7c84da5e9f68",
+  "promptsSha256": "1e4ecb63c8bee390a18c1f082933c9d59ff279c63dfe174b001ff68ff8f3ec5a",
+  "base": {
+   "backend": "cuda",
+   "threads": 8,
+   "ngl": 99
+  },
+  "kldMeanMax": 5.063035165919415e-05,
+  "kldMaxMax": 0.015562704667357357,
+  "flipMaxMargin": 0.01528358459,
+  "confidentFlipRateMax": 0.0,
+  "marginThreshold": 0.6931471805599453,
+  "threads": [
+   4,
+   8,
+   16,
+   24
+  ],
+  "backends": [
+   "cpu",
+   "cuda"
+  ],
+  "selfCheck": {
+   "label": "cuda-t8",
+   "mode": "force",
+   "backend": "cuda",
+   "threads": 8,
+   "ngl": 99,
+   "positions": 1024,
+   "kld": {
+    "mean": 0.0,
+    "max": 0.0
+   },
+   "top1Agreement": {
+    "agree": 1024,
+    "total": 1024,
+    "rate": 1.0
+   },
+   "flips": {
+    "total": 0,
+    "nearTie": 0,
+    "confident": 0,
+    "maxRefMargin": 0.0
+   },
+   "identical": true
+  },
+  "engine": {
+   "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+   "buildFlags": {
+    "CMAKE_CUDA_ARCHITECTURES": "86",
+    "CMAKE_GENERATOR": "Visual Studio 17 2022",
+    "GGML_CUDA": "ON"
+   },
+   "tool": {
+    "name": "qc_logits/1",
+    "mode": "gen"
+   },
+   "backend": "CUDA",
+   "n_gpu_layers": 99,
+   "threads": 8,
+   "threadsBatch": 8,
+   "device": "NVIDIA GeForce RTX 3080 Ti",
+   "gpu": "NVIDIA GeForce RTX 3080 Ti",
+   "driver": "621.40"
+  },
+  "configs": [
+   {
+    "label": "gen-vs-force",
+    "mode": "gen",
+    "backend": "cuda",
+    "threads": 8,
+    "kldMean": 5.063035165919415e-05,
+    "kldMax": 0.015562704667357357,
+    "flipsTotal": 4,
+    "confidentFlips": 0,
+    "maxFlipMargin": 0.01528358459
+   },
+   {
+    "label": "cpu-t4",
+    "mode": "force",
+    "backend": "cpu",
+    "threads": 4,
+    "kldMean": 4.3652322654515175e-05,
+    "kldMax": 0.003576564742758314,
+    "flipsTotal": 3,
+    "confidentFlips": 0,
+    "maxFlipMargin": 0.01528358459
+   },
+   {
+    "label": "cpu-t8",
+    "mode": "force",
+    "backend": "cpu",
+    "threads": 8,
+    "kldMean": 4.3652322654515175e-05,
+    "kldMax": 0.003576564742758314,
+    "flipsTotal": 3,
+    "confidentFlips": 0,
+    "maxFlipMargin": 0.01528358459
+   },
+   {
+    "label": "cpu-t16",
+    "mode": "force",
+    "backend": "cpu",
+    "threads": 16,
+    "kldMean": 4.3652322654515175e-05,
+    "kldMax": 0.003576564742758314,
+    "flipsTotal": 3,
+    "confidentFlips": 0,
+    "maxFlipMargin": 0.01528358459
+   },
+   {
+    "label": "cpu-t24",
+    "mode": "force",
+    "backend": "cpu",
+    "threads": 24,
+    "kldMean": 4.3652322654515175e-05,
+    "kldMax": 0.003576564742758314,
+    "flipsTotal": 3,
+    "confidentFlips": 0,
+    "maxFlipMargin": 0.01528358459
+   },
+   {
+    "label": "cuda-t8",
+    "mode": "force",
+    "backend": "cuda",
+    "threads": 8,
+    "kldMean": 0.0,
+    "kldMax": 0.0,
+    "flipsTotal": 0,
+    "confidentFlips": 0,
+    "maxFlipMargin": 0.0
+   }
+  ]
+ },
+ "flagged": {
+  "confidentFlips": [
+   {
+    "quant": "Q3_K_M",
+    "variant": "plain",
+    "prompt": 1,
+    "promptLabel": "p1",
+    "pos": 52,
+    "refMargin": 4.591875076,
+    "class": "confident",
+    "refToken": 1131,
+    "quantToken": 1607,
+    "refText": "11",
+    "quantText": "40",
+    "context": " 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181, 6765, 10946, 177"
+   },
+   {
+    "quant": "Q3_K_M",
+    "variant": "plain",
+    "prompt": 1,
+    "promptLabel": "p1",
+    "pos": 60,
+    "refMargin": 3.90435791,
+    "class": "confident",
+    "refToken": 2698,
+    "quantToken": 2874,
+    "refText": "68",
+    "quantText": "67",
+    "context": " 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181, 6765, 10946, 17711, 28657, 463"
+   },
+   {
+    "quant": "Q3_K_M",
+    "variant": "plain",
+    "prompt": 2,
+    "promptLabel": "p2",
+    "pos": 22,
+    "refMargin": 3.823795319,
+    "class": "confident",
+    "refToken": 17,
+    "quantToken": 514,
+    "refText": ")",
+    "quantText": ")\n",
+    "context": " \"\"\"Return the index of key in values using binary search.\"\"\"\n     left, right = 0, len(values"
+   },
+   {
+    "quant": "QAD-Q4_0",
+    "variant": "plain",
+    "prompt": 1,
+    "promptLabel": "p1",
+    "pos": 59,
+    "refMargin": 3.759305954,
+    "class": "confident",
+    "refToken": 31733,
+    "quantToken": 32292,
+    "refText": "463",
+    "quantText": "492",
+    "context": " 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181, 6765, 10946, 17711, 28657, "
+   },
+   {
+    "quant": "Q3_K_M",
+    "variant": "plain",
+    "prompt": 1,
+    "promptLabel": "p1",
+    "pos": 40,
+    "refMargin": 3.08552742,
+    "class": "confident",
+    "refToken": 25,
+    "quantToken": 33,
+    "refText": "1",
+    "quantText": "9",
+    "context": " 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 418"
+   },
+   {
+    "quant": "Q5_K_M",
+    "variant": "plain",
+    "prompt": 8,
+    "promptLabel": "p8",
+    "pos": 60,
+    "refMargin": 2.995582581,
+    "class": "confident",
+    "refToken": 597,
+    "quantToken": 2992,
+    "refText": "The",
+    "quantText": "What",
+    "context": " \nThe user asks: \"What is thirteen times seven?\" This is a simple multiplication: 13 * 7 = 91. So answer: 91.\n\nThus final answer: 91.</think>13\u202f\u00d7\u202f7\u202f=\u202f91. So the answer is **91**.<|im_end|><|endoftext|>"
+   },
+   {
+    "quant": "Q3_K_M",
+    "variant": "plain",
+    "prompt": 9,
+    "promptLabel": "p9",
+    "pos": 63,
+    "refMargin": 2.176084518,
+    "class": "confident",
+    "refToken": 309,
+    "quantToken": 22,
+    "refText": " and",
+    "quantText": ".",
+    "context": " a list of the most recent news articles. If you have any questions, please feel free to ask. I am happy to help. Let me know if there is anything else I can do for you. \n\n[Note: The above is a placeholder and does not contain actual content. The user's message is incomplete"
+   },
+   {
+    "quant": "Q5_K_M",
+    "variant": "plain",
+    "prompt": 11,
+    "promptLabel": "p11",
+    "pos": 32,
+    "refMargin": 2.051025391,
+    "class": "confident",
+    "refToken": 2096,
+    "quantToken": 16,
+    "refText": "...",
+    "quantText": "(",
+    "context": " the ingredients and stir until well blended. The resulting mixture is a smooth, homogeneous blend. This demonstrates the principle of mixing and blending.<|im_end|>\n<|im_end|>\n<|endoftext|>"
+   },
+   {
+    "quant": "Q4_K_M",
+    "variant": "plain",
+    "prompt": 11,
+    "promptLabel": "p11",
+    "pos": 32,
+    "refMargin": 2.051025391,
+    "class": "confident",
+    "refToken": 2096,
+    "quantToken": 49,
+    "refText": "...",
+    "quantText": "I",
+    "context": " the ingredients and stir until well blended. The resulting mixture is a smooth, homogeneous blend. This demonstrates the principle of mixing and blending.<|im_end|>\n<|im_end|>\n<|endoftext|>"
+   },
+   {
+    "quant": "Q3_K_M",
+    "variant": "plain",
+    "prompt": 11,
+    "promptLabel": "p11",
+    "pos": 32,
+    "refMargin": 2.051025391,
+    "class": "confident",
+    "refToken": 2096,
+    "quantToken": 67,
+    "refText": "...",
+    "quantText": "[",
+    "context": " the ingredients and stir until well blended. The resulting mixture is a smooth, homogeneous blend. This demonstrates the principle of mixing and blending.<|im_end|>\n<|im_end|>\n<|endoftext|>"
+   }
+  ],
+  "regressions": [
+   {
+    "quant": "Q4_K_M",
+    "preset": "tool-calls",
+    "id": "email-02",
+    "refMargin": 10.87881851,
+    "firstDivergence": {
+     "position": 2,
+     "kind": "token",
+     "refToken": 125021,
+     "quantToken": 8184
+    },
+    "refText": "<tool_call>\n<function=send_email>\n<parameter=to>\nbob@example.com\n</parameter>\n<parameter=subject>\nInvoice\n</parameter>\n<parameter=body>\nYour invoice is attached.\n</parameter>\n</function>\n</tool_call>",
+    "quantText": "<tool_call>\n send_email\n<parameter=to>\nbob@example.com\n</parameter>\n<parameter=subject>\nInvoice\n</parameter>\n<parameter=body>\nYour invoice is attached.\n</parameter>\n</function>\n</tool_call>",
+    "refReason": "tool call matched",
+    "quantReason": "text outside tool calls: '<tool_call>\\n send_email\\n<parameter=to>\\nbob@example.com\\n</parameter>\\n<parameter=s'"
+   },
+   {
+    "quant": "Q4_K_M",
+    "preset": "tool-calls",
+    "id": "email-03",
+    "refMargin": 8.555177689,
+    "firstDivergence": {
+     "position": 2,
+     "kind": "token",
+     "refToken": 125021,
+     "quantToken": 8184
+    },
+    "refText": "<tool_call>\n<function=send_email>\n<parameter=to>\ncarla@example.com\n</parameter>\n<parameter=subject>\nMeeting moved\n</parameter>\n<parameter=body>\nThe meeting is now on Friday.\n</parameter>\n</function>\n</tool_call>",
+    "quantText": "<tool_call>\n send_email\n{\n  \"to\": \"carla@example.com\",\n  \"subject\": \"Meeting moved\",\n  \"body\": \"The meeting is now on Friday.\"\n}\n</parameter>\n</function>\n</tool_call>",
+    "refReason": "tool call matched",
+    "quantReason": "text outside tool calls: '<tool_call>\\n send_email\\n{\\n  \"to\": \"carla@example.com\",\\n  \"subject\": \"Meeting mov'"
+   },
+   {
+    "quant": "Q5_K_M",
+    "preset": "json-extract",
+    "id": "person-08",
+    "refMargin": 4.437520981,
+    "firstDivergence": {
+     "position": 23,
+     "kind": "token",
+     "refToken": 101,
+     "quantToken": 604
+    },
+    "refText": "{\n  \"name\": \"Nina\",\n  \"age\": 26,\n  \"city\": \"Berlin\"\n}",
+    "quantText": "{\n  \"name\": \"Nina\",\n  \"age\": 26,\n  \"city\": \"Berlin\"\n}\n}",
+    "refReason": "schema valid",
+    "quantReason": "output is not valid JSON (Extra data: line 6 column 1 (char 54))"
+   },
+   {
+    "quant": "Q3_K_M",
+    "preset": "tool-calls",
+    "id": "alarm-08",
+    "refMargin": 2.926582336,
+    "firstDivergence": {
+     "position": 9,
+     "kind": "token",
+     "refToken": 7511,
+     "quantToken": 2782
+    },
+    "refText": "<tool_call>\n<function=set_alarm>\n<parameter=time>\n18:20\n</parameter>\n<parameter=label>\npick up kids\n</parameter>\n</function>\n</tool_call>",
+    "quantText": "<tool_call>\n<function=set_alarm>\n<parameter=label>\npick up kids\"\n</parameter>\n<parameter=time>\n18:20\n</parameter>\n</function>\n</tool_call>",
+    "refReason": "tool call matched",
+    "quantReason": "arguments {\"label\": \"pick up kids\\\"\", \"time\": \"18:20\"} != {\"label\": \"pick up kids\", \"time\": \"18:20\"}"
+   }
+  ]
+ },
+ "verdict": {
+  "passed": true,
+  "smallestQuant": "Q8_0",
+  "smallestQuantBytes": 1846238496,
+  "passingQuants": [
+   "Q8_0"
+  ],
+  "failures": [
+   {
+    "quant": "Q4_K_M",
+    "metric": "kld_above_floor",
+    "value": 0.03441281761633127,
+    "threshold": 0.02
+   },
+   {
+    "quant": "Q4_K_M",
+    "metric": "confident_flip_rate_above_floor",
+    "value": 0.0068359375,
+    "threshold": 0.005
+   },
+   {
+    "quant": "Q3_K_M",
+    "metric": "kld_above_floor",
+    "value": 0.11518422733481856,
+    "threshold": 0.02
+   },
+   {
+    "quant": "Q3_K_M",
+    "metric": "confident_flip_rate_above_floor",
+    "value": 0.0419921875,
+    "threshold": 0.005
+   },
+   {
+    "quant": "QAD-Q4_0",
+    "metric": "kld_above_floor",
+    "value": 0.07990067064249534,
+    "threshold": 0.02
+   },
+   {
+    "quant": "QAD-Q4_0",
+    "metric": "confident_flip_rate_above_floor",
+    "value": 0.0205078125,
+    "threshold": 0.005
+   },
+   {
+    "quant": "Q5_K_M",
+    "metric": "outcome_regressions",
+    "preset": "json-extract",
+    "value": 1,
+    "threshold": 0
+   },
+   {
+    "quant": "Q4_K_M",
+    "metric": "outcome_regressions",
+    "preset": "tool-calls",
+    "value": 2,
+    "threshold": 0
+   },
+   {
+    "quant": "Q3_K_M",
+    "metric": "outcome_regressions",
+    "preset": "tool-calls",
+    "value": 1,
+    "threshold": 0
+   }
+  ]
+ },
+ "receipt": {
+  "file": "runs/quant-check/tui-lfm3/backends/cpu/receipt.json",
+  "sha256": "452d5ef52e9a1e1976c15f932a8ed86ff58cd45c77c02053b41d9e536473cb1c"
+ }
+}

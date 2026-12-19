@@ -1,0 +1,509 @@
+{
+ "format": "quantcheck-devices/1",
+ "createdUtc": "2026-12-19T18:21:25Z",
+ "command": "python -m quantcheck run --models docs/results/quant-check/models.json --quants Q8_0,Q5_K_M,Q4_K_M,Q3_K_M,QAD-Q4_0 --prompts tools/lfm3_prompts.json --workloads workloads/json-extract.jsonl workloads/tool-calls.jsonl --backends cuda,cpu --threads 8 --config quantcheck.toml --noise-floor runs/quant-check/validation/noise-floor.json --out runs/quant-check/tui-lfm3",
+ "argv": [
+  "run",
+  "--models",
+  "docs/results/quant-check/models.json",
+  "--quants",
+  "Q8_0,Q5_K_M,Q4_K_M,Q3_K_M,QAD-Q4_0",
+  "--prompts",
+  "tools/lfm3_prompts.json",
+  "--workloads",
+  "workloads/json-extract.jsonl",
+  "workloads/tool-calls.jsonl",
+  "--backends",
+  "cuda,cpu",
+  "--threads",
+  "8",
+  "--config",
+  "quantcheck.toml",
+  "--noise-floor",
+  "runs/quant-check/validation/noise-floor.json",
+  "--out",
+  "runs/quant-check/tui-lfm3"
+ ],
+ "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+ "gpu": {
+  "name": "NVIDIA GeForce RTX 3080 Ti",
+  "driver": "621.40"
+ },
+ "backends": [
+  "cuda",
+  "cpu"
+ ],
+ "primary": "cuda",
+ "runs": {
+  "cuda": {
+   "dir": ".",
+   "fidelity": "fidelity.json",
+   "outcomes": "outcomes.json",
+   "report": "report.json",
+   "refpack": "refpack",
+   "refpackDataSha256": "ded423372009b7f95a1a81ab835cc590a731ac6209e7ca45f03930941f7b77af",
+   "engine": {
+    "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+    "buildFlags": {
+     "CMAKE_CUDA_ARCHITECTURES": "86",
+     "CMAKE_GENERATOR": "Visual Studio 17 2022",
+     "GGML_CUDA": "ON"
+    },
+    "tool": {
+     "name": "qc_logits/1",
+     "mode": "gen"
+    },
+    "backend": "CUDA",
+    "n_gpu_layers": 99,
+    "threads": 8,
+    "threadsBatch": 8,
+    "device": "NVIDIA GeForce RTX 3080 Ti",
+    "gpu": "NVIDIA GeForce RTX 3080 Ti",
+    "driver": "621.40"
+   },
+   "exitCode": 0
+  },
+  "cpu": {
+   "dir": "backends/cpu",
+   "fidelity": "backends/cpu/fidelity.json",
+   "outcomes": "backends/cpu/outcomes.json",
+   "report": "backends/cpu/report.json",
+   "refpack": "backends/cpu/refpack",
+   "refpackDataSha256": "330b98eccc324c2009b5a631bdae916af928ef800e1966890ae952b0efe1ad68",
+   "engine": {
+    "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+    "buildFlags": {
+     "CMAKE_CUDA_ARCHITECTURES": "86",
+     "CMAKE_GENERATOR": "Visual Studio 17 2022",
+     "GGML_CUDA": "ON"
+    },
+    "tool": {
+     "name": "qc_logits/1",
+     "mode": "gen"
+    },
+    "backend": "CPU",
+    "n_gpu_layers": 0,
+    "threads": 8,
+    "threadsBatch": 8,
+    "device": "NVIDIA GeForce RTX 3080 Ti",
+    "gpu": "NVIDIA GeForce RTX 3080 Ti",
+    "driver": "621.40"
+   },
+   "exitCode": 0
+  }
+ },
+ "reference": {
+  "cpu": {
+   "versus": "cuda",
+   "positions": 1024,
+   "commonPrefixPositions": 1010,
+   "promptsIdentical": 15,
+   "prompts": 16,
+   "firstDivergence": {
+    "p0": null,
+    "p1": null,
+    "p2": null,
+    "p3": null,
+    "p4": null,
+    "p5": null,
+    "p6": null,
+    "p7": null,
+    "p8": 50,
+    "p9": null,
+    "p10": null,
+    "p11": null,
+    "p12": null,
+    "p13": null,
+    "p14": null,
+    "p15": null
+   }
+  }
+ },
+ "quants": {
+  "Q8_0": {
+   "backends": {
+    "cuda": {
+     "meanKld": 0.0013161925853908973,
+     "top1Agree": 1010,
+     "positions": 1024,
+     "flips": 14,
+     "nearTie": 14,
+     "confident": 0,
+     "regressions": {
+      "json-extract": 0,
+      "tool-calls": 0
+     },
+     "passed": true
+    },
+    "cpu": {
+     "meanKld": 0.0016282435934215419,
+     "top1Agree": 1013,
+     "positions": 1024,
+     "flips": 11,
+     "nearTie": 11,
+     "confident": 0,
+     "regressions": {
+      "json-extract": 0,
+      "tool-calls": 0
+     },
+     "passed": true
+    }
+   },
+   "outcomeAgreement": {
+    "cpu": {
+     "json-extract": {
+      "cases": 53,
+      "sameClass": 53,
+      "differ": []
+     },
+     "tool-calls": {
+      "cases": 55,
+      "sameClass": 55,
+      "differ": []
+     }
+    }
+   }
+  },
+  "Q5_K_M": {
+   "backends": {
+    "cuda": {
+     "meanKld": 0.015419484127944994,
+     "top1Agree": 983,
+     "positions": 1024,
+     "flips": 41,
+     "nearTie": 38,
+     "confident": 3,
+     "regressions": {
+      "json-extract": 0,
+      "tool-calls": 0
+     },
+     "passed": true
+    },
+    "cpu": {
+     "meanKld": 0.015912239536804904,
+     "top1Agree": 989,
+     "positions": 1024,
+     "flips": 35,
+     "nearTie": 31,
+     "confident": 4,
+     "regressions": {
+      "json-extract": 1,
+      "tool-calls": 0
+     },
+     "passed": false
+    }
+   },
+   "outcomeAgreement": {
+    "cpu": {
+     "json-extract": {
+      "cases": 53,
+      "sameClass": 52,
+      "differ": [
+       "person-08"
+      ]
+     },
+     "tool-calls": {
+      "cases": 55,
+      "sameClass": 55,
+      "differ": []
+     }
+    }
+   }
+  },
+  "Q4_K_M": {
+   "backends": {
+    "cuda": {
+     "meanKld": 0.03508254530947924,
+     "top1Agree": 964,
+     "positions": 1024,
+     "flips": 60,
+     "nearTie": 53,
+     "confident": 7,
+     "regressions": {
+      "json-extract": 0,
+      "tool-calls": 0
+     },
+     "passed": false
+    },
+    "cpu": {
+     "meanKld": 0.03446344796799046,
+     "top1Agree": 968,
+     "positions": 1024,
+     "flips": 56,
+     "nearTie": 49,
+     "confident": 7,
+     "regressions": {
+      "json-extract": 0,
+      "tool-calls": 2
+     },
+     "passed": false
+    }
+   },
+   "outcomeAgreement": {
+    "cpu": {
+     "json-extract": {
+      "cases": 53,
+      "sameClass": 53,
+      "differ": []
+     },
+     "tool-calls": {
+      "cases": 55,
+      "sameClass": 53,
+      "differ": [
+       "email-02",
+       "email-03"
+      ]
+     }
+    }
+   }
+  },
+  "Q3_K_M": {
+   "backends": {
+    "cuda": {
+     "meanKld": 0.11255175559454339,
+     "top1Agree": 908,
+     "positions": 1024,
+     "flips": 116,
+     "nearTie": 74,
+     "confident": 42,
+     "regressions": {
+      "json-extract": 0,
+      "tool-calls": 1
+     },
+     "passed": false
+    },
+    "cpu": {
+     "meanKld": 0.11523485768647776,
+     "top1Agree": 913,
+     "positions": 1024,
+     "flips": 111,
+     "nearTie": 68,
+     "confident": 43,
+     "regressions": {
+      "json-extract": 0,
+      "tool-calls": 1
+     },
+     "passed": false
+    }
+   },
+   "outcomeAgreement": {
+    "cpu": {
+     "json-extract": {
+      "cases": 53,
+      "sameClass": 53,
+      "differ": []
+     },
+     "tool-calls": {
+      "cases": 55,
+      "sameClass": 55,
+      "differ": []
+     }
+    }
+   }
+  },
+  "QAD-Q4_0": {
+   "backends": {
+    "cuda": {
+     "meanKld": 0.07985384949632349,
+     "top1Agree": 950,
+     "positions": 1024,
+     "flips": 74,
+     "nearTie": 53,
+     "confident": 21,
+     "regressions": {
+      "json-extract": 0,
+      "tool-calls": 0
+     },
+     "passed": false
+    },
+    "cpu": {
+     "meanKld": 0.07995130099415454,
+     "top1Agree": 949,
+     "positions": 1024,
+     "flips": 75,
+     "nearTie": 54,
+     "confident": 21,
+     "regressions": {
+      "json-extract": 0,
+      "tool-calls": 0
+     },
+     "passed": false
+    }
+   },
+   "outcomeAgreement": {
+    "cpu": {
+     "json-extract": {
+      "cases": 53,
+      "sameClass": 53,
+      "differ": []
+     },
+     "tool-calls": {
+      "cases": 55,
+      "sameClass": 55,
+      "differ": []
+     }
+    }
+   }
+  }
+ },
+ "verdict": {
+  "gated": true,
+  "passed": true,
+  "quants": {
+   "Q8_0": {
+    "passed": true,
+    "failures": []
+   },
+   "Q5_K_M": {
+    "passed": false,
+    "failures": [
+     {
+      "quant": "Q5_K_M",
+      "metric": "outcome_regressions",
+      "preset": "json-extract",
+      "value": 1,
+      "threshold": 0,
+      "backend": "cpu"
+     }
+    ]
+   },
+   "Q4_K_M": {
+    "passed": false,
+    "failures": [
+     {
+      "quant": "Q4_K_M",
+      "metric": "kld_above_floor",
+      "value": 0.03503191495782005,
+      "threshold": 0.02,
+      "backend": "cuda"
+     },
+     {
+      "quant": "Q4_K_M",
+      "metric": "confident_flip_rate_above_floor",
+      "value": 0.0068359375,
+      "threshold": 0.005,
+      "backend": "cuda"
+     },
+     {
+      "quant": "Q4_K_M",
+      "metric": "kld_above_floor",
+      "value": 0.03441281761633127,
+      "threshold": 0.02,
+      "backend": "cpu"
+     },
+     {
+      "quant": "Q4_K_M",
+      "metric": "confident_flip_rate_above_floor",
+      "value": 0.0068359375,
+      "threshold": 0.005,
+      "backend": "cpu"
+     },
+     {
+      "quant": "Q4_K_M",
+      "metric": "outcome_regressions",
+      "preset": "tool-calls",
+      "value": 2,
+      "threshold": 0,
+      "backend": "cpu"
+     }
+    ]
+   },
+   "Q3_K_M": {
+    "passed": false,
+    "failures": [
+     {
+      "quant": "Q3_K_M",
+      "metric": "kld_above_floor",
+      "value": 0.11250112524288419,
+      "threshold": 0.02,
+      "backend": "cuda"
+     },
+     {
+      "quant": "Q3_K_M",
+      "metric": "confident_flip_rate_above_floor",
+      "value": 0.041015625,
+      "threshold": 0.005,
+      "backend": "cuda"
+     },
+     {
+      "quant": "Q3_K_M",
+      "metric": "outcome_regressions",
+      "preset": "tool-calls",
+      "value": 1,
+      "threshold": 0,
+      "backend": "cuda"
+     },
+     {
+      "quant": "Q3_K_M",
+      "metric": "kld_above_floor",
+      "value": 0.11518422733481856,
+      "threshold": 0.02,
+      "backend": "cpu"
+     },
+     {
+      "quant": "Q3_K_M",
+      "metric": "confident_flip_rate_above_floor",
+      "value": 0.0419921875,
+      "threshold": 0.005,
+      "backend": "cpu"
+     },
+     {
+      "quant": "Q3_K_M",
+      "metric": "outcome_regressions",
+      "preset": "tool-calls",
+      "value": 1,
+      "threshold": 0,
+      "backend": "cpu"
+     }
+    ]
+   },
+   "QAD-Q4_0": {
+    "passed": false,
+    "failures": [
+     {
+      "quant": "QAD-Q4_0",
+      "metric": "kld_above_floor",
+      "value": 0.07980321914466429,
+      "threshold": 0.02,
+      "backend": "cuda"
+     },
+     {
+      "quant": "QAD-Q4_0",
+      "metric": "confident_flip_rate_above_floor",
+      "value": 0.0205078125,
+      "threshold": 0.005,
+      "backend": "cuda"
+     },
+     {
+      "quant": "QAD-Q4_0",
+      "metric": "kld_above_floor",
+      "value": 0.07990067064249534,
+      "threshold": 0.02,
+      "backend": "cpu"
+     },
+     {
+      "quant": "QAD-Q4_0",
+      "metric": "confident_flip_rate_above_floor",
+      "value": 0.0205078125,
+      "threshold": 0.005,
+      "backend": "cpu"
+     }
+    ]
+   }
+  },
+  "smallestQuant": "Q8_0",
+  "exitCode": 0,
+  "backends": {
+   "cuda": {
+    "passed": true,
+    "smallestQuant": "Q5_K_M",
+    "exitCode": 0
+   },
+   "cpu": {
+    "passed": true,
+    "smallestQuant": "Q8_0",
+    "exitCode": 0
+   }
+  }
+ }
+}

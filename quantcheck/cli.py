@@ -239,7 +239,10 @@ def _enrich_metrics(m, data, vocab, labels):
     return out
 
 
-def cmd_run(args, argv):
+def cmd_run(args, argv, emitter=None):
+    """`run` subcommand. A caller (the TUI) may pass a fresh events.Emitter to watch
+    the run through listeners or subscribe() and to cancel it (emitter.cancel); it
+    stays open afterwards. Without one, cmd_run owns an emitter for events.jsonl."""
     manifest, ref_path, quants = _resolve_models(args)
     if not Path(args.prompts).is_file():
         raise CliError(f'prompts file not found: {args.prompts}')
@@ -269,7 +272,11 @@ def cmd_run(args, argv):
            'noiseFloorPath': noise_floor_path, 'threads': threads, 'binary': binary, 'gpu': gpu,
            'backends': backends,
            'runCmd': 'python -m quantcheck ' + ' '.join(shlex.quote(a) for a in argv)}
-    emitter = None if args.no_events else events.Emitter(path=out_dir / events.EVENTS_FILE)
+    owned, writer = emitter is None, None
+    if owned:
+        emitter = None if args.no_events else events.Emitter(path=out_dir / events.EVENTS_FILE)
+    elif not args.no_events:
+        writer = emitter.add_listener(events.EventsWriter(out_dir / events.EVENTS_FILE))
     try:
         if emitter is not None:
             emitter.emit('run_start', **_run_start_fields(ctx, out_dir))
@@ -292,7 +299,10 @@ def cmd_run(args, argv):
             _emit_error(emitter, exc)
         raise
     finally:
-        if emitter is not None:
+        if writer is not None:
+            emitter.remove_listener(writer)
+            writer.close()
+        if emitter is not None and owned:
             emitter.close()
 
 

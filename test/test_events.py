@@ -696,6 +696,35 @@ class TestCliEvents(TmpDir):
         strip = [ln for ln in stdout_a.splitlines() if '(' not in ln]   # drop timing suffixes
         self.assertEqual(strip, [ln for ln in stdout_b.splitlines() if '(' not in ln])
 
+    def test_caller_emitter_sees_the_run_and_can_cancel_it(self):
+        out = self.dir / 'run'
+        argv = self.run_args(out, ['--config', str(self.config)])
+        em = events.Emitter()
+        q = em.subscribe()
+        with fake_env(FAKE_QC_NOISE='0'), contextlib.redirect_stdout(io.StringIO()):
+            code = cli.cmd_run(cli.build_parser().parse_args(argv), argv, emitter=em)
+        self.assertFalse(em.closed)          # the caller owns it
+        live = []
+        while not q.empty():
+            live.append(q.get_nowait())
+        self.assertEqual(live, replay.load_events(out / events.EVENTS_FILE))
+        self.assertEqual(live[-1]['exitCode'], code)
+        em.close()
+        # cancel from a listener at the first position: the run stops with an error event
+        out2 = self.dir / 'run2'
+        argv = self.run_args(out2)
+        em = events.Emitter()
+        em.add_listener(lambda e: e['type'] == 'position' and em.cancel.set())
+        with fake_env(FAKE_QC_NOISE='0', FAKE_QC_STREAM_DELAY='0.02'), \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(scorer.ScorerError) as ctx:
+                cli.cmd_run(cli.build_parser().parse_args(argv), argv, emitter=em)
+        self.assertIn('cancelled', str(ctx.exception))
+        evs = replay.load_events(out2 / events.EVENTS_FILE)
+        self.assertEqual([e['type'] for e in evs].count('position'), 1)
+        self.assertEqual((evs[-1]['type'], evs[-1]['cancelled']), ('error', True))
+        self.assertFalse((out2 / 'fidelity.json').exists())
+
     def test_failed_run_ends_with_an_error_event(self):
         out = self.dir / 'run'
         code, _, stderr = self.run_cli(self.run_args(out), env={'FAKE_QC_FAULT': 'exit1'})

@@ -1,0 +1,332 @@
+import { describe, expect, it } from 'vitest'
+import reportJson from '../../../docs/results/quant-check/lfm3-cuda/report.json'
+import {
+  ReportError,
+  fidelityRows,
+  flipClassFor,
+  flipFacts,
+  fmtBytes,
+  fmtKld,
+  fmtPct,
+  mean,
+  outcomeRows,
+  parseReport,
+  parseReportText,
+  recompute,
+  verdictFacts,
+  type Report,
+} from './quantcheck.ts'
+
+const clone = (): any => structuredClone(reportJson)
+const parse = (raw: unknown): Report => parseReport(raw)
+const bundled = (): Report => parse(clone())
+const noteHas = (notes: readonly string[], needle: string) => notes.some((n) => n.includes(needle))
+
+describe('bundled LFM3 report', () => {
+  it('parses and every recomputed number agrees with the stored summary', () => {
+    const facts = recompute(bundled())
+    expect(facts.agrees).toBe(true)
+    expect(facts.notes).toEqual([])
+    expect(facts.rows.map((r) => r.quant)).toEqual(['Q8_0', 'Q6_K', 'Q5_K_M', 'Q4_K_M', 'Q3_K_M'])
+    expect(facts.report.fidelity.positions).toBe(1024)
+  })
+
+  it('recomputes agreement, KLD and flips per quant', () => {
+    const rows = recompute(bundled()).rows
+    const q8 = rows[0]!
+    expect(q8.kldMean).toBeCloseTo(0.0012845154403298134, 12)
+    expect(q8.agree).toBe(1009)
+    expect(q8.total).toBe(1024)
+    expect(q8.top1Rate).toBeCloseTo(1009 / 1024, 12)
+    expect(q8.confidentFlips).toBe(0)
+    expect(q8.nearTieFlips).toBe(15)
+    expect(q8.flipsTotal).toBe(15)
+    const q3 = rows[4]!
+    expect(q3.kldMean).toBeCloseTo(0.11255843901699866, 12)
+    expect(q3.agree).toBe(910)
+    expect(q3.confidentFlips + q3.nearTieFlips).toBe(q3.flipsTotal)
+    expect(q3.confidentFlipRate).toBeCloseTo(43 / 1024, 12)
+    expect(q3.passed).toBe(false)
+  })
+
+  it('recomputes the threshold verdict and the smallest passing quant', () => {
+    const facts = recompute(bundled())
+    expect(facts.verdict.passed).toBe(true)
+    expect(facts.verdict.passingQuants).toEqual(['Q8_0', 'Q6_K', 'Q5_K_M'])
+    expect(facts.verdict.smallestQuant).toBe('Q5_K_M')
+    expect(facts.verdict.smallestQuantBytes).toBe(1258663200)
+    expect(facts.verdict.failures).toHaveLength(6)
+    const keys = facts.verdict.failures.map((f) => `${f.quant}:${f.metric}:${f.preset ?? ''}`)
+    expect(keys).toContain('Q4_K_M:kld:')
+    expect(keys).toContain('Q4_K_M:confident_flip_rate:')
+    expect(keys).toContain('Q4_K_M:outcome_regressions:qa-exact')
+    expect(keys).toContain('Q3_K_M:kld:')
+    expect(keys).toContain('Q3_K_M:confident_flip_rate:')
+    expect(keys).toContain('Q3_K_M:outcome_regressions:tool-calls')
+  })
+
+  it('recomputes outcome deltas and threshold verdicts per preset', () => {
+    const outcomes = outcomeRows(bundled())
+    expect(outcomes).toHaveLength(15)
+    for (const o of outcomes) {
+      expect(o.notes).toEqual([])
+      expect(o.unchangedPass + o.unchangedFail + o.regression + o.improvement).toBe(o.cases)
+      expect(o.medianFirstDivergence === null).toBe(o.identical === o.cases)
+      expect(o.regressionThresholdRecomputed).toBe(o.regressionThreshold)
+      expect(o.passDelta).toBe(o.improvement - o.regression)
+    }
+    const qa = outcomes.filter((o) => o.preset === 'qa-exact')
+    expect(qa.find((o) => o.quant === 'Q4_K_M')!.regressionThreshold).toBe(8)
+    expect(qa.find((o) => o.quant === 'Q4_K_M')!.passed).toBe(false)
+    expect(outcomes.filter((o) => o.preset === 'json-extract').every((o) => o.regression === 0 && o.passed)).toBe(true)
+  })
+
+  it('classifies the flagged flips from the raw margins', () => {
+    const facts = recompute(bundled())
+    expect(facts.flips.length).toBe(10)
+    expect(facts.flips.every((f) => f.classMatches)).toBe(true)
+    expect(facts.flips.every((f) => f.recomputedClass === 'confident')).toBe(true)
+    expect(facts.flips.every((f) => f.refMargin >= facts.report.fidelity.marginThreshold)).toBe(true)
+    expect(facts.flips.every((f) => (f.refText ?? '').length > 0 && (f.quantText ?? '').length > 0)).toBe(true)
+    expect(facts.flipCounts.get('Q3_K_M')!.confident).toBe(7)
+    expect(facts.flipCounts.get('Q8_0')).toEqual({ near_tie: 0, confident: 0 })
+  })
+})
+
+describe('mismatch detection', () => {
+  it('flags a changed stored kldMean', () => {
+    const raw = clone()
+    raw.fidelity.perQuant[0].kldMean += 0.001
+    const facts = recompute(parse(raw))
+    expect(facts.agrees).toBe(false)
+    expect(noteHas(facts.rows[0]!.notes, 'kldMean')).toBe(true)
+  })
+
+  it('recomputes kldMean from kldByVariant, not from the stored mean', () => {
+    const raw = clone()
+    raw.fidelity.perQuant[1].kldByVariant = [0.01, 0.03]
+    raw.run.variants = ['plain', 'chat']
+    raw.fidelity.perQuant[1].confidentFlipRateByVariant = [0.001, 0.003]
+    raw.fidelity.perQuant[0].kldByVariant = [0.001, 0.001]
+    raw.fidelity.perQuant[0].confidentFlipRateByVariant = [0, 0]
+    const rows = fidelityRows(parse(raw))
+    expect(rows[1]!.kldMean).toBeCloseTo(0.02, 12)
+    expect(rows[1]!.confidentFlipRate).toBeCloseTo(0.002, 12)
+  })
+
+  it('flags a broken flip total and a broken agreement count', () => {
+    const raw = clone()
+    raw.fidelity.perQuant[2].flipsTotal = 1
+    raw.fidelity.perQuant[2].top1Agreement.agree = 1
+    const facts = recompute(parse(raw))
+    expect(noteHas(facts.notes, 'flipsTotal')).toBe(true)
+    expect(noteHas(facts.notes, 'top1Agreement.agree')).toBe(true)
+  })
+
+  it('flags a changed stored verdict and a changed passing list', () => {
+    const raw = clone()
+    raw.verdict.smallestQuant = 'Q3_K_M'
+    raw.verdict.passingQuants = ['Q8_0']
+    raw.verdict.passed = false
+    const facts = recompute(parse(raw))
+    expect(noteHas(facts.verdict.notes, 'smallestQuant')).toBe(true)
+    expect(noteHas(facts.verdict.notes, 'passingQuants')).toBe(true)
+    expect(noteHas(facts.verdict.notes, 'verdict.passed')).toBe(true)
+    // the recomputed verdict still passes
+    expect(facts.verdict.passed).toBe(true)
+  })
+
+  it('recomputes the verdict when a quant outcome regresses past its limit', () => {
+    const raw = clone()
+    raw.outcomes.presets[1].perQuant[0].regression = 1 // json-extract, limit 0
+    const report = parse(raw)
+    const facts = recompute(report)
+    expect(facts.verdict.perQuantPassed.get('Q8_0')).toBe(false)
+    expect(facts.verdict.passingQuants).toEqual(['Q6_K', 'Q5_K_M'])
+    expect(facts.verdict.smallestQuant).toBe('Q5_K_M')
+    expect(noteHas(facts.notes, 'Q8_0.passed')).toBe(true)
+    expect(noteHas(facts.notes, 'json-extract/Q8_0.passed')).toBe(true)
+    expect(noteHas(facts.notes, 'outcome classes')).toBe(true)
+    expect(noteHas(facts.verdict.notes, 'verdict.failures: stored 6, recomputed 7')).toBe(true)
+  })
+
+  it('flags a stored flip class that disagrees with its margin', () => {
+    const raw = clone()
+    raw.flagged.confidentFlips[0].class = 'near_tie'
+    raw.flagged.confidentFlips[1].refMargin = 0.5
+    const facts = recompute(parse(raw))
+    expect(facts.flips[0]!.classMatches).toBe(false)
+    expect(facts.flips[1]!.recomputedClass).toBe('near_tie')
+    expect(facts.flips[1]!.classMatches).toBe(false)
+    expect(noteHas(facts.notes, 'stored class')).toBe(true)
+  })
+
+  it('flags flagged flips that exceed the recorded per-quant totals', () => {
+    const raw = clone()
+    raw.fidelity.perQuant[4].confidentFlips = 2
+    const facts = flipFacts(parse(raw))
+    expect(noteHas(facts.notes, 'exceed the recorded total')).toBe(true)
+  })
+
+  it('flags a stored outcome row that disagrees with its classes', () => {
+    const raw = clone()
+    raw.outcomes.presets[0].perQuant[0].unchangedPass = 1
+    raw.outcomes.presets[0].perQuant[0].medianFirstDivergence = null
+    raw.outcomes.presets[0].perQuant[0].passed = false
+    const facts = recompute(parse(raw))
+    expect(noteHas(facts.notes, 'outcome classes')).toBe(true)
+    expect(noteHas(facts.notes, 'medianFirstDivergence')).toBe(true)
+    expect(noteHas(facts.notes, 'Q8_0.passed')).toBe(true)
+  })
+})
+
+describe('fail closed', () => {
+  it('rejects a wrong format', () => {
+    const raw = clone()
+    raw.format = 'quantcheck-report/2'
+    expect(() => parse(raw)).toThrow(ReportError)
+    expect(() => parse(raw)).toThrow(/quantcheck-report\/1/)
+  })
+
+  it('rejects a missing field, a bad type and a non-finite number', () => {
+    const missing = clone()
+    delete missing.fidelity.perQuant
+    expect(() => parse(missing)).toThrow(/perQuant/)
+    const badType = clone()
+    badType.verdict.passed = 'yes'
+    expect(() => parse(badType)).toThrow(/verdict.passed/)
+    const nan = clone()
+    nan.fidelity.perQuant[0].kldMean = null
+    expect(() => parse(nan)).toThrow(/kldMean/)
+  })
+
+  it('rejects a negative reference margin and a report without thresholds', () => {
+    const negative = clone()
+    negative.flagged.confidentFlips[0].refMargin = -1
+    expect(() => parse(negative)).toThrow(/refMargin/)
+    const noThr = clone()
+    noThr.thresholds.maxKld = null
+    noThr.thresholds.maxConfidentFlipRate = null
+    noThr.thresholds.maxOutcomeRegressions = { default: null, presets: {} }
+    expect(() => parse(noThr)).toThrow(/no max_\* threshold/)
+  })
+
+  it('rejects invalid JSON text', () => {
+    expect(() => parseReportText('{not json')).toThrow(ReportError)
+    expect(() => parseReportText('{"format":"other"}')).toThrow(/quantcheck-report\/1/)
+  })
+})
+
+describe('verdict rules on a small synthetic report', () => {
+  const base = (): any => ({
+    format: 'quantcheck-report/1',
+    createdUtc: '2026-01-01T00:00:00Z',
+    model: 'M',
+    repo: 'R',
+    revision: 'rev',
+    run: { backend: 'CPU', threads: 4, n_gpu_layers: 0, device: 'cpu', gpu: null, driver: null, llamaCommit: 'abc', buildFlags: {}, variants: ['plain'] },
+    thresholds: { source: 't', marginThreshold: Math.LN2, maxKld: 0.05, maxConfidentFlipRate: 0.01, maxOutcomeRegressions: { default: 0, presets: { 'qa-exact': 2 } } },
+    fidelity: {
+      positions: 100,
+      k: 8,
+      marginThreshold: Math.LN2,
+      kldMethod: 'm',
+      perQuant: [
+        quant('BIG', 300, 0.04, 0.01, 1, 0, 99),
+        quant('SMALL', 100, 0.05, 0.0, 0, 0, 100),
+        quant('BAD', 50, 0.06, 0.02, 2, 0, 98),
+      ],
+    },
+    outcomes: {
+      presets: [
+        {
+          preset: 'qa-exact',
+          file: 'workloads/qa-exact.jsonl',
+          caseCount: 10,
+          sha256: 's',
+          promptsSha256: 'p',
+          perQuant: [
+            { quant: 'BIG', cases: 10, unchangedPass: 8, unchangedFail: 0, regression: 2, improvement: 0, identical: 8, medianFirstDivergence: 1, regressionThreshold: 2, passed: true },
+            { quant: 'SMALL', cases: 10, unchangedPass: 10, unchangedFail: 0, regression: 0, improvement: 0, identical: 10, medianFirstDivergence: null, regressionThreshold: 2, passed: true },
+            { quant: 'BAD', cases: 10, unchangedPass: 7, unchangedFail: 0, regression: 3, improvement: 0, identical: 7, medianFirstDivergence: 0, regressionThreshold: 2, passed: false },
+          ],
+        },
+      ],
+    },
+    noiseFloor: { status: 'not measured', note: null },
+    flagged: { confidentFlips: [], regressions: [] },
+    verdict: {
+      passed: true,
+      smallestQuant: 'SMALL',
+      smallestQuantBytes: 100,
+      passingQuants: ['BIG', 'SMALL'],
+      failures: [{ quant: 'BAD', metric: 'kld', value: 0.06, threshold: 0.05 }],
+    },
+  })
+  const quant = (name: string, bytes: number, kld: number, rate: number, conf: number, near: number, agree: number): any => ({
+    quant: name,
+    bytes,
+    sha256: null,
+    positions: 100,
+    k: 8,
+    kldMean: kld,
+    kldByVariant: [kld],
+    confidentFlipRate: rate,
+    confidentFlipRateByVariant: [rate],
+    top1Agreement: { agree, total: 100, rate: agree / 100 },
+    confidentFlips: conf,
+    nearTieFlips: near,
+    flipsTotal: conf + near,
+    engine: null,
+    failures: [],
+    passed: true,
+  })
+
+  it('passes at the threshold boundary and picks the smallest passing quant by bytes', () => {
+    const report = parse(base())
+    const facts = recompute(report)
+    // BAD is actually missing its flip-rate failure in the stored verdict
+    expect(facts.verdict.passingQuants).toEqual(['BIG', 'SMALL'])
+    expect(facts.verdict.smallestQuant).toBe('SMALL')
+    expect(facts.verdict.failures.map((f) => f.metric)).toEqual(['kld', 'confident_flip_rate', 'outcome_regressions'])
+    expect(noteHas(facts.notes, 'verdict.failures: stored 1, recomputed 3')).toBe(true)
+    // SMALL sits exactly on maxKld and still passes
+    expect(facts.verdict.perQuantPassed.get('SMALL')).toBe(true)
+  })
+
+  it('fails the gate when nothing passes and breaks byte ties by quant order', () => {
+    const raw = base()
+    raw.thresholds.maxKld = 0.001
+    const report = parse(raw)
+    const rows = fidelityRows(report)
+    const v = verdictFacts(report, rows)
+    expect(v.passed).toBe(false)
+    expect(v.smallestQuant).toBeNull()
+    expect(v.passingQuants).toEqual([])
+
+    const tied = base()
+    tied.fidelity.perQuant[0].bytes = 100
+    const rows2 = fidelityRows(parse(tied))
+    const v2 = verdictFacts(parse(tied), rows2)
+    expect(v2.smallestQuant).toBe('BIG')
+  })
+})
+
+describe('helpers', () => {
+  it('classifies margins at the boundary like quantcheck.metrics', () => {
+    expect(flipClassFor(Math.LN2 - 1e-9, Math.LN2)).toBe('near_tie')
+    expect(flipClassFor(Math.LN2, Math.LN2)).toBe('confident')
+    expect(flipClassFor(4.65, Math.LN2)).toBe('confident')
+    expect(flipClassFor(0, Math.LN2)).toBe('near_tie')
+  })
+
+  it('formats numbers and bytes', () => {
+    expect(mean([1, 2, 3])).toBe(2)
+    expect(Number.isNaN(mean([]))).toBe(true)
+    expect(fmtKld(0.112558)).toBe('0.11256')
+    expect(fmtKld(0.0001234)).toBe('1.234e-4')
+    expect(fmtPct(0.0068359375)).toBe('0.68%')
+    expect(fmtBytes(1258663200)).toBe('1.26 GB')
+    expect(fmtBytes(null)).toBe('—')
+  })
+})

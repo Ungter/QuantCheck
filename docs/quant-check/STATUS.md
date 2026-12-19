@@ -194,6 +194,32 @@ Median first divergence on QA: Q8_0 2, Q6_K 1, Q5_K_M/Q4_K_M/Q3_K_M 0. Example r
 - Receipt tab shows provenance as recorded; it does not re-hash binaries, models or the refpack.
 - No committed `dist/`; build locally (it is gitignored).
 
+## Phase 7 · data (browser demo export)
+
+**Built**
+- `quantcheck/export_web.py` + CLI `export-web` (`docs/quant-check/cli.md`): reads a BF16 refpack, the Q4_K_M / QAD-Q4_0 `force` runs on CUDA (`QC_NGL=99`) and CPU (`QC_NGL=0`, 8 threads), `outcomes.json` + raw gen JSONL, `quantcheck.toml` and `models.json`; writes `web-viewer/src/data/webcheck-lfm3.json` (`quantcheck-webcheck/1`, 1,112,443 B) and `web-viewer/src/data/webcheck-golden.json` (`quantcheck-webcheck-golden/1`, 46 cases). Fail closed on hash/shape/token/outcome mismatch, missing column/case or over 1.5 MB.
+- Reference data per prompt: label, prompt ids as fed (chat template off, BOS included), reference continuation ids + decoded text, per position top-32 ids/logprobs, lse, top-1 margin, `tokenText` for display (detok.py).
+- Device columns: Q4_K_M and QAD-Q4_0 × CUDA/CPU, each with top-1 id, top-32 ids/logprobs, KLD lower bound vs the reference, flip class and the `metrics.py` summary; thresholds from `quantcheck.toml`; provenance (refpack manifest/data sha256, weights sha256, prompts hash, llama.cpp commit, build flags, GPU, driver) and the pinned route-A runtime URL (Space sha `3ad7ce87…`), nothing vendored.
+- `tools/gguf_download.py`: `QAD-Q4_0` added to the download set; `docs/results/quant-check/models.json` refreshed (QAD-Q4_0 1,049,615,680 B, sha256 `43a7d09a…`, revision `cd0c74c5…`).
+- Live cases (4): `json-extract/product-04`, `tool-calls/weather-06`, `tool-calls/wiki-02`, `tool-calls/alarm-08`, with prompt ids, max_tokens, check spec, BF16 text/ids, Q4_K_M and Q3_K_M outputs and the Python check results.
+- Golden fixtures: synthetic + real `position_kld` (incl. tail floor and disjoint top-k), `flip_class`, `metrics.compute` aggregate (4-position synthetic, real p0 positions 0-7), and `checks.evaluate` for json_schema and tool_call (synthetic + the 4 live cases × ref/Q4_K_M/Q3_K_M).
+- Tests: `test/test_export_web.py` (12) with `test/fake_qc_logits.py`; suite 220 tests green, 8 skipped.
+
+**How to run**
+- Force runs (once, into `runs/quant-check/lfm3-cuda/work/score-<quant>-<backend>/`): `scorer.score` on `refpack` for Q4_K_M/QAD-Q4_0 × cuda(99)/cpu(0, 8 threads).
+- Export: `python -m quantcheck export-web` (defaults: `--run runs/quant-check/lfm3-cuda`, `--out web-viewer/src/data/webcheck-lfm3.json`, `--golden web-viewer/src/data/webcheck-golden.json`).
+
+**Verified**
+- Columns (1024 positions, `runs/quant-check/lfm3-cuda/refpack`, k=32): Q4_K_M CUDA 967/1024 top-1, KLD 0.035064, 57 flips (50 near / 7 confident); Q4_K_M CPU 968, 0.035105, 56 (49/7); QAD-Q4_0 CUDA 949, 0.080126, 75 (54/21); QAD-Q4_0 CPU 949, 0.079799, 75 (54/21). Q4_K_M CUDA matches the phase-2/4 recorded numbers.
+- Live cases: `product-04` and `alarm-08` Q4_K_M identical to BF16 and pass (Q3_K_M diverges: token 1 / regression token 9); `weather-06` and `wiki-02` Q4_K_M diverge at token 2 and still pass.
+- Fail-closed paths tested: refpack data/manifest sha256 mismatch, missing column, force token mismatch, recorded outcome class mismatch, size budget overrun, bad `--force` spec, golden recomputation equality.
+
+**Open issues**
+- Q4_K_M has **no** regression in `json-extract` or `tool-calls` (its 15 regressions are all `qa-exact`), so the regression live case is the only recorded json/tool regression, Q3_K_M's `alarm-08`; `CASE_NOTES` says so in the export.
+- The phase-4 refpack under `runs/quant-check/lfm3-cuda/refpack` stores gen-derived reference logits (`referenceLogits: "gen"`, manifest predates phase 5a), so the browser reference carries the gen-vs-force floor (4 near-tie flips, mean KLD 5e-5); a force-derived pack would shift the CUDA column away from the recorded phase-2/4 numbers.
+- Device logprobs are stored as int16 at 1e-3 nats (display/parity only; KLD and summaries are full precision from `metrics.py`); reference logprobs are float32.
+- The WebGPU runtime bundle, GGUFs and ONNX files are not in the repo; the browser imports the runtime from the pinned URL.
+
 ## Summary
 
 **What works** (Windows native, CUDA 12.8, RTX 3080 Ti; llama.cpp `e922afc6…`)

@@ -15,18 +15,43 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'test'))
 
 import fake_qc_logits as fake  # noqa: E402
-from quantcheck import engine, events, metrics, outcomes  # noqa: E402
+from quantcheck import engine, events, metrics, outcomes, refpack, scorer  # noqa: E402
 
 FAKE_BIN = [sys.executable, str(ROOT / 'test' / 'fake_qc_logits.py')]
 K = 4
 STEPS = 4
 PROMPTS = ['The capital of France is', '1, 1, 2, 3, 5, 8,']
+GPU = {'name': 'Fake GPU', 'driver': '1.0'}
+FIXED_TIME = time.struct_time((2026, 1, 2, 3, 4, 5, 4, 2, 0))
+
+
+@contextlib.contextmanager
+def frozen_time():
+    """Fixed createdUtc stamps and zip member times, so result files compare byte for byte."""
+    with mock.patch('time.gmtime', return_value=FIXED_TIME), \
+            mock.patch('time.localtime', return_value=FIXED_TIME):
+        yield
+
+
+def collect():
+    em = events.Emitter()
+    got = []
+    em.add_listener(got.append)
+    return em, got
+
+
+def tree_bytes(root, skip=(events.EVENTS_FILE,)):
+    """{relative path: bytes} of every file under root except `skip` names."""
+    root = Path(root)
+    return {p.relative_to(root).as_posix(): p.read_bytes()
+            for p in sorted(root.rglob('*')) if p.is_file() and p.name not in skip}
 
 
 @contextlib.contextmanager
@@ -329,6 +354,147 @@ class TestEventModel(unittest.TestCase):
         self.assertIsNone(events.finite_or_none(float('inf')))
         self.assertEqual(events.OUTCOME_CLASSES, outcomes.OUTCOME_CLASSES)
         self.assertEqual(events.FLIP_CLASSES, (metrics.NEAR_TIE, metrics.CONFIDENT))
+        self.assertEqual(events.json_safe({'a': [1.0, float('inf')], 2: (float('nan'),)}),
+                         {'a': [1.0, None], '2': [None]})
+
+
+# ------------------------------------------------------------ library wiring
+
+class TestLibraryEvents(TmpDir):
+    def setUp(self):
+        super().setUp()
+        self.ref = self.dir / 'LFM3-BF16.gguf'
+        self.q4 = self.dir / 'LFM3-Q4_K_M.gguf'
+        for p in (self.ref, self.q4):
+            p.write_bytes(b'fake model')
+        self.build = self.dir / 'build'
+        self.build.mkdir()
+        (self.build / 'CMakeCache.txt').write_text('GGML_CUDA:BOOL=ON\n', encoding='utf-8')
+        self.prompts = self.write_json('prompts.json', {'prompts': [
+            {'id': f'p{i}', 'prompt': p} for i, p in enumerate(PROMPTS + ['def f(x):'])]})
+        self.common = dict(binary=FAKE_BIN, threads=8, ngl=0, llama_repo=ROOT, build_dir=self.build,
+                           gpu=GPU)
+        os.environ['FAKE_QC_NOISE'] = '1.5'
+        self.addCleanup(os.environ.pop, 'FAKE_QC_NOISE', None)
+
+    def pack(self, name='pack', **kw):
+        return refpack.build_refpack(self.ref, self.prompts, self.dir / name, k=K, steps=STEPS,
+                                     **self.common, **kw)
+
+    def test_refpack_events_leave_the_pack_byte_identical(self):
+        em, got = collect()
+        with frozen_time():
+            self.pack('a')
+            self.pack('b', emitter=em, label='BF16')
+        self.assertEqual(tree_bytes(self.dir / 'a'), tree_bytes(self.dir / 'b'))
+        self.assertEqual([(e['stage'], e['status']) for e in got],
+                         [('refpack', 'start')] + [('refpack', 'progress')] * 6 + [('refpack', 'done')])
+        self.assertEqual([e['done'] for e in got], [0, 1, 2, 3, 4, 5, 6, 6])
+        self.assertTrue(all(e['total'] == 6 and e['backend'] == 'cpu' and e['quant'] == 'BF16'
+                            for e in got))
+        self.assertIsNotNone(got[-1]['elapsed'])
+
+    def test_score_streams_positions_matching_the_metrics(self):
+        self.pack()
+        vocab = [f't{i}' for i in range(fake.DEFAULT_VOCAB)]
+        plain = scorer.score(self.dir / 'pack', self.q4, workdir=self.dir / 's1', **self.common)
+        em, got = collect()
+        live = scorer.score(self.dir / 'pack', self.q4, workdir=self.dir / 's2', emitter=em,
+                            label='Q4_K_M', vocab=vocab, **self.common)
+        self.assertEqual((self.dir / 's1' / 'force.jsonl').read_bytes(),
+                         (self.dir / 's2' / 'force.jsonl').read_bytes())
+        plain.pop('raw')
+        live.pop('raw')
+        self.assertEqual(plain, live)
+        m = live['metrics']
+        kinds = [e['type'] for e in got]
+        self.assertEqual(kinds[0], 'stage')
+        self.assertEqual(kinds[-2:], ['quant_summary', 'stage'])
+        self.assertEqual((got[0]['status'], got[-1]['status']), ('start', 'done'))
+        pos = [e for e in got if e['type'] == 'position']
+        self.assertEqual(len(pos), m['positions'])
+        self.assertAlmostEqual(sum(e['kld'] for e in pos) / len(pos), m['kld']['mean'], places=12)
+        self.assertEqual(sum(e['flip'] is None for e in pos), m['top1Agreement']['agree'])
+        self.assertEqual(sum(e['flip'] == 'near_tie' for e in pos), m['flips']['nearTie'])
+        self.assertEqual(sum(e['flip'] == 'confident' for e in pos), m['flips']['confident'])
+        self.assertGreater(m['flips']['total'], 0, 'noise should produce flips')
+        p0 = pos[0]
+        self.assertEqual((p0['quant'], p0['backend'], p0['label'], p0['index']), ('Q4_K_M', 'cpu', 'p0', 0))
+        self.assertEqual(p0['refText'], f"t{p0['refToken']}")
+        self.assertEqual(p0['quantTop']['ids'][0], p0['quantToken'])
+        self.assertEqual(p0['refTop']['text'], [f't{i}' for i in p0['refTop']['ids']])
+        self.assertEqual(len(p0['refTop']['ids']), K)    # k=4 < TOP_N
+        done = [e for e in got if e['type'] == 'prompt_done']
+        self.assertEqual([d['label'] for d in done], ['p0', 'p1', 'p2'])
+        for d, pp in zip(done, m['perPrompt']):
+            before = got[got.index(d) - 1]
+            self.assertEqual((before['type'], before['prompt'], before['index']), ('position', d['prompt'], STEPS - 1))
+            self.assertEqual(d['positions'], pp['positions'])
+            self.assertEqual(d['agree'], pp['top1Agreement']['agree'])
+            self.assertEqual(d['confident'], pp['flips']['confident'])
+            self.assertAlmostEqual(d['meanKld'], pp['meanKld'], places=12)
+        qs = got[-2]
+        self.assertEqual((qs['agree'], qs['nearTie'], qs['confident'], qs['positions']),
+                         (m['top1Agreement']['agree'], m['flips']['nearTie'], m['flips']['confident'],
+                          m['positions']))
+        self.assertEqual(qs['meanKld'], m['kld']['mean'])
+
+    def test_score_misaligned_stream_still_fails_like_without_events(self):
+        self.pack()
+        os.environ['FAKE_QC_FAULT'] = 'wrong_ref_token'
+        self.addCleanup(os.environ.pop, 'FAKE_QC_FAULT', None)
+        with self.assertRaises(scorer.ScorerError) as plain:
+            scorer.score(self.dir / 'pack', self.q4, workdir=self.dir / 's1', **self.common)
+        em, got = collect()
+        with self.assertRaises(scorer.ScorerError) as live:
+            scorer.score(self.dir / 'pack', self.q4, workdir=self.dir / 's2', emitter=em, **self.common)
+        self.assertEqual(str(plain.exception), str(live.exception))
+        self.assertNotIn('position', [e['type'] for e in got])
+
+    def test_cancel_through_the_emitter(self):
+        self.pack()
+        em, got = collect()
+        em.add_listener(lambda e: e['type'] == 'position' and em.cancel.set())
+        os.environ['FAKE_QC_STREAM_DELAY'] = '0.05'
+        self.addCleanup(os.environ.pop, 'FAKE_QC_STREAM_DELAY', None)
+        with self.assertRaises(scorer.ScorerError) as ctx:
+            scorer.score(self.dir / 'pack', self.q4, workdir=self.dir / 's', emitter=em, **self.common)
+        self.assertIn('cancelled', str(ctx.exception))
+        self.assertEqual([e['type'] for e in got].count('position'), 1)
+
+    def test_outcomes_generate_and_compare_events(self):
+        check = {'type': 'regex', 'pattern': '^[a-z]+$'}
+        prepared = [{'id': 'c1', 'kind': 'raw', 'promptText': 'raw prompt', 'maxTokens': 4, 'check': check},
+                    {'id': 'c2', 'kind': 'chat', 'promptText': '<|im_start|>user\nhi<|im_end|>\n',
+                     'maxTokens': 3, 'check': check},
+                    {'id': 'c3', 'kind': 'raw', 'promptText': 'other', 'maxTokens': 2, 'check': check}]
+        gen = dict(binary=FAKE_BIN, k=4, threads=8, ngl=0)
+        ref_plain = outcomes.generate(self.ref, prepared, self.dir / 'g1', **gen)
+        em, got = collect()
+        ref_live = outcomes.generate(self.ref, prepared, self.dir / 'g2', emitter=em, label='BF16',
+                                     preset='mini', **gen)
+        for name in ('gen.raw.jsonl', 'gen.chat.jsonl', 'prompts.raw.json', 'prompts.chat.json'):
+            self.assertEqual((self.dir / 'g1' / name).read_bytes(), (self.dir / 'g2' / name).read_bytes())
+        self.assertEqual(ref_plain['cases'], ref_live['cases'])
+        self.assertEqual([(e['status'], e['done']) for e in got],
+                         [('start', 0), ('progress', 1), ('progress', 2), ('progress', 3), ('done', 3)])
+        self.assertTrue(all(e['stage'] == 'outcomes' and e['preset'] == 'mini' and e['quant'] == 'BF16'
+                            for e in got))
+        q_gen = outcomes.generate(self.q4, prepared, self.dir / 'g3', **gen)
+        plain = outcomes.compare(prepared, ref_plain, q_gen)
+        em, got = collect()
+        live = outcomes.compare(prepared, ref_plain, q_gen, emitter=em, backend='cpu', label='Q4_K_M',
+                                preset='mini')
+        self.assertEqual(plain, live)
+        self.assertEqual([e['id'] for e in got], ['c1', 'c2', 'c3'])
+        for e, row in zip(got, live['cases']):
+            self.assertEqual((e['class'], e['refPass'], e['quantPass'], e['firstDivergence']),
+                             (row['class'], row['refPass'], row['quantPass'],
+                              row['firstDivergence']['position']))
+            self.assertEqual(e['quantText'], row['quantText'])
+        with self.assertRaises(events.EventError):     # backend is required with an emitter
+            outcomes.compare(prepared, ref_plain, q_gen, emitter=events.Emitter(), label='Q4_K_M',
+                             preset='mini')
 
 
 if __name__ == '__main__':

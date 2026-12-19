@@ -206,6 +206,35 @@ def finite_or_none(x):
     return x if math.isfinite(x) else None
 
 
+def json_safe(obj):
+    """Copy of a JSON-like value with non-finite floats replaced by None."""
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {str(k): json_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [json_safe(v) for v in obj]
+    return obj
+
+
+class PromptProgress:
+    """engine.run on_record callback: one stage 'progress' event per finished prompt
+    (its last pos line). `done` keeps counting across several runs."""
+
+    def __init__(self, emitter, *, stage, backend, quant=None, preset=None, total=None, done=0):
+        self.emitter, self.total, self.done = emitter, total, done
+        self.where = {'stage': stage, 'backend': backend, 'quant': quant, 'preset': preset}
+        self._n = 0
+
+    def __call__(self, rec):
+        if rec['type'] == 'prompt':
+            self._n = rec['nPositions']
+        elif rec['type'] == 'pos' and rec['pos'] + 1 == self._n:
+            self.done += 1
+            self.emitter.emit('stage', status='progress', done=self.done, total=self.total,
+                              **self.where)
+
+
 # ----------------------------------------------------------------- emitter
 
 class EventsWriter:

@@ -10,12 +10,17 @@ classifies the outcome:
   unchanged_fail  ref fails, quant fails
   regression      ref passes, quant fails
   improvement     ref fails, quant passes
+
+With an events.Emitter generate() streams outcomes stage events (one progress
+event per finished case) and compare() emits one case event per case; the
+results are the same with or without events.
 """
 import hashlib
 import json
+import time
 from pathlib import Path
 
-from . import checks, engine, template
+from . import checks, engine, events, template
 
 OUTCOME_CLASSES = ('unchanged_pass', 'unchanged_fail', 'regression', 'improvement')
 
@@ -94,17 +99,27 @@ def prompts_sha256(prepared):
 
 
 def generate(model_path, prepared, workdir, *, binary=engine.DEFAULT_BIN, k=8, threads=8, ngl=99,
-             timeout=None):
+             timeout=None, emitter=None, label=None, preset=None):
     """Greedy generation for every prepared case -> {'cases', 'promptsSha256', 'raw'}.
 
     Chat cases are rendered text that already carries the template's BOS, so
     they run with --no-bos; raw prompt cases tokenize with the model's BOS.
-    Both kinds stop at end-of-generation (--stop-eog)."""
+    Both kinds stop at end-of-generation (--stop-eog). `emitter` (default None)
+    gets outcomes stage events labelled `label` (default the file stem) and
+    `preset`."""
     if not prepared:
         raise OutcomesError('no cases to generate')
     model_path = Path(model_path)
     if not model_path.exists():
         raise OutcomesError(f'model not found: {model_path}')
+    t0 = time.monotonic()
+    progress = cancel = None
+    if emitter is not None:
+        where = {'stage': 'outcomes', 'backend': events.backend_name(engine.parse_ngl(ngl)),
+                 'quant': label or model_path.stem, 'preset': preset}
+        emitter.emit('stage', status='start', done=0, total=len(prepared), **where)
+        progress = events.PromptProgress(emitter, total=len(prepared), **where)
+        cancel = emitter.cancel
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     results = {}
@@ -121,7 +136,7 @@ def generate(model_path, prepared, workdir, *, binary=engine.DEFAULT_BIN, k=8, t
         try:
             parsed = engine.run(binary, 'gen', model_path, prompts_path, raw_path, k=k, chat=False,
                                 no_bos=no_bos, stop_eog=True, threads=threads, ngl=ngl,
-                                timeout=timeout)
+                                timeout=timeout, on_record=progress, cancel=cancel)
         except engine.EngineError as exc:
             raise OutcomesError(str(exc)) from None
         if len(parsed['prompts']) != len(sel):
@@ -145,6 +160,9 @@ def generate(model_path, prepared, workdir, *, binary=engine.DEFAULT_BIN, k=8, t
         raw_files.append(str(raw_path).replace('\\', '/'))
     if len(results) != len(prepared):
         raise OutcomesError('generation output does not cover every case')
+    if emitter is not None:
+        emitter.emit('stage', status='done', done=progress.done, total=len(prepared),
+                     elapsed=round(time.monotonic() - t0, 3), **where)
     return {'cases': [results[i] for i in range(len(prepared))],
             'promptsSha256': prompts_sha256(prepared), 'raw': raw_files}
 
@@ -165,8 +183,12 @@ def evaluate_cases(prepared, gen, *, run_command=None):
     return rows
 
 
-def compare(prepared, ref_gen, quant_gen, *, run_command=None):
-    """Reference vs quant outcomes per case -> {'cases', 'summary'}."""
+def compare(prepared, ref_gen, quant_gen, *, run_command=None, emitter=None, backend=None,
+            label=None, preset=None):
+    """Reference vs quant outcomes per case -> {'cases', 'summary'}.
+
+    `emitter` (default None) gets one case event per case; `backend` ('cpu' or
+    'cuda'), `label` (quant name) and `preset` are then required."""
     if len(prepared) != len(ref_gen['cases']) or len(prepared) != len(quant_gen['cases']):
         raise OutcomesError('generation output does not cover every case')
     rows = []
@@ -194,6 +216,12 @@ def compare(prepared, ref_gen, quant_gen, *, run_command=None):
                      'firstDivergence': div, 'refMargin': ref_margin,
                      'refTokens': r['tokens'], 'quantTokens': q['tokens'],
                      'refText': r['text'], 'quantText': q['text']})
+        if emitter is not None:
+            emitter.emit('case', backend=backend, quant=label, preset=preset, id=prep['id'],
+                         refPass=bool(ref_res['passed']), quantPass=bool(q_res['passed']),
+                         firstDivergence=div['position'], divergenceKind=div['kind'],
+                         refMargin=ref_margin, refText=events.clip(r['text']),
+                         quantText=events.clip(q['text']), **{'class': cls})
     return {'cases': rows, 'summary': summarize(rows)}
 
 

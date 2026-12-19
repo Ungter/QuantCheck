@@ -8,7 +8,9 @@ A reference pack is a directory:
   prompts.gen.json / gen.jsonl   the exact request and raw binary output
 
 build_refpack() runs qc_logits in gen mode; load_refpack() re-verifies the data
-hash and shapes and raises RefpackError on any mismatch.
+hash and shapes and raises RefpackError on any mismatch. With an events.Emitter
+build_refpack() streams both passes as refpack stage events (one progress
+event per finished prompt); the pack is the same with or without events.
 """
 import hashlib
 import json
@@ -17,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import engine
+from . import engine, events
 
 REFPACK_FORMAT = 'quantcheck-refpack/1'
 MANIFEST_FILE = 'manifest.json'
@@ -82,14 +84,17 @@ def prompts_hash(entries, chat, k, steps):
 
 def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BIN, k=engine.DEFAULT_K,
                   steps=64, chat=False, threads=8, ngl=99, llama_repo='third_party/llama.cpp',
-                  build_dir='build', gpu=None, timeout=None, reference_logits='force'):
+                  build_dir='build', gpu=None, timeout=None, reference_logits='force',
+                  emitter=None, label=None):
     """Run qc_logits gen on `model_path` and write a reference pack to `out_dir`.
 
     `reference_logits='force'` (default) takes the stored logits from a second,
     teacher-forced pass over the greedy tokens, so the reference distribution is
     computed the same way as every quant (one batched decode per sequence) and
     the reference scored against itself is exactly 0 flips / 0 KLD.
-    `reference_logits='gen'` stores the incremental-decode logits instead."""
+    `reference_logits='gen'` stores the incremental-decode logits instead.
+    `emitter` (events.Emitter, default None) gets refpack stage events labelled
+    `label` (default the file stem)."""
     if reference_logits not in REFERENCE_LOGITS_MODES:
         raise RefpackError(f'reference_logits must be one of {REFERENCE_LOGITS_MODES}, '
                            f'got {reference_logits!r}')
@@ -106,6 +111,15 @@ def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BI
     model_path = Path(model_path)
     if not model_path.exists():
         raise RefpackError(f'model not found: {model_path}')
+    t0 = time.monotonic()
+    progress = cancel = None
+    if emitter is not None:
+        where = {'stage': 'refpack', 'backend': events.backend_name(engine.parse_ngl(ngl)),
+                 'quant': label or model_path.stem}
+        total = len(entries) * (2 if reference_logits == 'force' else 1)
+        emitter.emit('stage', status='start', done=0, total=total, **where)
+        progress = events.PromptProgress(emitter, total=total, **where)
+        cancel = emitter.cancel
     model_sha = sha256_file(model_path)
 
     gen_prompts = out_dir / GEN_PROMPTS_FILE
@@ -113,7 +127,8 @@ def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BI
     raw_path = out_dir / GEN_RAW_FILE
     try:
         parsed = engine.run(binary, 'gen', model_path, gen_prompts, raw_path, k=k, steps=steps,
-                            chat=chat, threads=threads, ngl=ngl, timeout=timeout)
+                            chat=chat, threads=threads, ngl=ngl, timeout=timeout,
+                            on_record=progress, cancel=cancel)
     except engine.EngineError as exc:
         raise RefpackError(str(exc)) from None
     hdr = parsed['header']
@@ -153,7 +168,8 @@ def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BI
         raw_path = out_dir / FORCE_RAW_FILE
         try:
             forced = engine.run(binary, 'force', model_path, force_prompts, raw_path, k=k,
-                                chat=False, threads=threads, ngl=ngl, timeout=timeout)
+                                chat=False, threads=threads, ngl=ngl, timeout=timeout,
+                                on_record=progress, cancel=cancel)
         except engine.EngineError as exc:
             raise RefpackError(str(exc)) from None
         if len(forced['prompts']) != len(entries):
@@ -209,6 +225,9 @@ def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BI
         'data': {'file': DATA_FILE, 'sha256': sha256_file(out_dir / DATA_FILE)},
     }
     (out_dir / MANIFEST_FILE).write_text(json.dumps(manifest, indent=1) + '\n', encoding='utf-8')
+    if emitter is not None:
+        emitter.emit('stage', status='done', done=progress.done, total=progress.total,
+                     elapsed=round(time.monotonic() - t0, 3), **where)
     return manifest
 
 

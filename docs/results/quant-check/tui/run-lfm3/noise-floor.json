@@ -1,0 +1,243 @@
+{
+ "format": "quantcheck-noise/1",
+ "createdUtc": "2026-12-19T15:35:49Z",
+ "model": {
+  "path": "G:/larplens/cache/gguf/models--LiquidAI--LFM3-1.7B-GGUF/snapshots/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-BF16.gguf",
+  "sha256": "39158a79f56edb85e0c4252ce6447b8d7883ef82ffedd02f0cda7c84da5e9f68",
+  "bytes": 3466626336,
+  "role": "reference"
+ },
+ "workload": {
+  "promptsFile": "G:/larplens/tools/lfm3_prompts.json",
+  "promptsSha256": "1e4ecb63c8bee390a18c1f082933c9d59ff279c63dfe174b001ff68ff8f3ec5a",
+  "promptCount": 16,
+  "steps": 64,
+  "chat": false,
+  "k": 32,
+  "positions": 1024,
+  "promptLabels": [
+   "p0",
+   "p1",
+   "p2",
+   "p3",
+   "p4",
+   "p5",
+   "p6",
+   "p7",
+   "p8",
+   "p9",
+   "p10",
+   "p11",
+   "p12",
+   "p13",
+   "p14",
+   "p15"
+  ],
+  "referenceLogits": "force"
+ },
+ "base": {
+  "backend": "cuda",
+  "threads": 8,
+  "ngl": 99
+ },
+ "engine": {
+  "llamaCommit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+  "buildFlags": {
+   "CMAKE_CUDA_ARCHITECTURES": "86",
+   "CMAKE_GENERATOR": "Visual Studio 17 2022",
+   "GGML_CUDA": "ON"
+  },
+  "tool": {
+   "name": "qc_logits/1",
+   "mode": "gen"
+  },
+  "backend": "CUDA",
+  "n_gpu_layers": 99,
+  "threads": 8,
+  "threadsBatch": 8,
+  "device": "NVIDIA GeForce RTX 3080 Ti",
+  "gpu": "NVIDIA GeForce RTX 3080 Ti",
+  "driver": "621.40"
+ },
+ "selfCheck": {
+  "label": "cuda-t8",
+  "mode": "force",
+  "backend": "cuda",
+  "threads": 8,
+  "ngl": 99,
+  "positions": 1024,
+  "kld": {
+   "mean": 0.0,
+   "max": 0.0
+  },
+  "top1Agreement": {
+   "agree": 1024,
+   "total": 1024,
+   "rate": 1.0
+  },
+  "flips": {
+   "total": 0,
+   "nearTie": 0,
+   "confident": 0,
+   "maxRefMargin": 0.0
+  },
+  "identical": true
+ },
+ "configs": [
+  {
+   "label": "gen-vs-force",
+   "mode": "gen",
+   "backend": "cuda",
+   "threads": 8,
+   "ngl": 99,
+   "positions": 1024,
+   "kld": {
+    "mean": 5.063035165919415e-05,
+    "max": 0.015562704667357357
+   },
+   "top1Agreement": {
+    "agree": 1020,
+    "total": 1024,
+    "rate": 0.99609375
+   },
+   "flips": {
+    "total": 4,
+    "nearTie": 4,
+    "confident": 0,
+    "maxRefMargin": 0.01528358459
+   }
+  },
+  {
+   "label": "cpu-t4",
+   "mode": "force",
+   "backend": "cpu",
+   "threads": 4,
+   "ngl": 0,
+   "positions": 1024,
+   "kld": {
+    "mean": 4.3652322654515175e-05,
+    "max": 0.003576564742758314
+   },
+   "top1Agreement": {
+    "agree": 1021,
+    "total": 1024,
+    "rate": 0.9970703125
+   },
+   "flips": {
+    "total": 3,
+    "nearTie": 3,
+    "confident": 0,
+    "maxRefMargin": 0.01528358459
+   }
+  },
+  {
+   "label": "cpu-t8",
+   "mode": "force",
+   "backend": "cpu",
+   "threads": 8,
+   "ngl": 0,
+   "positions": 1024,
+   "kld": {
+    "mean": 4.3652322654515175e-05,
+    "max": 0.003576564742758314
+   },
+   "top1Agreement": {
+    "agree": 1021,
+    "total": 1024,
+    "rate": 0.9970703125
+   },
+   "flips": {
+    "total": 3,
+    "nearTie": 3,
+    "confident": 0,
+    "maxRefMargin": 0.01528358459
+   }
+  },
+  {
+   "label": "cpu-t16",
+   "mode": "force",
+   "backend": "cpu",
+   "threads": 16,
+   "ngl": 0,
+   "positions": 1024,
+   "kld": {
+    "mean": 4.3652322654515175e-05,
+    "max": 0.003576564742758314
+   },
+   "top1Agreement": {
+    "agree": 1021,
+    "total": 1024,
+    "rate": 0.9970703125
+   },
+   "flips": {
+    "total": 3,
+    "nearTie": 3,
+    "confident": 0,
+    "maxRefMargin": 0.01528358459
+   }
+  },
+  {
+   "label": "cpu-t24",
+   "mode": "force",
+   "backend": "cpu",
+   "threads": 24,
+   "ngl": 0,
+   "positions": 1024,
+   "kld": {
+    "mean": 4.3652322654515175e-05,
+    "max": 0.003576564742758314
+   },
+   "top1Agreement": {
+    "agree": 1021,
+    "total": 1024,
+    "rate": 0.9970703125
+   },
+   "flips": {
+    "total": 3,
+    "nearTie": 3,
+    "confident": 0,
+    "maxRefMargin": 0.01528358459
+   }
+  },
+  {
+   "label": "cuda-t8",
+   "mode": "force",
+   "backend": "cuda",
+   "threads": 8,
+   "ngl": 99,
+   "positions": 1024,
+   "kld": {
+    "mean": 0.0,
+    "max": 0.0
+   },
+   "top1Agreement": {
+    "agree": 1024,
+    "total": 1024,
+    "rate": 1.0
+   },
+   "flips": {
+    "total": 0,
+    "nearTie": 0,
+    "confident": 0,
+    "maxRefMargin": 0.0
+   }
+  }
+ ],
+ "floor": {
+  "kldMeanMax": 5.063035165919415e-05,
+  "kldMaxMax": 0.015562704667357357,
+  "flipMaxMargin": 0.01528358459,
+  "confidentFlipRateMax": 0.0,
+  "marginThreshold": 0.6931471805599453,
+  "threads": [
+   4,
+   8,
+   16,
+   24
+  ],
+  "backends": [
+   "cpu",
+   "cuda"
+  ]
+ }
+}

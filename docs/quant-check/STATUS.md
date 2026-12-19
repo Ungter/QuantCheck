@@ -327,3 +327,23 @@ A WebGPU browser demo was started and then dropped in favour of a Textual TUI: t
 - Backends are CPU and CUDA only; Vulkan/Metal and CertHead pieces are out of scope.
 - Acceptance follow-up (done): `README.md` viewer row/wiring note and `build/bin` list updated; `web-viewer/README.md` added; `models.json` carries build flags + derivation provenance and `provenanceNa`; the provenance scan accepts nested provenance keys and per-file N/A fields.
 
+## Fix round (TUI)
+
+Gaps from `runs/accept/tui-review.md` (verdict FAIL), each fixed and checked as the review asks.
+
+| gap | resolution | commit |
+|---|---|---|
+| 1 stale `lfm3-cuda` receipt | re-ran `run` (5 quants, 3 presets, cuda, `quantcheck.toml`, `--noise-floor runs/quant-check/validation/noise-floor.json`) and `report`; `verify-receipt` 17 hashes OK. Force-derived reference logits: KLD Q8_0 0.001316 … Q3_K_M 0.112552 (was 0.001285 … 0.112558), outcomes unchanged, PASS Q5_K_M. The viewer did not recompute the above-floor gate (4 "not recomputed" notes on the new report): it now parses the measured floor, recomputes and gates `kldMeanAboveFloor` / `confidentFlipRateAboveFloor` (25 vitest tests, build OK). STATUS summary, README, validation.md, web-viewer README updated | `9f92ae9` |
+| 2 "(token)" in the case detail | `diverges` shows the text from the first different character on each side (alarm-08: `"time>…"` vs `"label>…"`) or which output ends; case events carry no token text, so the line says "first different text" | `f4d97a0` |
+| 3 reason line wraps at 150 columns | "(recomputed from the event text)" on its own line under the reason | `f4d97a0` |
+| 4 grid title said "live grid" | held frame titled "quant check · replay, mid-run (CPU scoring)"; PNGs regenerated | `f4d97a0` |
+| 5 committed SVG duplicates | `git rm --cached` the 4 SVGs, gitignored, still written locally by `qc_tui_shots.py`; tui.md says so; README embeds `tui-grid.png` | `6bfbd64` |
+
+**Verified**
+- `python -m unittest discover -s test -p "test_*.py"`: 273 tests, 8 skipped (3 new in `test_tui.py`: divergence/reason-line rendering, `qc_tui_shots` on the fixture).
+- `python tools/qc_accept.py`: 10/10, including `verify-receipt: committed lfm3-cuda`.
+- `git ls-files docs/results/quant-check/tui`: PNGs only, no SVG.
+
+**Open issues**
+- The python suite failed once inside `qc_accept.py` because a commit landed mid-run (`engine provenance differs ... llamaCommit`: a fake-binary test reads this repo's HEAD); clean re-run passes. Do not commit while the suite runs.
+

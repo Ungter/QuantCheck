@@ -1,9 +1,10 @@
-"""quantcheck command line: refpack, run, report, verify-receipt, noise.
+"""quantcheck command line: refpack, run, report, verify-receipt, noise, tui.
 
     python -m quantcheck refpack --model BF16.gguf --prompts prompts.json --out DIR
     python -m quantcheck run --models models.json --workloads a.jsonl ... --out DIR
     python -m quantcheck report --run DIR --config quantcheck.toml
     python -m quantcheck verify-receipt --receipt receipt.json
+    python -m quantcheck tui <run arguments> | --replay DIR   (needs Textual)
 
 Exit codes: 0 pass, 1 thresholds failed (report), 2 usage or validation error.
 Everything is fail closed: a missing model, a corrupted reference pack, a bad
@@ -946,6 +947,19 @@ def build_parser():
     p = sub.add_parser('run', help='reference pack + teacher-forced scoring + outcomes')
     run_args(p)
 
+    p = sub.add_parser('tui', allow_abbrev=False,
+                       help='interactive terminal UI: watch a run live (same arguments as run) or --replay one')
+    run_args(p)
+    p.add_argument('--replay', default=None, metavar='PATH',
+                   help='replay a recorded run (run directory or events.jsonl) instead of running; no GPU')
+    p.add_argument('--speed', type=float, default=None, metavar='N',
+                   help='replay speed: 1 = recorded timing (default for --replay), 10 = ten times faster, '
+                        '0 = no pauses; also the speed of r (default 10 after a live run)')
+    p.add_argument('--exit-on-done', action='store_true',
+                   help='quit by itself when the run or replay ends (scripted demos)')
+    p.add_argument('--export-dir', default=None, metavar='DIR',
+                   help='where e writes report.json, report.html and receipt.json (default <run>/export)')
+
 
     p = sub.add_parser('noise', help='measure the reference-vs-reference noise floor')
     p.add_argument('--model', required=True, help='reference GGUF (BF16)')
@@ -999,6 +1013,9 @@ def main(argv=None):
             return cmd_report(args, argv)
         if args.cmd == 'verify-receipt':
             return cmd_verify_receipt(args)
+        if args.cmd == 'tui':
+            from .tui import cmd_tui   # Textual is imported only inside the tui command
+            return cmd_tui(args, argv)
         raise CliError(f'unknown command {args.cmd!r}')
     except CliError as exc:
         print(f'error: {exc}', file=sys.stderr)

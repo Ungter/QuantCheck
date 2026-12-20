@@ -197,6 +197,17 @@ checkpoint folders (see [Formats](tui.md#formats)); do not mix the two.
 Same arguments and exit code as `run`; needs Textual and a terminal (exit 2
 otherwise). See [tui.md](tui.md).
 
+### Reference cache
+
+`run` and `refpack` reuse the expensive reference work: model file hashes, the
+reference pack and the reference's answers on each problem set. Entries live in
+`cache/reference` (`--cache-dir DIR` to move it, `--no-cache` to bypass it).
+The cache key covers the model hash, prompts and settings (chat, k, steps), engine
+build or Python runtime versions, backend, GPU layers and threads, so any change
+rebuilds. Hits are re-verified and copied into the run, and `fidelity.json` marks
+`referencePack.cached`. `verify-receipt` always re-hashes files in full. To clear
+the cache, delete the folder.
+
 ## Thresholds
 
 `quantcheck.toml` (repo root) or any `.toml`/`.json` given with `--config`:

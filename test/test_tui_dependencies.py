@@ -281,7 +281,7 @@ class TestBuildEngine(unittest.TestCase):
         self.assertIn(qdeps.ENGINE_BIN, result)
 
     def test_cuda_build(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch('sys.platform', 'linux'):
             result, argv_seen = self._run_build(tmp, cuda=True)
         self.assertIn('-DGGML_CUDA=ON', argv_seen[0])
         self.assertIn(f'-DCMAKE_CUDA_ARCHITECTURES={qdeps.CUDA_ARCH}', argv_seen[0])
@@ -427,9 +427,10 @@ class TestDependenciesPane(unittest.IsolatedAsyncioTestCase):
                 async with app.run_test(size=(74, 14)) as pilot:
                     await pilot.pause()
                     pane = app.query_one(dep.DependenciesPane)
-                    for bid in ('dep-fetch', 'dep-build-cpu', 'dep-build-cuda'):
-                        pane.query_one(f'#{bid}', dep.Button).press()
-                        await pilot.pause()
+                    with mock.patch('sys.platform', 'linux'):   # the GPU button is Metal on macOS
+                        for bid in ('dep-fetch', 'dep-build-cpu', 'dep-build-cuda'):
+                            pane.query_one(f'#{bid}', dep.Button).press()
+                            await pilot.pause()
                     titles = [t for t, _, _ in app.jobs]
                     self.assertIn('Fetch', titles[0])
                     self.assertIn('llama.cpp', titles[0])

@@ -434,7 +434,9 @@ class TestHuggingFaceImport(Cwd, unittest.IsolatedAsyncioTestCase):
             self.assertIn('added hf-gsm8k-main-test-3-', pane.hf_note)
             key = next(iter(pane._imports))
             self.assertEqual(pane._hf_prompts_key, key)
-            self.assertEqual(pane.query_one('#prompt-source', RadioSet).pressed_button.id, 'src-hf')
+            source = pane.query_one('#prompt-source', RadioSet)
+            await wait_until(pilot, lambda: source.pressed_button is not None
+                             and source.pressed_button.id == 'src-hf', 'prompt source switch')
             self.assertTrue(pane.query_one('#src-hf-box').display)
             self.assertEqual(list(pane.query_one('#hf-prompts', SelectionList).selected), [key])
             self.assertIn(key, pane.query_one('#workloads', SelectionList).selected)
@@ -476,7 +478,9 @@ class TestHuggingFaceImport(Cwd, unittest.IsolatedAsyncioTestCase):
             await self.add_rows(pane, pilot, 2)
             self.assertIn('2 prompts', pane.summary())
             self.assertEqual(len(pane.query_one('#workloads', SelectionList).selected), 3)
-            self.assertEqual(pane.query_one('#prompt-source', RadioSet).pressed_button.id, 'src-hf')
+            source = pane.query_one('#prompt-source', RadioSet)
+            await wait_until(pilot, lambda: source.pressed_button is not None
+                             and source.pressed_button.id == 'src-hf', 'prompt source switch')
             out = self.tmp / 'run'
             argv = pane.arguments(out)
             self.assertEqual(Path(argv[1]).parent, out)

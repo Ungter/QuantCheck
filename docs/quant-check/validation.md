@@ -129,5 +129,5 @@ without a GPU.
 - Speed covers teacher-forced scoring only; free generation is timed per preset in
   phase 3 runs.
 - `docs/results/quant-check/lfm3-cuda/` was regenerated with the force-derived
-  reference logits, the template gate and this noise floor (fix round TUI in
-  STATUS.md); `fidelity-lfm3.json` (phase 2) still uses gen logits.
+  reference logits, the template gate and this noise floor; `fidelity-lfm3.json`
+  (phase 2) still uses gen logits.

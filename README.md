@@ -94,7 +94,7 @@ quantcheck verify-receipt --receipt runs/my-check/receipt.json
 
 Thresholds live in [`quantcheck.toml`](quantcheck.toml) (max KLD, confident flip rate, regressions per problem set, implausible-token rate) or come from `--max-*` flags. Repeat runs reuse the base model's work from a cache.
 
-The full reference is in the [CLI docs](docs/quant-check/cli.md), and the problem-set format is in [workloads.md](docs/quant-check/workloads.md).
+The full reference is in the [CLI docs](docs/quant-check/cli.md), and the problem-set format is in [workloads.md](docs/quant-check/workloads.md). Every command also lists its flags with `--help`.
 
 ## Try the demo without a GPU
 

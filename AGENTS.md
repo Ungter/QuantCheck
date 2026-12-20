@@ -65,7 +65,7 @@ EXL2, MLX and ONNX can't be scored.
 **3. Choose prompts and problems**
 
 - **Fidelity prompts:** `--prompt "text"` (repeatable) or `--prompts file.json`, where the file is `{"prompts": ["...", ...]}` or a list of `{"id","prompt"}` objects.
-- **Problem sets:** `--workloads preset:qa-exact preset:json-extract preset:tool-calls` or your own JSONL (format in `docs/quant-check/workloads.md`). `dataset list --json` lists the bundled sets.
+- **Problem sets:** `--workloads preset:qa-exact preset:json-extract preset:tool-calls` or your own JSONL ([format](#problem-set-format); full details in `docs/quant-check/workloads.md`). `dataset list --json` lists the bundled sets.
 - **Hugging Face datasets:**
   - `dataset inspect <link> --json` shows configs, splits, fields and a preview.
   - `dataset import --preset gsm8k --use both --rows 20 --out DIR --json` imports one and returns `runArgs`.
@@ -122,6 +122,35 @@ Caveats:
 - On Windows, VRAM is measured for the whole GPU.
 - After a cached run, the reference's speed is `null`.
 
+### Problem-set format
+
+A problem set is a JSONL file with one case per line:
+
+```json
+{"id": "capital-france", "messages": [{"role": "user", "content": "Capital of France? One word."}], "max_tokens": 16, "check": {"type": "exact", "answer": "Paris"}}
+{"id": "sum", "prompt": "2 + 2 =", "max_tokens": 8, "check": {"type": "number", "answer": "4"}}
+```
+
+- Each case has exactly one of `messages` or `prompt`.
+  - `messages` is a chat case (roles `system|user|assistant|tool`), rendered with the model's own chat template. Chat cases may add OpenAI-style `tools` and `enable_thinking`.
+  - `prompt` is a raw completion.
+- `max_tokens` is required (1–1024).
+- The text after the last `</think>` is what gets checked.
+- Checks:
+
+| `type` | Fields | Passes when |
+|---|---|---|
+| `exact` | `answer`, `accept` | normalized output equals the answer or an alias |
+| `contains` | `answer`, `accept` | normalized output contains it |
+| `number` | `answer`, `accept` | the final number in the output matches |
+| `choice` | `answer` (a letter), `accept` | the chosen option letter matches |
+| `regex` | `pattern`, `flags`, `fullmatch` | the pattern matches |
+| `json_schema` | `schema` | the output is one JSON value that validates |
+| `tool_call` | `name`, `arguments` | exactly one tool call with that name and equal arguments |
+| `unit_test` | `command` | the command exits 0; it executes code, so only use trusted files |
+
+Bad JSON, unknown fields or duplicate ids fail loading with the file and line.
+
 ### Example: "Is Q4_K_M of model X good enough on my prompts?"
 
 ```
@@ -170,4 +199,4 @@ Answer with the verdict, the failing metrics (if any), confident flips, regressi
   - Small commits, `type(scope): subject` plus short bullet points.
   - Stage explicit paths; never `git add -A`.
   - Don't commit `runs/`, `cache/`, `build/` or `third_party/` (already gitignored).
-- **Docs:** `docs/quant-check/cli.md` (CLI reference), `docs/quant-check/tui.md`, `docs/quant-check/workloads.md` (problem-set format) and `docs/quant-check/STATUS.md`.
+- **Docs:** `docs/quant-check/cli.md` (CLI reference), `docs/quant-check/tui.md`, `docs/quant-check/workloads.md` (problem-set format) and `docs/quant-check/validation.md`. Internal planning docs (proposals, background reports, `STATUS.md` checkpoints) are gitignored and stay local.

@@ -8,5 +8,9 @@ web-viewer/dist/
 *.gguf
 __pycache__/
 *.pyc
+# Internal planning docs stay local: proposals, background reports, phase checkpoints
+/docs/background/
+/docs/proposal-*.md
+/docs/quant-check/STATUS.md
 # TUI screenshot SVGs: tools/qc_tui_shots.py intermediates, only the PNGs are committed
 docs/results/quant-check/tui/*.svg

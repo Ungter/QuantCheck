@@ -639,8 +639,8 @@ class DatasetsPane(VerticalScroll):
         """Validate a workload JSONL file and add it to the selection -> case count."""
         token = (path_str or '').strip()
         if not token:
-            raise ValueError('enter a workload JSONL path to add (one case per line — '
-                             'docs/quant-check/workloads.md)')
+            raise ValueError('enter a workload JSONL path to add (one case per line: '
+                             '{"id", "prompt" or "messages", "max_tokens", "check"})')
         key = _norm(token)
         if key in {_norm(w) for w in DEFAULT_WORKLOADS} | set(self._custom):
             raise ValueError(f'workload already added: {token}')

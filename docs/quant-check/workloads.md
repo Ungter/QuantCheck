@@ -55,7 +55,7 @@ loads — never silently ignored.
 
 All three presets were calibrated on the BF16 reference (greedy, CUDA): BF16 passes every case.
 Cases BF16 itself failed during calibration were fixed (rephrased, or accept aliases added) or
-dropped — see `docs/quant-check/STATUS.md` phase 3 for the list.
+dropped.
 
 ## Run
 

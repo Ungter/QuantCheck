@@ -15,6 +15,7 @@ config or a failing binary exits 2 with a one-line error on stderr.
 every further one to <out>/backends/<name>, and devices.json compares them.
 """
 import argparse
+import contextlib
 import hashlib
 import json
 import platform
@@ -1153,6 +1154,45 @@ def cmd_share(args):
     return EXIT_OK
 
 
+# ---------------------------------------------------------------- json output
+
+JSON_COMMANDS = ('run', 'report', 'share', 'summary')
+
+
+def _json_flag(p):
+    p.add_argument('--json', action='store_true',
+                   help='print one JSON object to stdout; progress goes to stderr')
+
+
+def _json_command(args, argv):
+    """Run a JSON-capable command with stdout redirected to stderr -> (code, payload)."""
+    from . import summary
+    if args.cmd == 'run':
+        code = cmd_run(args, argv)
+        payload = summary.summarize(args.out)
+        payload['exitCode'] = code
+        return code, payload
+    if args.cmd == 'report':
+        code = cmd_report(args, argv)
+        payload = summary.summarize(args.run) if args.run else {'ok': True}
+        payload['exitCode'] = code
+        return code, payload
+    if args.cmd == 'share':
+        from . import share
+        try:
+            out = share.build_page(args.run, args.out)
+        except share.ShareError as exc:
+            raise CliError(str(exc)) from None
+        return EXIT_OK, {'ok': True, 'path': Path(out).as_posix()}
+    return EXIT_OK, summary.summarize(args.run, args.budget_gb)
+
+
+def cmd_summary(args):
+    from . import summary
+    print(summary.text(summary.summarize(args.run, args.budget_gb)))
+    return EXIT_OK
+
+
 # -------------------------------------------------------------------- parser
 
 def build_parser():
@@ -1219,6 +1259,7 @@ def build_parser():
 
     p = sub.add_parser('run', help='reference pack + teacher-forced scoring + outcomes')
     run_args(p)
+    _json_flag(p)
 
     p = sub.add_parser('tui', allow_abbrev=False,
                        help='interactive setup, live dashboard (run arguments), or --replay a recording')
@@ -1252,6 +1293,7 @@ def build_parser():
     common(p)
 
     p = sub.add_parser('report', help='JSON + HTML report, receipt, threshold verdict')
+    _json_flag(p)
     p.add_argument('--run', default=None, help='run directory (fidelity.json, outcomes.json)')
     p.add_argument('--fidelity', default=None)
     p.add_argument('--outcomes', default=None)
@@ -1267,6 +1309,13 @@ def build_parser():
     p = sub.add_parser('share', help='one self-contained results page (judged answers, tradeoffs)')
     p.add_argument('--run', required=True, help='run directory (fidelity.json, outcomes.json, outputs.json)')
     p.add_argument('--out', default=None, help='output HTML path (default <run>/results.html)')
+    _json_flag(p)
+
+    p = sub.add_parser('summary', help='verdict, per-quant metrics and a recommendation for a finished run')
+    p.add_argument('--run', required=True, help='run directory')
+    p.add_argument('--budget-gb', type=float, default=None, metavar='GB',
+                   help='memory budget for the recommendation (peak memory, else file size)')
+    _json_flag(p)
 
     p = sub.add_parser('verify-receipt', help='re-check every hash in a receipt')
     p.add_argument('--receipt', required=True)
@@ -1285,7 +1334,15 @@ def main(argv=None):
     except SystemExit as exc:
         code = exc.code
         return EXIT_OK if code in (None, 0) else EXIT_USAGE
+    as_json = bool(getattr(args, 'json', False)) and args.cmd in JSON_COMMANDS
     try:
+        if as_json:
+            with contextlib.redirect_stdout(sys.stderr):
+                code, payload = _json_command(args, argv)
+            print(json.dumps(payload, ensure_ascii=False))
+            return code
+        if args.cmd == 'summary':
+            return cmd_summary(args)
         if args.cmd == 'refpack':
             return cmd_refpack(args)
         if args.cmd == 'run':
@@ -1311,12 +1368,11 @@ def main(argv=None):
         if code is not None:
             return code
         raise CliError(f'unknown command {args.cmd!r}')
-    except (CliError, model_files.ModelFilesError) as exc:
+    except (CliError, model_files.ModelFilesError, refpack.RefpackError, scorer.ScorerError,
+            outcomes.OutcomesError, workloads.WorkloadError, template.TemplateError,
+            engine.EngineError, detok.DetokError, qconfig.ConfigError, receipt.ReceiptError,
+            noise.NoiseError, report.ReportError, ValueError) as exc:
         print(f'error: {exc}', file=sys.stderr)
-        return EXIT_USAGE
-    except (refpack.RefpackError, scorer.ScorerError, outcomes.OutcomesError,
-            workloads.WorkloadError, template.TemplateError, engine.EngineError,
-            detok.DetokError, qconfig.ConfigError, receipt.ReceiptError, noise.NoiseError,
-            report.ReportError, ValueError) as exc:
-        print(f'error: {exc}', file=sys.stderr)
+        if as_json:
+            print(json.dumps({'ok': False, 'error': str(exc)}, ensure_ascii=False))
         return EXIT_USAGE

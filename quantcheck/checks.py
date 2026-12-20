@@ -7,6 +7,13 @@ A check spec is a JSON object with a `type`:
                                                      minimal JSON-Schema subset
   tool_call    {type, name, arguments?: {...}}       one tool call, name + argument
                                                      AST match (order-insensitive)
+  contains     {type, answer, accept?: [str]}        normalized substring of the output
+  number       {type, answer, accept?: [...]}        final number equals the answer (the
+                                                     number after '####' when present,
+                                                     else the last number in the output)
+  choice       {type, answer, accept?: [letter]}     multiple-choice letter (A-Z) picked
+                                                     from the output: "B", "Answer: B",
+                                                     "(B)" or a lone letter
   unit_test    {type, command: [argv...], timeout_s?}  user command hook: stdin is
                                                      the output, exit 0 = pass
 
@@ -32,7 +39,8 @@ import re
 import subprocess
 import unicodedata
 
-CHECK_TYPES = ('exact', 'regex', 'json_schema', 'tool_call', 'unit_test')
+CHECK_TYPES = ('exact', 'regex', 'json_schema', 'tool_call', 'contains', 'number', 'choice',
+               'unit_test')
 DEFAULT_UNIT_TEST_TIMEOUT_S = 10
 MAX_UNIT_TEST_TIMEOUT_S = 300
 
@@ -330,6 +338,30 @@ def validate_spec(spec):
         if not isinstance(args, dict):
             raise ChecksError('tool_call: arguments must be an object')
         return {'type': 'tool_call', 'name': spec['name'], 'arguments': args}
+    if kind == 'contains':
+        _check_keys(spec, ('type', 'answer', 'accept'), kind)
+        if not isinstance(spec.get('answer'), str) or not spec['answer'].strip():
+            raise ChecksError('contains: answer must be a non-empty string')
+        accept = spec.get('accept', [])
+        if not isinstance(accept, list) or any(not isinstance(a, str) for a in accept):
+            raise ChecksError('contains: accept must be a list of strings')
+        return {'type': 'contains', 'answer': spec['answer'], 'accept': list(accept)}
+    if kind == 'number':
+        _check_keys(spec, ('type', 'answer', 'accept'), kind)
+        answer = _number_text(spec.get('answer'), 'number: answer')
+        accept = spec.get('accept', [])
+        if not isinstance(accept, list):
+            raise ChecksError('number: accept must be a list of numbers')
+        return {'type': 'number', 'answer': answer,
+                'accept': [_number_text(a, 'number: accept entry') for a in accept]}
+    if kind == 'choice':
+        _check_keys(spec, ('type', 'answer', 'accept'), kind)
+        answer = _letter_text(spec.get('answer'), 'choice: answer')
+        accept = spec.get('accept', [])
+        if not isinstance(accept, list):
+            raise ChecksError('choice: accept must be a list of letters A-Z')
+        return {'type': 'choice', 'answer': answer,
+                'accept': [_letter_text(a, 'choice: accept entry') for a in accept]}
     # unit_test
     _check_keys(spec, ('type', 'command', 'timeout_s'), kind)
     command = spec.get('command')
@@ -341,6 +373,77 @@ def validate_spec(spec):
             or not 1 <= timeout_s <= MAX_UNIT_TEST_TIMEOUT_S):
         raise ChecksError(f'unit_test: timeout_s must be an integer in 1..{MAX_UNIT_TEST_TIMEOUT_S}')
     return {'type': 'unit_test', 'command': list(command), 'timeout_s': timeout_s}
+
+
+_NUMBER_RE = re.compile(r'[-+]?\d[\d,]*(?:\.\d+)?|[-+]?\.\d+')
+_LETTER_RE = re.compile(r'^[A-Za-z]$')
+
+
+def _number_text(value, label):
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        raise ChecksError(f'{label} must be a number or a numeric string')
+    text = str(value).strip()
+    if parse_number(text) is None:
+        raise ChecksError(f'{label} {value!r} is not a number')
+    return text
+
+
+def _letter_text(value, label):
+    if not isinstance(value, str) or not _LETTER_RE.match(value.strip()) or not value.strip().isascii():
+        raise ChecksError(f'{label} must be one letter A-Z')
+    return value.strip().upper()
+
+
+def parse_number(text):
+    """First numeric token in `text` -> float, or None."""
+    if not isinstance(text, str):
+        return None
+    m = _NUMBER_RE.search(text)
+    if not m:
+        return None
+    try:
+        value = float(m.group(0).replace(',', ''))
+    except ValueError:
+        return None
+    return value if math.isfinite(value) else None
+
+
+def extract_final_number(text):
+    """The answer's final number: after the last '####' when present, else the last number."""
+    if '####' in text:
+        tail = text.rsplit('####', 1)[1]
+        found = [m.group(0) for m in _NUMBER_RE.finditer(tail)]
+        if found:
+            return found[-1]
+    found = [m.group(0) for m in _NUMBER_RE.finditer(text)]
+    return found[-1] if found else None
+
+
+def _numbers_equal(a, b):
+    if a is None or b is None:
+        return False
+    return abs(a - b) <= 1e-6 * max(1.0, abs(a), abs(b))
+
+
+def extract_choice(text):
+    """Multiple-choice letter from free text -> 'A'..'Z' or None."""
+    s = text.strip()
+    if not s:
+        return None
+    m = re.search(r'\b(?:answer|choice|option)\b\s*(?:is\b)?\s*[:\-=]?\s*\(?([A-Za-z])\)?(?![A-Za-z0-9])',
+                  s, re.IGNORECASE)
+    if m:
+        return m.group(1).upper()
+    m = re.match(r'\s*\(?([A-Za-z])\)?(?![A-Za-z0-9])', s)
+    if m:
+        return m.group(1).upper()
+    upper = {c.upper() for c in re.findall(r'(?<![A-Za-z0-9])([A-Z])(?![A-Za-z0-9])', s)}
+    if len(upper) == 1:
+        return next(iter(upper))
+    letters = {c.upper() for c in re.findall(r'(?<![A-Za-z0-9])([A-Za-z])(?![A-Za-z0-9])', s)}
+    if len(letters) == 1:
+        return next(iter(letters))
+    return None
 
 
 def _re_flags(flags):
@@ -423,6 +526,31 @@ def evaluate(spec, text, *, run_command=None):
             return {'type': kind, 'passed': False,
                     'reason': f'arguments {got[:160]} != {want[:160]}', 'call': call}
         return {'type': kind, 'passed': True, 'reason': 'tool call matched', 'call': call}
+    if kind == 'contains':
+        got = normalize_answer(text)
+        accepted = [normalize_answer(a) for a in [spec['answer']] + spec['accept']]
+        ok = any(a and a in got for a in accepted)
+        reason = 'contains answer' if ok else f'{spec["answer"][:60]!r} not found in the output'
+        return {'type': kind, 'passed': ok, 'reason': reason}
+    if kind == 'number':
+        got_raw = extract_final_number(text)
+        if got_raw is None:
+            return {'type': kind, 'passed': False, 'reason': 'no number found in the output'}
+        got = parse_number(got_raw)
+        accepted = [spec['answer']] + spec['accept']
+        ok = any(_numbers_equal(got, parse_number(a)) for a in accepted)
+        reason = (f'final number {got_raw} matches {spec["answer"]}' if ok
+                  else f'final number {got_raw} != {spec["answer"]}')
+        return {'type': kind, 'passed': ok, 'reason': reason, 'value': got_raw[:200]}
+    if kind == 'choice':
+        got = extract_choice(text)
+        accepted = [spec['answer']] + spec['accept']
+        ok = got is not None and got in accepted
+        reason = (f'choice {got} matches' if ok else
+                  (f'choice {got} not accepted (want {spec["answer"]})' if got
+                   else 'no choice letter found in the output'))
+        return {'type': kind, 'passed': ok, 'reason': reason,
+                **({'value': got} if got else {})}
     runner = run_command or run_unit_test
     res = runner(spec['command'], text, spec['timeout_s'])
     if not isinstance(res, dict) or 'passed' not in res:

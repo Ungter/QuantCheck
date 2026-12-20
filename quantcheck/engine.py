@@ -349,6 +349,7 @@ def run(binary, mode, model, prompts_path, out_path, *, k=DEFAULT_K, steps=None,
     if stop_eog:
         cmd += ['--stop-eog']
     request = {'chat': chat, 'no_bos': no_bos, 'stop_eog': stop_eog, 'threads': threads, 'ngl': ngl}
+    timing = None
     if on_record is None and cancel is None:
         try:
             res = subprocess.run(cmd, capture_output=True, text=True, env=build_env(threads, ngl),
@@ -360,13 +361,18 @@ def run(binary, mode, model, prompts_path, out_path, *, k=DEFAULT_K, steps=None,
             raise EngineError(f'qc_logits exited {res.returncode}: {detail}')
         stderr = res.stderr
     else:
+        stream = _Stream(mode, k, request, on_record)
+        t0 = time.monotonic()
         stderr = _run_streaming(cmd, binary, build_env(threads, ngl), cwd, out_path, timeout,
-                                _Stream(mode, k, request, on_record), cancel)
+                                stream, cancel)
+        timing = decode_timing(stream, time.monotonic() - t0)
     parsed = parse_jsonl(Path(out_path).read_text(encoding='utf-8'), expect_mode=mode, k=k)
     hdr = parsed['header']
     _check_request(hdr, **request)
     if check_header:
         parsed['stderr'] = check_stderr_header(stderr, hdr)
+    if timing is not None:
+        parsed['timing'] = timing
     return parsed
 
 
@@ -403,6 +409,9 @@ class _Stream:
         self.body = None
         self.ended = False
         self.blank = None   # first pending blank line (parse_jsonl ignores trailing blanks)
+        self.pos_count = 0
+        self.first_pos = None   # monotonic time of the first 'pos' line
+        self.last_pos = None    # monotonic time of the last 'pos' line
 
     def _emit(self, record):
         if self.on_record is not None:
@@ -437,6 +446,12 @@ class _Stream:
             self._emit(dict(obj, line=i))
             return
         rec = self.body.feed(i, obj)
+        if obj['type'] == 'pos':
+            now = time.monotonic()
+            if self.first_pos is None:
+                self.first_pos = now
+            self.last_pos = now
+            self.pos_count += 1
         self._emit(dict(rec, type=obj['type'], line=i))
 
 
@@ -499,6 +514,22 @@ def _decode(chunks):
 def _cancelled(cancel):
     if cancel is not None and cancel.is_set():
         raise EngineCancelled('qc_logits cancelled')
+
+
+def decode_timing(stream, wall):
+    """Timing of a streamed run from its first and last 'pos' line.
+
+    decodeSeconds and tokensPerSecond are None when fewer than two positions
+    were decoded (or the span is zero); decodeTokens is always the count."""
+    n = stream.pos_count
+    seconds = None
+    tps = None
+    if n >= 2 and stream.first_pos is not None and stream.last_pos is not None:
+        seconds = max(0.0, stream.last_pos - stream.first_pos)
+        if seconds > 0:
+            tps = n / seconds
+    return {'decodeTokens': n, 'decodeSeconds': seconds, 'tokensPerSecond': tps,
+            'wallSeconds': max(0.0, wall)}
 
 
 def _run_streaming(cmd, binary, env, cwd, out_path, timeout, stream, cancel):

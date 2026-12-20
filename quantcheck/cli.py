@@ -1238,6 +1238,8 @@ def build_parser():
     p = sub.add_parser('verify-receipt', help='re-check every hash in a receipt')
     p.add_argument('--receipt', required=True)
     p.add_argument('--root', default='.')
+    cmd_datasets.add_parsers(sub)
+    from . import cmd_hub; cmd_hub.add_parsers(sub)
     return ap
 
 
@@ -1265,6 +1267,12 @@ def main(argv=None):
         if args.cmd == 'tui':
             from .tui import cmd_tui   # Textual is imported only inside the tui command
             return cmd_tui(args, argv)
+        code = cmd_datasets.dispatch(args, argv)
+        if code is not None:
+            return code
+        from . import cmd_hub; code = cmd_hub.dispatch(args, argv)
+        if code is not None:
+            return code
         raise CliError(f'unknown command {args.cmd!r}')
     except (CliError, model_files.ModelFilesError) as exc:
         print(f'error: {exc}', file=sys.stderr)

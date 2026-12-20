@@ -659,7 +659,8 @@ class TestHubPane(unittest.IsolatedAsyncioTestCase):
                 pane.query_one('#hub-name').value = 'Q4_K_M'
                 with mock.patch.object(qhub, 'plan_download',
                                        side_effect=qhub.HubError('insufficient free disk space')):
-                    await pilot.click('#hub-download')
+                    # A second click can land inside the button's press animation and be ignored.
+                    pane.query_one('#hub-download').press()
                     await pilot.pause()
                 self.assertEqual(screen.jobs, [])
                 self.assertIn('insufficient free disk space',

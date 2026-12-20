@@ -149,7 +149,7 @@ class TestHubFind(unittest.IsolatedAsyncioTestCase):
         await pilot.pause()
         pane.query_one('#hub-find-url').value = text
         with self.stub_find():
-            await pilot.click('#hub-find')
+            pane.query_one('#hub-find').press()
             self.assertTrue(await self.wait_for(pilot, lambda: bool(pane.find_rows)))
 
     async def test_mode_switch_and_find_table(self):
@@ -170,13 +170,15 @@ class TestHubFind(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(repos[2], 'other/LFM3-1.7B-exl2')
             self.assertEqual([str(v) for v in table.get_row_at(0)][2], '5,000')
             self.assertEqual([str(v) for v in table.get_row_at(2)][3], 'no')
+            self.assertTrue(await self.wait_for(
+                pilot, lambda: str(pane.query_one('#hub-find-row').content) == 'can be scored here'))
             note = str(pane.query_one('#hub-find-note').content)
             self.assertIn('4 quant repo(s)', note)
             self.assertIn(BASE, note)
             self.assertEqual(str(pane.query_one('#hub-find-row').content), 'can be scored here')
             table.move_cursor(row=2)
-            await pilot.pause()
-            self.assertIn('EXL2 cannot be run', str(pane.query_one('#hub-find-row').content))
+            self.assertTrue(await self.wait_for(
+                pilot, lambda: 'EXL2 cannot be run' in str(pane.query_one('#hub-find-row').content)))
             self.assertIn('4 quant repo(s)', str(pane.query_one('#hub-find-note').content))
 
     async def test_enter_on_row_fills_link_and_inspects(self):

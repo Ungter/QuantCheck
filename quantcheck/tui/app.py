@@ -95,6 +95,7 @@ class QuantCheckApp(App):
         Binding('o', 'outcomes', 'Outcomes'),
         Binding('c', 'compare', 'Compare'),
         Binding('d', 'devices', 'Devices'),
+        Binding('s', 'tradeoffs', 'Size & speed'),
         Binding('e', 'export', 'Export'),
         Binding('r', 'replay', 'Replay'),
         Binding('i', 'info', 'Info'),
@@ -525,6 +526,13 @@ class QuantCheckApp(App):
                         severity='warning')
             return
         self._open(DevicesScreen())
+
+    def action_tradeoffs(self):
+        from .tradeoffs import TradeoffsScreen
+        if not self.state.rows:
+            self.notify('no rows yet', severity='warning')
+            return
+        self._open(TradeoffsScreen())
 
     def action_export(self):
         if self.exporting:

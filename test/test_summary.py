@@ -133,6 +133,27 @@ class TestRunJson(FakeRun, unittest.TestCase):
         self.assertEqual(rec['quant'], 'A')
         self.assertIn('no thresholds set', rec['reason'])
 
+    def test_strict_gate_run_reports_intervals_and_labels(self):
+        code, doc, err = self.run_json(extra=['--strict-gate'])
+        self.assertEqual(code, 0, err[-800:])
+        rep = json.loads((self.out / 'report.json').read_text(encoding='utf-8'))
+        self.assertEqual(rep['thresholds']['gate'], 'strict')
+        self.assertEqual(rep['verdict']['gate'], 'strict')
+        self.assertTrue(rep['verdict']['passed'])
+        for q in rep['fidelity']['perQuant']:
+            self.assertEqual(q['uncertainty']['unit'], 'prompt')
+            self.assertEqual(q['uncertainty']['resamples'], 2000)
+            self.assertIsNotNone(q['uncertainty']['kldCi'])
+            self.assertIsNotNone(q['uncertainty']['confidentFlipRateCi'])
+            self.assertEqual({c['confidence'] for c in q['checks']}, {'clear pass'})
+            self.assertIn('mcnemarPValue', rep['outcomes']['presets'][0]['perQuant'][0])
+        for row in doc['quants']:
+            self.assertEqual(row['confidence'], 'clear pass')
+            self.assertIsNotNone(row['uncertainty']['kldCi'])
+        html = (self.out / 'report.html').read_text(encoding='utf-8')
+        self.assertIn('strict gate', html)
+        self.assertIn('clear pass', html)
+
 
 class TestCommittedRuns(unittest.TestCase):
     ROOT = Path(__file__).resolve().parents[1]

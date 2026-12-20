@@ -254,6 +254,7 @@ class QuantCheckApp(App):
     # -------------------------------------------------------------- drawing
     def _update(self, dirty, force_screen=False):
         state = self.state
+        state.noise_floor = self.noise_floor()
         wide = self.size.width >= WIDE_COLUMNS
         table = self.query_one('#grid', DataTable)
         has_judgements = bool(getattr(state, 'has_judgements', False))

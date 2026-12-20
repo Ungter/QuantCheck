@@ -1,19 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import reportJson from '../../../docs/results/quant-check/lfm3-cuda/report.json'
+import strictFixture from '../../../test/fixtures/verdict/strict.json'
 import {
   ReportError,
+  checkConfidence,
   fidelityRows,
   flipClassFor,
   flipFacts,
   fmtBytes,
   fmtKld,
   fmtPct,
+  mcnemarExactP,
   mean,
+  outcomeConfidence,
   outcomeRows,
   parseReport,
   parseReportText,
   recompute,
   verdictFacts,
+  worstConfidence,
   type Report,
 } from './quantcheck.ts'
 
@@ -398,5 +403,116 @@ describe('helpers', () => {
     expect(fmtPct(0.0068359375)).toBe('0.68%')
     expect(fmtBytes(1258663200)).toBe('1.26 GB')
     expect(fmtBytes(null)).toBe('—')
+  })
+})
+
+describe('uncertainty and strict gate', () => {
+  it('agrees with quantcheck.report on the shared strict fixture', () => {
+    const report = parseReport(structuredClone(strictFixture.report))
+    expect(report.thresholds.gate).toBe('strict')
+    expect(report.verdict.gate).toBe('strict')
+    const facts = recompute(report)
+    expect(facts.notes).toEqual([])
+    expect(facts.verdict.passed).toBe(strictFixture.report.verdict.passed)
+    expect(facts.verdict.passingQuants).toEqual(strictFixture.report.verdict.passingQuants)
+    expect(facts.verdict.smallestQuant).toBe(strictFixture.report.verdict.smallestQuant)
+    expect(facts.verdict.failures).toEqual(strictFixture.report.verdict.failures)
+    const q4 = facts.rows.find((r) => r.quant === 'Q4_K_M')!
+    expect(q4.confidence).toBe('borderline')
+    expect(q4.uncertainty?.kldCi?.high).toBeGreaterThan(0.02)
+    expect(q4.uncertainty?.kldCi?.low).toBeLessThan(0.02)
+    expect(facts.rows.find((r) => r.quant === 'Q8_0')!.confidence).toBe('clear pass')
+  })
+
+  it('keeps the default gate: point values decide, outcomes use regressions', () => {
+    const raw: any = structuredClone(strictFixture.report)
+    raw.thresholds.gate = 'default'
+    raw.verdict.gate = 'default'
+    const report = parseReport(raw)
+    const rows = fidelityRows(report)
+    const v = verdictFacts(report, rows)
+    expect(v.passingQuants).toEqual(['Q8_0', 'Q4_K_M'])
+    expect(v.smallestQuant).toBe('Q4_K_M')
+    const q3 = v.failures.filter((f) => f.quant === 'Q3_K_M')
+    expect(q3.map((f) => `${f.metric}:${f.preset ?? ''}:${f.value}`)).toEqual([
+      'kld::0.03',
+      'outcome_regressions:qa:5',
+    ])
+  })
+
+  it('recomputes exact one-sided McNemar p-values', () => {
+    expect(mcnemarExactP(0, 0)).toBe(1)
+    expect(mcnemarExactP(0, 5)).toBe(1)
+    expect(mcnemarExactP(5, 0)).toBeCloseTo(1 / 32, 14)
+    expect(mcnemarExactP(3, 3)).toBeCloseTo(42 / 64, 14)
+    expect(mcnemarExactP(8, 1)).toBeCloseTo(10 / 512, 14)
+    expect(mcnemarExactP(1, 3)).toBeCloseTo(15 / 16, 14)
+    expect(mcnemarExactP(30, 10)).toBeCloseTo(0.0011107168866, 8)
+  })
+
+  it('labels checks from the interval bounds like quantcheck.metrics', () => {
+    expect(checkConfidence(0.002, 0.005, { low: 0.001, high: 0.004 })).toBe('clear pass')
+    expect(checkConfidence(0.035, 0.005, { low: 0.03, high: 0.04 })).toBe('clear fail')
+    expect(checkConfidence(0.02, 0.02, { low: 0.015, high: 0.025 })).toBe('borderline')
+    expect(checkConfidence(0.001, 0.005, null)).toBe('borderline')
+    expect(checkConfidence(0.005, 0.005, { low: 0.004, high: 0.005 })).toBe('borderline')
+    expect(worstConfidence(['clear pass', 'borderline'])).toBe('borderline')
+    expect(worstConfidence(['borderline', 'clear fail', 'clear pass'])).toBe('clear fail')
+    expect(worstConfidence([])).toBeNull()
+    expect(outcomeConfidence(5, 2, 1)).toBe('clear fail')
+    expect(outcomeConfidence(0, 2, 1)).toBe('clear pass')
+    expect(outcomeConfidence(7, 7, 0.0195)).toBe('borderline')
+    expect(outcomeConfidence(7, 7, 0.109)).toBe('clear pass')
+  })
+
+  it('accepts old reports without the new optional fields', () => {
+    const raw = clone()
+    expect(raw.fidelity.perQuant[0].uncertainty).toBeUndefined()
+    const report = parse(raw)
+    expect(report.thresholds.gate).toBe('default')
+    expect(report.fidelity.perQuant.every((q) => q.uncertainty === null)).toBe(true)
+    const facts = recompute(report)
+    expect(facts.notes).toEqual([])
+    expect(facts.rows.every((r) => r.confidence === 'clear pass' || r.confidence === 'borderline' || r.confidence === 'clear fail')).toBe(true)
+  })
+
+  it('parses strict outcome failures with their McNemar p-value', () => {
+    const raw: any = structuredClone(strictFixture.report)
+    const q3 = raw.outcomes.presets[0].perQuant.find((r: any) => r.quant === 'Q3_K_M')
+    Object.assign(q3, {
+      unchangedFail: 5,
+      improvement: 0,
+      netRegression: 5,
+      mcnemarPValue: 1 / 32,
+      confidence: 'clear fail',
+      passed: false,
+    })
+    raw.verdict.failures.push({
+      quant: 'Q3_K_M',
+      metric: 'outcome_regressions',
+      preset: 'qa',
+      value: 5,
+      threshold: 2,
+      confidence: 'clear fail',
+      mcnemarPValue: 1 / 32,
+    })
+    const report = parseReport(raw)
+    const stored = report.verdict.failures.find((f) => f.metric === 'outcome_regressions')
+    expect(stored?.mcnemarPValue).toBeCloseTo(1 / 32, 14)
+    const facts = recompute(report)
+    expect(facts.notes).toEqual([])
+    expect(facts.verdict.failures).toEqual(report.verdict.failures)
+    const bad = structuredClone(raw)
+    bad.verdict.failures[bad.verdict.failures.length - 1].mcnemarPValue = 2
+    expect(() => parseReport(bad)).toThrow(/probability/)
+  })
+
+  it('fails closed on a malformed interval or gate mode', () => {
+    const badInterval = structuredClone(strictFixture.report) as any
+    badInterval.fidelity.perQuant[0].uncertainty.kldCi = { low: 0.03, high: 0.01 }
+    expect(() => parse(badInterval)).toThrow(/low/)
+    const badGate = structuredClone(strictFixture.report) as any
+    badGate.thresholds.gate = 'loose'
+    expect(() => parse(badGate)).toThrow(/gate/)
   })
 })

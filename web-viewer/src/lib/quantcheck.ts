@@ -38,6 +38,23 @@ export interface Failure {
   preset?: string
   value: number
   threshold: number
+  /** strict gate only: why a check failed ('borderline' / 'clear fail') */
+  confidence?: ConfidenceLabel
+  ci?: Interval
+  mcnemarPValue?: number
+}
+
+export type ConfidenceLabel = 'clear pass' | 'borderline' | 'clear fail'
+export const CONFIDENCE_LABELS: readonly ConfidenceLabel[] = ['clear pass', 'borderline', 'clear fail']
+export type GateMode = 'default' | 'strict'
+export interface Interval {
+  low: number
+  high: number
+}
+/** prompt-bootstrap 95% intervals of the gated values (optional: older reports have none) */
+export interface Uncertainty {
+  kldCi: Interval | null
+  confidentFlipRateCi: Interval | null
 }
 
 export interface EngineInfo {
@@ -71,6 +88,8 @@ export interface QuantFidelity {
   kldMeanAboveFloor: number | null
   flipsAboveFloor: number | null
   confidentFlipRateAboveFloor: number | null
+  /** optional: 95% prompt-bootstrap intervals (report.build_report) */
+  uncertainty: Uncertainty | null
   engine: EngineInfo | null
   failures: Failure[]
   passed: boolean
@@ -82,6 +101,8 @@ export interface Thresholds {
   maxKld: number | null
   maxConfidentFlipRate: number | null
   maxOutcomeRegressions: { default: number | null; presets: Record<string, number> }
+  /** optional gate mode (default 'default') */
+  gate: GateMode
 }
 
 export interface OutcomeRow {
@@ -91,6 +112,10 @@ export interface OutcomeRow {
   unchangedFail: number
   regression: number
   improvement: number
+  /** optional: regressions - improvements and the exact one-sided McNemar p-value */
+  netRegression: number | null
+  mcnemarPValue: number | null
+  confidence: ConfidenceLabel | null
   identical: number
   medianFirstDivergence: number | null
   regressionThreshold: number | null
@@ -147,6 +172,7 @@ export interface RunInfo {
 
 export interface Verdict {
   passed: boolean
+  gate?: GateMode
   smallestQuant: string | null
   smallestQuantBytes: number | null
   passingQuants: string[]
@@ -240,6 +266,14 @@ const intOrNull = (o: Obj, key: string, what: string, min = 0): number | null =>
   }
   return v
 }
+const signedIntOrNull = (o: Obj, key: string, what: string): number | null => {
+  const v = o[key]
+  if (v === null || v === undefined) return null
+  if (typeof v !== 'number' || !Number.isInteger(v)) {
+    throw new ReportError(`${what}.${key}: expected an integer or null`)
+  }
+  return v
+}
 const arr = (v: unknown, what: string): unknown[] => {
   if (!Array.isArray(v)) throw new ReportError(`${what}: expected an array`)
   return v
@@ -287,7 +321,55 @@ function parseFailure(v: unknown, what: string): Failure {
   }
   const preset = strOrNull(o, 'preset', what)
   if (preset !== null) failure.preset = preset
+  if (o['confidence'] !== undefined && o['confidence'] !== null) {
+    const label = str(o, 'confidence', what)
+    if (!CONFIDENCE_LABELS.includes(label as ConfidenceLabel)) {
+      throw new ReportError(`${what}.confidence: unknown label ${JSON.stringify(label)}`)
+    }
+    failure.confidence = label as ConfidenceLabel
+  }
+  if (o['ci'] !== undefined && o['ci'] !== null) failure.ci = parseInterval(o['ci'], `${what}.ci`)
+  const p = probOrNull(o, 'mcnemarPValue', what)
+  if (p !== null) failure.mcnemarPValue = p
   return failure
+}
+
+const probOrNull = (o: Obj, key: string, what: string): number | null => {
+  const v = numOrNull(o, key, what)
+  if (v !== null && (v < 0 || v > 1)) {
+    throw new ReportError(`${what}.${key}: expected a probability in [0, 1]`)
+  }
+  return v
+}
+
+function parseInterval(v: unknown, what: string): Interval {
+  const o = obj(v, what)
+  const low = num(o, 'low', what)
+  const high = num(o, 'high', what)
+  if (low > high) throw new ReportError(`${what}: low ${low} > high ${high}`)
+  return { low, high }
+}
+
+function parseOptionalInterval(v: unknown, what: string): Interval | null {
+  if (v === null || v === undefined) return null
+  return parseInterval(v, what)
+}
+
+function parseUncertainty(v: unknown, what: string): Uncertainty | null {
+  if (v === null || v === undefined) return null
+  const o = obj(v, what)
+  return {
+    kldCi: parseOptionalInterval(o['kldCi'], `${what}.kldCi`),
+    confidentFlipRateCi: parseOptionalInterval(o['confidentFlipRateCi'], `${what}.confidentFlipRateCi`),
+  }
+}
+
+function parseConfidenceLabel(v: unknown, what: string): ConfidenceLabel | null {
+  if (v === null || v === undefined) return null
+  if (typeof v !== 'string' || !CONFIDENCE_LABELS.includes(v as ConfidenceLabel)) {
+    throw new ReportError(`${what}: expected one of ${CONFIDENCE_LABELS.join(', ')}, got ${JSON.stringify(v)}`)
+  }
+  return v as ConfidenceLabel
 }
 
 function parseEngine(v: unknown, what: string): EngineInfo | null {
@@ -336,6 +418,7 @@ function parseQuantFidelity(v: unknown, what: string): QuantFidelity {
     kldMeanAboveFloor: numOrNull(o, 'kldMeanAboveFloor', what),
     flipsAboveFloor: intOrNull(o, 'flipsAboveFloor', what),
     confidentFlipRateAboveFloor: numOrNull(o, 'confidentFlipRateAboveFloor', what),
+    uncertainty: parseUncertainty(o['uncertainty'], `${what}.uncertainty`),
     engine: parseEngine(o['engine'], `${what}.engine`),
     failures: arr(o['failures'], `${what}.failures`).map((f, i) => parseFailure(f, `${what}.failures[${i}]`)),
     passed: bool(o, 'passed', what),
@@ -351,6 +434,9 @@ function parseOutcomeRow(v: unknown, what: string): OutcomeRow {
     unchangedFail: int(o, 'unchangedFail', what),
     regression: int(o, 'regression', what),
     improvement: int(o, 'improvement', what),
+    netRegression: signedIntOrNull(o, 'netRegression', what),
+    mcnemarPValue: probOrNull(o, 'mcnemarPValue', what),
+    confidence: parseConfidenceLabel(o['confidence'], `${what}.confidence`),
     identical: int(o, 'identical', what),
     medianFirstDivergence: numOrNull(o, 'medianFirstDivergence', what),
     regressionThreshold: intOrNull(o, 'regressionThreshold', what),
@@ -417,13 +503,19 @@ function parseFlaggedRegression(v: unknown, what: string): FlaggedRegression {
 
 function parseVerdict(v: unknown, what: string): Verdict {
   const o = obj(v, what)
-  return {
+  const verdict: Verdict = {
     passed: bool(o, 'passed', what),
     smallestQuant: strOrNull(o, 'smallestQuant', what),
     smallestQuantBytes: intOrNull(o, 'smallestQuantBytes', what, 1),
     passingQuants: strArray(o, 'passingQuants', what),
     failures: arr(o['failures'], `${what}.failures`).map((f, i) => parseFailure(f, `${what}.failures[${i}]`)),
   }
+  if (o['gate'] !== undefined && o['gate'] !== null) {
+    const gate = str(o, 'gate', what)
+    if (gate !== 'default' && gate !== 'strict') throw new ReportError(`${what}.gate: unknown gate ${JSON.stringify(gate)}`)
+    verdict.gate = gate
+  }
+  return verdict
 }
 
 /** Parse and validate a quantcheck-report/1 JSON. Anything malformed throws ReportError. */
@@ -456,6 +548,14 @@ export function parseReport(json: unknown): Report {
       default: intOrNull(regO, 'default', 'report.thresholds.maxOutcomeRegressions'),
       presets: intRecord(regO['presets'], 'report.thresholds.maxOutcomeRegressions.presets'),
     },
+    gate: 'default',
+  }
+  if (thrO['gate'] !== undefined && thrO['gate'] !== null) {
+    const gate = str(thrO, 'gate', 'report.thresholds')
+    if (gate !== 'default' && gate !== 'strict') {
+      throw new ReportError(`report.thresholds.gate: expected 'default' or 'strict', got ${JSON.stringify(gate)}`)
+    }
+    thresholds.gate = gate
   }
   if (thresholds.maxKld === null && thresholds.maxConfidentFlipRate === null && thresholds.maxOutcomeRegressions.default === null && Object.keys(thresholds.maxOutcomeRegressions.presets).length === 0) {
     throw new ReportError('report.thresholds: no max_* threshold configured')
@@ -548,6 +648,67 @@ export function flipClassFor(refMargin: number, marginThreshold: number): FlipCl
   return refMargin < marginThreshold ? 'near_tie' : 'confident'
 }
 
+/** quantcheck.metrics.check_confidence: CI upper bound under the threshold = clear pass. */
+export function checkConfidence(value: number | null, threshold: number, ci: Interval | null): ConfidenceLabel {
+  if (ci === null || value === null) return 'borderline'
+  if (ci.high < threshold) return 'clear pass'
+  if (ci.low > threshold) return 'clear fail'
+  return 'borderline'
+}
+
+/** quantcheck.metrics.outcome_confidence. */
+export function outcomeConfidence(value: number | null, threshold: number | null, pValue: number | null): ConfidenceLabel {
+  if (value === null || threshold === null) return 'borderline'
+  if (value > threshold) return 'clear fail'
+  if (pValue !== null && pValue <= MCNEMAR_ALPHA) return 'borderline'
+  return 'clear pass'
+}
+
+export const MCNEMAR_ALPHA = 0.05
+
+const CONFIDENCE_ORDER: Record<ConfidenceLabel, number> = { 'clear pass': 0, borderline: 1, 'clear fail': 2 }
+
+/** Most severe confidence label ('clear pass' < 'borderline' < 'clear fail'). */
+export function worstConfidence(labels: readonly (ConfidenceLabel | null | undefined)[]): ConfidenceLabel | null {
+  let worst: ConfidenceLabel | null = null
+  for (const label of labels) {
+    if (label === null || label === undefined) continue
+    if (worst === null || CONFIDENCE_ORDER[label] > CONFIDENCE_ORDER[worst]) worst = label
+  }
+  return worst
+}
+
+/** Lanczos log-gamma (g = 7), enough for the exact binomial tail below. */
+function lgamma(x: number): number {
+  const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
+    -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7]
+  if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lgamma(1 - x)
+  x -= 1
+  let a = c[0]!
+  const t = x + 7.5
+  for (let i = 1; i < 9; i++) a += c[i]! / (x + i)
+  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a)
+}
+
+/** quantcheck.metrics.mcnemar_exact_p: P(Binomial(b + c, 1/2) >= b). */
+export function mcnemarExactP(regressions: number, improvements: number): number {
+  if (regressions < 0 || improvements < 0 || !Number.isInteger(regressions) || !Number.isInteger(improvements)) {
+    throw new ReportError('mcnemarExactP: counts must be non-negative integers')
+  }
+  const n = regressions + improvements
+  if (n === 0) return 1
+  const logs: number[] = []
+  let maxLog = -Infinity
+  for (let k = regressions; k <= n; k++) {
+    const lt = lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1) - n * Math.LN2
+    logs.push(lt)
+    if (lt > maxLog) maxLog = lt
+  }
+  let sum = 0
+  for (const lt of logs) sum += Math.exp(lt - maxLog)
+  return Math.min(1, Math.exp(maxLog) * sum)
+}
+
 export interface FidelityRow {
   quant: string
   bytes: number | null
@@ -574,6 +735,10 @@ export interface FidelityRow {
   flipsAboveFloor: number | null
   /** flipsAboveFloor / positions */
   confidentFlipRateAboveFloor: number | null
+  /** optional: 95% prompt-bootstrap intervals of the gated values */
+  uncertainty: Uncertainty | null
+  /** worst confidence label over the gated checks, filled by verdictFacts */
+  confidence: ConfidenceLabel | null
   /** the values the thresholds gate: above-floor ones when the floor is measured */
   gatedKld: number
   gatedConfidentFlipRate: number
@@ -650,6 +815,8 @@ export function fidelityRows(report: Report): FidelityRow[] {
       kldMeanAboveFloor,
       flipsAboveFloor,
       confidentFlipRateAboveFloor,
+      uncertainty: q.uncertainty,
+      confidence: null,
       gatedKld: kldMeanAboveFloor ?? kldMean,
       gatedConfidentFlipRate: confidentFlipRateAboveFloor ?? confidentFlipRate,
       passed: true, // filled by verdictFacts
@@ -683,22 +850,49 @@ export function verdictFacts(report: Report, rows: FidelityRow[]): VerdictFacts 
     notes.push(`fidelity.effectiveMarginThreshold: stored ${storedEffective}, recomputed ${effective}`)
   }
   const suffix = measured ? '_above_floor' : ''
+  const strict = report.thresholds.gate === 'strict'
   for (const row of rows) {
     const qf: Failure[] = []
-    if (report.thresholds.maxKld !== null && row.gatedKld > report.thresholds.maxKld) {
-      qf.push({ quant: row.quant, metric: `kld${suffix}`, value: row.gatedKld, threshold: report.thresholds.maxKld })
+    const labels: (ConfidenceLabel | null)[] = []
+    // report.build_report gate_check: a default failure is recorded as before; under the
+    // strict gate a check that is not a clear pass (borderline) is a failure too.
+    const gateCheck = (metric: string, value: number, threshold: number, ci: Interval | null) => {
+      const label = checkConfidence(value, threshold, ci)
+      labels.push(label)
+      const failedDefault = value > threshold
+      if (failedDefault) {
+        qf.push({ quant: row.quant, metric, value, threshold })
+      } else if (strict && label !== 'clear pass') {
+        const failure: Failure = { quant: row.quant, metric, value, threshold, confidence: label }
+        if (ci !== null) failure.ci = ci
+        qf.push(failure)
+      }
     }
-    if (report.thresholds.maxConfidentFlipRate !== null && row.gatedConfidentFlipRate > report.thresholds.maxConfidentFlipRate) {
-      qf.push({ quant: row.quant, metric: `confident_flip_rate${suffix}`, value: row.gatedConfidentFlipRate, threshold: report.thresholds.maxConfidentFlipRate })
+    if (report.thresholds.maxKld !== null) {
+      gateCheck(`kld${suffix}`, row.gatedKld, report.thresholds.maxKld, row.uncertainty?.kldCi ?? null)
     }
+    if (report.thresholds.maxConfidentFlipRate !== null) {
+      gateCheck(`confident_flip_rate${suffix}`, row.gatedConfidentFlipRate, report.thresholds.maxConfidentFlipRate, row.uncertainty?.confidentFlipRateCi ?? null)
+    }
+    row.confidence = worstConfidence(labels)
     perQuantFailures.set(row.quant, qf)
     failures.push(...qf)
   }
   for (const preset of report.outcomes.presets) {
     const thr = report.thresholds.maxOutcomeRegressions.presets[preset.preset] ?? report.thresholds.maxOutcomeRegressions.default
     for (const row of preset.perQuant) {
-      if (thr !== null && row.regression > thr) {
-        const failure: Failure = { quant: row.quant, metric: 'outcome_regressions', preset: preset.preset, value: row.regression, threshold: thr }
+      if (thr === null) continue
+      const net = row.netRegression ?? row.regression - row.improvement
+      const pValue = row.mcnemarPValue ?? mcnemarExactP(row.regression, row.improvement)
+      const value = strict ? net : row.regression
+      const label = outcomeConfidence(value, thr, pValue)
+      const failed = strict ? label !== 'clear pass' : row.regression > thr
+      if (failed) {
+        const failure: Failure = { quant: row.quant, metric: 'outcome_regressions', preset: preset.preset, value, threshold: thr }
+        if (strict) {
+          failure.confidence = label
+          failure.mcnemarPValue = pValue
+        }
         failures.push(failure)
         perQuantFailures.set(row.quant, [...(perQuantFailures.get(row.quant) ?? []), failure])
       }
@@ -771,6 +965,10 @@ export interface OutcomeFacts extends OutcomeRow {
   /** pass-count delta vs the reference (improvement - regression) */
   passDelta: number
   regressionThresholdRecomputed: number | null
+  /** recomputed uncertainty fields: net regressions, exact McNemar p, confidence label */
+  netRegressionRecomputed: number
+  mcnemarPValueRecomputed: number
+  confidenceRecomputed: ConfidenceLabel | null
   notes: string[]
 }
 
@@ -794,9 +992,23 @@ export function outcomeRows(report: Report): OutcomeFacts[] {
       if (row.regressionThreshold !== thr) {
         notes.push(`${preset.preset}/${row.quant}.regressionThreshold: stored ${row.regressionThreshold}, recomputed ${thr}`)
       }
-      const passed = thr === null || row.regression <= thr
+      const strict = report.thresholds.gate === 'strict'
+      const net = row.regression - row.improvement
+      const pValue = mcnemarExactP(row.regression, row.improvement)
+      const value = strict ? net : row.regression
+      const label = thr === null ? null : outcomeConfidence(value, thr, pValue)
+      const passed = thr === null || (strict ? label === 'clear pass' : row.regression <= thr)
       if (row.passed !== passed) {
         notes.push(`${preset.preset}/${row.quant}.passed: stored ${row.passed}, recomputed ${passed}`)
+      }
+      if (row.netRegression !== null && row.netRegression !== net) {
+        notes.push(`${preset.preset}/${row.quant}.netRegression: stored ${row.netRegression}, recomputed ${net}`)
+      }
+      if (row.mcnemarPValue !== null && !close(row.mcnemarPValue, pValue)) {
+        notes.push(`${preset.preset}/${row.quant}.mcnemarPValue: stored ${row.mcnemarPValue}, recomputed ${pValue}`)
+      }
+      if (row.confidence !== null && row.confidence !== label) {
+        notes.push(`${preset.preset}/${row.quant}.confidence: stored ${row.confidence}, recomputed ${label}`)
       }
       if (preset.caseCount !== null && preset.caseCount !== row.cases) {
         notes.push(`${preset.preset}.caseCount: ${preset.caseCount} != ${row.quant} cases ${row.cases}`)
@@ -815,6 +1027,9 @@ export function outcomeRows(report: Report): OutcomeFacts[] {
         identicalRate: row.identical / row.cases,
         passDelta: row.improvement - row.regression,
         regressionThresholdRecomputed: thr,
+        netRegressionRecomputed: net,
+        mcnemarPValueRecomputed: pValue,
+        confidenceRecomputed: label,
         notes,
       })
     }

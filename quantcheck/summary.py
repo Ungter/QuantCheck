@@ -7,6 +7,8 @@ fidelity.json, outcomes.json and report.json per backend (the first backend in
 import json
 from pathlib import Path
 
+from . import metrics
+
 FILES = {'events': 'events.jsonl', 'fidelity': 'fidelity.json', 'outcomes': 'outcomes.json',
          'outputs': 'outputs.json', 'report': 'report.json', 'receipt': 'receipt.json',
          'results': 'results.html', 'devices': 'devices.json', 'run': 'run.json'}
@@ -58,6 +60,7 @@ def _merge_judgement(parts):
 def _quant_rows(backend, fidelity, outcomes, report):
     """Rows of one backend, from fidelity.json (preferred) or report.json alone
     (older shared runs keep only the report)."""
+    fidelity = fidelity or {}
     variant = (fidelity.get('variants') or [{}])[0]
     failures = {}
     verdict = (report or {}).get('verdict') or {}
@@ -65,6 +68,8 @@ def _quant_rows(backend, fidelity, outcomes, report):
         if f.get('backend') in (None, backend):
             failures.setdefault(f.get('quant'), []).append(f)
     passing = set(verdict.get('passingQuants') or [])
+    reported = {q.get('quant'): q for q in ((report or {}).get('fidelity') or {}).get('perQuant') or []
+                if isinstance(q, dict)}
     rows = []
     for name, q in (variant.get('quants') or {}).items():
         m = q.get('metrics') or {}
@@ -76,6 +81,7 @@ def _quant_rows(backend, fidelity, outcomes, report):
         implausible, acceptance = _merge_judgement(judgements)
         perf = q.get('performance') or {}
         flips = m.get('flips') or {}
+        entry = reported.get(name) or {}
         rows.append({
             'name': name, 'backend': backend,
             'sizeBytes': (q.get('quant') or {}).get('bytes'),
@@ -88,6 +94,10 @@ def _quant_rows(backend, fidelity, outcomes, report):
             'peakMemoryBytes': perf.get('peakMemoryBytes'),
             'gate': None if report is None else ('pass' if name in passing else 'fail'),
             'failures': failures.get(name, []),
+            'uncertainty': entry.get('uncertainty'),
+            'checks': entry.get('checks'),
+            'confidence': metrics.worst_confidence(
+                c.get('confidence') for c in entry.get('checks') or [] if isinstance(c, dict)),
         })
     return rows
 
@@ -124,6 +134,10 @@ def _report_quant_rows(backend, report):
             match = next((r for r in preset.get('perQuant') or [] if r.get('quant') == name), None)
             if match is not None:
                 row['regressions'][preset.get('preset')] = match.get('regression')
+        row['uncertainty'] = q.get('uncertainty')
+        row['checks'] = q.get('checks')
+        row['confidence'] = metrics.worst_confidence(
+            c.get('confidence') for c in q.get('checks') or [] if isinstance(c, dict))
         rows.append(row)
     return rows
 
@@ -316,16 +330,26 @@ def _fmt(value, kind):
     return f'{value:.1f}'
 
 
+def _fmt_ci(ci, kind):
+    """95% interval as '[low-high]' (same units as the column), or '-'."""
+    if not isinstance(ci, dict) or ci.get('low') is None or ci.get('high') is None:
+        return '-'
+    return f"[{_fmt(ci['low'], kind)}-{_fmt(ci['high'], kind)}]"
+
+
 def text(summary):
     """Compact human table of a summary."""
     lines = [f"{summary['run']}: " + ('no thresholds set' if not summary['gated'] else
              ('PASS' if summary['passed'] else 'FAIL')
              + (f", smallest passing {summary['smallestPassingQuant']}" if summary['smallestPassingQuant'] else ''))]
-    head = ('quant', 'device', 'size', 'KLD', 'top-1', 'conf flips', 'implausible', 'tok/s', 'peak mem', 'gate')
+    head = ('quant', 'device', 'size', 'KLD', 'KLD 95% CI', 'top-1', 'conf flips', 'implausible', 'tok/s',
+            'peak mem', 'gate', 'confidence')
     rows = [head] + [(q['name'], q['backend'], _fmt(q['sizeBytes'], 'gb'), _fmt(q['meanKld'], 'kld'),
+                      _fmt_ci((q.get('uncertainty') or {}).get('kldCi'), 'kld'),
                       _fmt(q['top1Agreement'], 'pct'), str(q['flips']['confident'] if q['flips']['confident'] is not None else '-'),
                       _fmt(q['implausibleRate'], 'pct'), _fmt(q['tokensPerSecond'], 'num'),
-                      _fmt(q['peakMemoryBytes'], 'gb'), (q['gate'] or '-').upper())
+                      _fmt(q['peakMemoryBytes'], 'gb'), (q['gate'] or '-').upper(),
+                      q.get('confidence') or '-')
                      for q in summary['quants']]
     widths = [max(len(r[i]) for r in rows) for i in range(len(head))]
     lines += ['  '.join(c.ljust(w) for c, w in zip(r, widths)).rstrip() for r in rows]

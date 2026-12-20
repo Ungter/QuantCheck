@@ -7,6 +7,7 @@ from position/case events; once a quant_summary arrives its numbers are shown.
 """
 from pathlib import Path
 
+from .. import metrics
 from ..events import EventError
 
 FILTERS = ('all', 'confident', 'near_tie')
@@ -126,6 +127,7 @@ class RunState:
         self.reference_perf = {}  # backend -> reference performance event
         self.stage = None         # latest stage event
         self.verdict = None
+        self.noise_floor = None   # floor block of a measured noise floor, when given
         self.error = None
         self.t = 0.0
         self.structure = 0        # bumped when rows or columns change
@@ -417,6 +419,85 @@ class RunState:
     def performance_for(self, key):
         """Decode speed and peak memory of one quant row -> event dict or None."""
         return self.performance.get(tuple(key))
+
+    # ------------------------------------------------------------ uncertainty
+    def prompt_stats(self, key):
+        """Per-prompt bootstrap inputs of one row from its streamed positions:
+        [{'positions', 'meanKld', 'confident', 'margins'}] (empty before scoring)."""
+        prompts = self.tokens.get(tuple(key)) or {}
+        stats = []
+        for pi in sorted(prompts):
+            ps = [prompts[pi][i] for i in sorted(prompts[pi])]
+            if not ps:
+                continue
+            klds = [p.get('kld') for p in ps]
+            mean_kld = None if any(k is None for k in klds) else sum(klds) / len(klds)
+            conf = [p for p in ps if p.get('flip') == metrics.CONFIDENT]
+            stats.append({'prompt': pi, 'positions': len(ps), 'meanKld': mean_kld,
+                          'confident': len(conf),
+                          'margins': [float(p.get('refMargin') or 0.0) for p in conf]})
+        return stats
+
+    def uncertainty_for(self, key):
+        """95% prompt-bootstrap intervals for a row's gated mean KLD and confident
+        flip rate, from its position events; None while nothing is scored."""
+        stats = self.prompt_stats(key)
+        if not stats:
+            return None
+        floor = self.noise_floor if isinstance(self.noise_floor, dict) else None
+        thr = self.thresholds or {}
+        measured = floor is not None and floor.get('kldMeanMax') is not None
+        margin_floor = None
+        if measured:
+            margin_floor = max(float(thr.get('marginThreshold') or 0.0),
+                               float(floor.get('flipMaxMargin') or 0.0))
+        return metrics.prompt_uncertainty(
+            stats, kld_floor=float(floor['kldMeanMax']) if measured else 0.0,
+            flip_margin_floor=margin_floor)
+
+    def checks_for(self, key):
+        """Per-check confidence labels of one row from its positions and the
+        thresholds -> [{'metric', 'value', 'threshold', 'confidence', 'ci'}] or None
+        while the row is pending."""
+        row = self.rows.get(tuple(key))
+        if row is None or row.passed is None:
+            return None
+        thr = self.thresholds or {}
+        floor = self.noise_floor if isinstance(self.noise_floor, dict) else None
+        measured = floor is not None and floor.get('kldMeanMax') is not None
+        unc = self.uncertainty_for(key) or {}
+        checks = []
+        if thr.get('maxKld') is not None:
+            kld = row.mean_kld
+            value = max(0.0, float(kld) - float(floor['kldMeanMax'])) if measured and kld is not None else kld
+            ci = unc.get('kldCi')
+            checks.append({'metric': 'kld_above_floor' if measured else 'kld', 'value': value,
+                           'threshold': thr['maxKld'],
+                           'confidence': metrics.check_confidence(value, thr['maxKld'], ci), 'ci': ci})
+        if thr.get('maxConfidentFlipRate') is not None:
+            if measured:
+                margin = max(float(thr.get('marginThreshold') or 0.0),
+                             float(floor.get('flipMaxMargin') or 0.0))
+                flips = self.flips_for(key, 'confident')
+                above = sum(1 for f in flips if float(f.get('refMargin') or 0.0) > margin)
+                scored = row.scored
+                value = (above / scored) if scored else None
+            else:
+                value = row.confident_rate
+            ci = unc.get('confidentFlipRateCi')
+            checks.append({'metric': 'confident_flip_rate_above_floor' if measured
+                           else 'confident_flip_rate', 'value': value,
+                           'threshold': thr['maxConfidentFlipRate'],
+                           'confidence': metrics.check_confidence(value, thr['maxConfidentFlipRate'], ci),
+                           'ci': ci})
+        return checks
+
+    def confidence_for(self, key):
+        """Worst confidence label of a row's checks, or None."""
+        checks = self.checks_for(key)
+        if not checks:
+            return None
+        return metrics.worst_confidence(c['confidence'] for c in checks)
 
     def reference_performance(self, backend):
         """Decode speed and peak memory of the reference on `backend` -> dict or None."""

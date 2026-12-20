@@ -115,6 +115,9 @@ def _add_threshold_flags(p):
                    help='max outcome regressions for one preset (repeatable)')
     p.add_argument('--max-implausible-rate', type=float, default=None,
                    help='max implausible judged answer tokens / judged tokens per quant (0..1)')
+    p.add_argument('--strict-gate', action='store_true',
+                   help='pass a quant only when every check is a clear pass (95%% interval '
+                        'under the threshold) and outcomes are judged on net regressions')
 
 
 def _resolve_thresholds(args):
@@ -130,7 +133,8 @@ def _resolve_thresholds(args):
             cfg, max_kld=args.max_kld, max_confident_flip_rate=args.max_confident_flip_rate,
             max_outcome_regressions=args.max_outcome_regressions, preset_regressions=presets,
             margin_threshold=args.margin_threshold,
-            max_implausible_rate=getattr(args, 'max_implausible_rate', None))
+            max_implausible_rate=getattr(args, 'max_implausible_rate', None),
+            strict_gate=getattr(args, 'strict_gate', False))
     except qconfig.ConfigError as exc:
         raise CliError(str(exc)) from None
     if args.config and not qconfig.has_thresholds(cfg):

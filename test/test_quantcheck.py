@@ -248,6 +248,8 @@ class TestMetrics(unittest.TestCase):
         self.assertEqual((p1['label'], p1['flips']['nearTie'], p1['flips']['confident']), ('b', 0, 1))
         self.assertEqual(p0['firstFlip'], 1)
         self.assertEqual(p1['firstFlip'], 0)
+        self.assertEqual(p0['confidentMargins'], [])
+        self.assertEqual(p1['confidentMargins'], [2.0])
         classes = sorted(e['class'] for e in out['flipExamples'])
         self.assertEqual(classes, [metrics.CONFIDENT, metrics.NEAR_TIE])
         # agree positions have identical top-k -> 0; flip positions swap the top two

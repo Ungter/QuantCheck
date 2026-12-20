@@ -12,6 +12,7 @@ from rich.table import Table
 from rich import box
 from rich.text import Text
 
+from .. import metrics
 from .state import FILTER_LABELS, token_text
 
 GREEN = '#3fb950'
@@ -435,6 +436,29 @@ def verdict_bar(state, finished, failure=None, *, compact=False):
                         + (f" ({x['smallestQuant']})" if x.get('smallestQuant') else '')
                         for b, x in v['backends'].items())
         t.append(f'  ·  {per}', style=MUTED)
+    labels = []
+    checks_for = getattr(state, 'checks_for', None)
+    if v.get('gated') and checks_for is not None:
+        for q in v['quants']:
+            keys = [k for k in getattr(state, 'order', []) if k[0] == q
+                    and state.rows.get(k) is not None and state.rows[k].passed is not None]
+            row_checks = [c for k in keys for c in (checks_for(k) or [])]
+            worst = metrics.worst_confidence(c['confidence'] for c in row_checks)
+            if worst is None:
+                continue
+            borderline = [c['metric'].replace('_above_floor', '') for c in row_checks
+                          if c['confidence'] != metrics.CLEAR_PASS]
+            labels.append((q, worst, borderline))
+    shown = labels if not compact else [x for x in labels if x[1] != metrics.CLEAR_PASS]
+    if shown:
+        t.append('  \u00b7  confidence: ', style=MUTED)
+        for i, (q, worst, borderline) in enumerate(shown):
+            if i:
+                t.append('  \u00b7  ', style=MUTED)
+            style = {metrics.CLEAR_PASS: GREEN, metrics.CLEAR_FAIL: RED}.get(worst, AMBER)
+            t.append(f'{q} {worst}', style=style)
+            if borderline and not compact:
+                t.append(f" ({', '.join(borderline)})", style=MUTED)
     t.append(f"   exit {v['exitCode']}", style='bold')
     return t
 

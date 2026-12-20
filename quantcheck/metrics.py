@@ -34,6 +34,7 @@ top-2 odds are under 2:1, i.e. the original model itself barely preferred its
 top token. It is configurable per call.
 """
 import math
+import random
 
 import numpy as np
 
@@ -45,6 +46,16 @@ KLD_METHOD = ('coarsened lumped-tail lower bound: KLD(p̃||q̃) <= KLD(p||q); '
               'the reference top-k but missing from the quant top-k; exact when k == vocab')
 EPS = 1e-9
 TAIL_ZERO = 1e-12   # floor for the quant's lumped-bucket mass (see module docstring)
+
+# Uncertainty in the verdict: prompt-level bootstrap and exact McNemar.
+BOOTSTRAP_RESAMPLES = 2000
+BOOTSTRAP_SEED = 20260101
+CI_LEVEL = 0.95
+MCNEMAR_ALPHA = 0.05
+CLEAR_PASS = 'clear pass'
+CLEAR_FAIL = 'clear fail'
+BORDERLINE = 'borderline'
+CONFIDENCE_ORDER = {CLEAR_PASS: 0, BORDERLINE: 1, CLEAR_FAIL: 2}
 
 
 def position_kld(ref_ids, ref_lps, quant_ids, quant_lps, ref_logprob=None, ref_token=None):
@@ -204,6 +215,8 @@ def compute(ref, quant, *, margin_threshold=DEFAULT_MARGIN_THRESHOLD, prompt_lab
         sel = prompt_index == pi
         p_flips = [c for i, c in zip(flips, classes) if prompt_index[i] == pi]
         p_near = sum(1 for c in p_flips if c == NEAR_TIE)
+        p_confident_margins = [float(ref_margins[i]) for i, c in zip(flips, classes)
+                               if prompt_index[i] == pi and c == CONFIDENT]
         p_kld = kld[sel]
         p_agree = agree[sel]
         per_prompt.append({
@@ -215,6 +228,7 @@ def compute(ref, quant, *, margin_threshold=DEFAULT_MARGIN_THRESHOLD, prompt_lab
             'meanKld': float(np.mean(p_kld)),
             'maxKld': float(np.max(p_kld)),
             'flips': {'total': len(p_flips), 'nearTie': p_near, 'confident': len(p_flips) - p_near},
+            'confidentMargins': p_confident_margins,
             'meanRefLogprob': float(np.mean(ref_lp_quant[sel])),
             'meanRefTop1Logprob': float(np.mean(ref_own_lp[sel])),
             'firstFlip': int(np.flatnonzero(~p_agree)[0]) if (~p_agree).any() else None,
@@ -262,3 +276,140 @@ def check_ranking(kld_by_quant, expected_order):
                                'kldBetter': kld_by_quant[better], 'kldWorse': kld_by_quant[worse]})
     return {'expectedOrder': list(expected_order), 'observedOrder': observed,
             'holds': not violations, 'violations': violations}
+
+
+# ------------------------------------------------------------------ uncertainty
+def bootstrap_mean_ci(values, weights, *, floor=0.0, resamples=BOOTSTRAP_RESAMPLES,
+                      seed=BOOTSTRAP_SEED, level=CI_LEVEL):
+    """Percentile bootstrap CI of a weighted mean, resampling whole units
+    (prompts) with replacement: positions inside one prompt are correlated, so
+    the prompt is the resampling unit.
+
+    `values[i]` is the per-prompt mean (or rate) and `weights[i]` its number of
+    positions. `floor` is subtracted from each resampled mean and the result is
+    clamped at 0 (the gated above-floor value). Fixed seed -> deterministic
+    reports. Returns {'low', 'high'} or None without data; raises ValueError on
+    invalid input (fail closed)."""
+    if len(values) != len(weights):
+        raise ValueError('bootstrap values and weights differ in length')
+    if resamples < 1 or not 0.0 < level < 1.0:
+        raise ValueError('bootstrap needs resamples >= 1 and 0 < level < 1')
+    vals = [float(v) for v in values]
+    wts = [float(w) for w in weights]
+    if not vals:
+        return None
+    if any(not math.isfinite(v) for v in vals) or any(not math.isfinite(w) or w <= 0 for w in wts):
+        raise ValueError('bootstrap values must be finite and weights positive')
+    floor = float(floor)
+    if not math.isfinite(floor):
+        raise ValueError('bootstrap floor must be finite')
+    n = len(vals)
+    rng = random.Random(int(seed))
+    means = []
+    for _ in range(int(resamples)):
+        sw = sv = 0.0
+        for _ in range(n):
+            j = rng.randrange(n)
+            w = wts[j]
+            sw += w
+            sv += w * vals[j]
+        means.append(max(0.0, sv / sw - floor))
+    alpha = (1.0 - level) / 2.0 * 100.0
+    lo, hi = np.percentile(np.asarray(means, dtype=np.float64), [alpha, 100.0 - alpha])
+    return {'low': float(lo), 'high': float(hi)}
+
+
+def prompt_uncertainty(stats, *, kld_floor=0.0, flip_margin_floor=None,
+                       resamples=BOOTSTRAP_RESAMPLES, seed=BOOTSTRAP_SEED,
+                       level=CI_LEVEL):
+    """95% prompt-bootstrap intervals for one quant.
+
+    `stats` is one entry per prompt (and variant): {'positions', 'meanKld',
+    'confident', 'margins'} where `margins` are the reference margins of that
+    prompt's confident flips. With `flip_margin_floor` (a measured noise floor's
+    effective margin threshold) the flip-rate CI is for flips above the floor,
+    else for all confident flips; `kld_floor` is subtracted from the mean KLD.
+    Returns {'method', 'unit', 'resamples', 'seed', 'level', 'kldCi',
+    'confidentFlipRateCi'}; an interval is None when its per-prompt data is
+    missing or inconsistent."""
+    kld_vals, weights, kld_ok = [], [], bool(stats)
+    rate_vals, above_vals, flips_ok, above_ok = [], [], bool(stats), bool(stats)
+    for s in stats or ():
+        positions = int(s.get('positions') or 0)
+        if positions <= 0:
+            kld_ok = flips_ok = above_ok = False
+            continue
+        weights.append(positions)
+        kld = s.get('meanKld')
+        if kld is None or not math.isfinite(float(kld)):
+            kld_ok = False
+        else:
+            kld_vals.append(float(kld))
+        confident = int(s.get('confident') or 0)
+        margins = s.get('margins')
+        rate_vals.append(confident / positions)
+        if not isinstance(margins, list) or len(margins) != confident:
+            above_ok = False
+        else:
+            above = sum(1 for m in margins if float(m) > float(flip_margin_floor)) \
+                if flip_margin_floor is not None else confident
+            above_vals.append(above / positions)
+    kld_ci = (bootstrap_mean_ci(kld_vals, weights, floor=kld_floor, resamples=resamples,
+                                seed=seed, level=level) if kld_ok else None)
+    if flip_margin_floor is None:
+        flip_ci = (bootstrap_mean_ci(rate_vals, weights, resamples=resamples, seed=seed, level=level)
+                   if flips_ok else None)
+    elif not above_ok or not flips_ok:
+        flip_ci = None
+    else:
+        flip_ci = bootstrap_mean_ci(above_vals, weights, resamples=resamples, seed=seed, level=level)
+    return {'method': 'prompt bootstrap percentile', 'unit': 'prompt',
+            'resamples': int(resamples), 'seed': int(seed), 'level': float(level),
+            'kldCi': kld_ci, 'confidentFlipRateCi': flip_ci}
+
+
+def check_confidence(value, threshold, ci=None):
+    """'clear pass' when the CI upper bound is under the threshold, 'clear fail'
+    when its lower bound is over it, else 'borderline' (also without a CI, so a
+    strict gate never passes a check it cannot bound)."""
+    if ci is None or value is None:
+        return BORDERLINE
+    if float(ci['high']) < float(threshold):
+        return CLEAR_PASS
+    if float(ci['low']) > float(threshold):
+        return CLEAR_FAIL
+    return BORDERLINE
+
+
+def worst_confidence(labels):
+    """Most severe label of an iterable ('clear pass' < 'borderline' < 'clear fail')."""
+    labels = [x for x in labels if x in CONFIDENCE_ORDER]
+    return max(labels, key=lambda x: CONFIDENCE_ORDER[x]) if labels else None
+
+
+def mcnemar_exact_p(regressions, improvements):
+    """Exact one-sided McNemar p-value on the discordant outcome pairs:
+    P(Binomial(b + c, 1/2) >= b) with b = regressions (base passed, quant
+    failed) and c = improvements (base failed, quant passed). No discordant
+    pair -> 1.0 (no evidence of excess regressions)."""
+    b, c = int(regressions), int(improvements)
+    if b < 0 or c < 0:
+        raise ValueError('regressions and improvements must be non-negative')
+    n = b + c
+    if n == 0:
+        return 1.0
+    tail = sum(math.comb(n, k) for k in range(b, n + 1))
+    return tail / (2 ** n)
+
+
+def outcome_confidence(value, threshold, p_value):
+    """Confidence label of one outcome preset check: clear fail above the
+    threshold; borderline when the exact McNemar test still shows significantly
+    more regressions than improvements (p <= MCNEMAR_ALPHA); else clear pass."""
+    if value is None or threshold is None:
+        return BORDERLINE
+    if int(value) > int(threshold):
+        return CLEAR_FAIL
+    if p_value is not None and float(p_value) <= MCNEMAR_ALPHA:
+        return BORDERLINE
+    return CLEAR_PASS

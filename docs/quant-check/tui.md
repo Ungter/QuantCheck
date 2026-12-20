@@ -123,7 +123,9 @@ python -m quantcheck tui --replay test/fixtures/tui --speed 2      # committed f
   quant's own answer, the prompt's first line sits above the continuation
     (muted). Press **p** to show all prompt continuations and flip counts, then
   ↑/↓ to scroll, or **c** to compare full outputs.
-- **Footer**: verdict, smallest passing quant, exit code, keys.
+- **Footer**: verdict, smallest passing quant, confidence label per quant
+  (`clear pass` / `borderline` / `clear fail`, with the borderline checks on
+  wide screens), exit code, keys.
 
 ## Output viewer
 
@@ -182,7 +184,7 @@ side from 110 columns, inline below).
 | f | flips of the selected row; inside, `f` cycles all / confident / near-tie; enter: reference vs quant top-5 with logprobs, margin and context |
 | o | outcome cases (regressions first); inside, `o` toggles all / regressions; enter: the output viewer of the case with check spec, reasons and divergence |
 | d | devices (runs with `--backends cuda,cpu`): per-quant KLD, top-1, flips, outcome agreement and the positions where the backends pick a different quant top-1, judged against `--noise-floor` when given |
-| s | size & speed: scatter of size against mean KLD (`m` switches to implausible rate when judgements exist), per-quant table of size, tokens/s, speedup, peak memory, KLD and regressions, and a recommendation under a memory budget in GB; without performance data it shows sizes only |
+| s | size & speed: scatter of size against mean KLD (`m` switches to implausible rate when judgements exist), per-quant table of size, tokens/s, speedup, peak memory, KLD with its 95% prompt-bootstrap interval, confidence label, implausible rate and regressions, and a recommendation under a memory budget in GB; without performance data it shows sizes only |
 | e | export `report.json`, `report.html`, `receipt.json` with the `report` code (other backends under `backends/<name>/`) |
 | r | replay again |
 | q, esc | quit / back |

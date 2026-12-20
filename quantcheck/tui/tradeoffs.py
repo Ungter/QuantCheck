@@ -22,7 +22,7 @@ FAIL_STYLE = R.RED
 PENDING_STYLE = R.MUTED
 MARK = '●'
 TABLE_COLUMNS = ('Quant', 'Device', 'Size', 'Tokens/s', 'Speedup', 'Peak memory',
-                 'KLD', 'Implausible', 'Regressions', 'Gate')
+                 'KLD', 'KLD 95% CI', 'Confidence', 'Implausible', 'Regressions', 'Gate')
 GB = 1e9
 
 
@@ -250,6 +250,14 @@ def row_info(state, key):
     ref_tps = ref.get('tokensPerSecond')
     speedup = tps / ref_tps if tps is not None and ref_tps else None
     judge = _call(state, 'judgement_summary', key) or {}
+    uncertainty = _call(state, 'uncertainty_for', key) or {}
+    confidence = None
+    conf_fn = getattr(state, 'confidence_for', None)
+    if conf_fn is not None:
+        try:
+            confidence = conf_fn(key)
+        except (KeyError, TypeError, ValueError, AttributeError):
+            confidence = None
     passed = getattr(row, 'passed', None) if row is not None else None
     kld = getattr(row, 'mean_kld', None) if row is not None else None
     regs = getattr(row, 'regressions', None) if row is not None else None
@@ -259,7 +267,8 @@ def row_info(state, key):
         'tokensPerSecond': tps, 'speedup': speedup,
         'peakMemoryBytes': perf.get('peakMemoryBytes'),
         'memoryKind': perf.get('memoryKind'),
-        'meanKld': kld, 'implausibleRate': judge.get('implausibleRate'),
+        'meanKld': kld, 'kldCi': uncertainty.get('kldCi'), 'confidence': confidence,
+        'implausibleRate': judge.get('implausibleRate'),
         'regressions': sum(regs.values()) if isinstance(regs, dict) else 0,
         'passed': passed, 'hasPerformance': bool(perf),
     }
@@ -291,6 +300,14 @@ def row_cells(r):
         mem = Text(label)
     kld = r.get('meanKld')
     kld_cell = Text(R.fmt_kld(kld), style=FAIL_STYLE if kld is None else None)
+    ci = r.get('kldCi')
+    if isinstance(ci, dict) and ci.get('low') is not None and ci.get('high') is not None:
+        ci_cell = Text(f"[{R.fmt_kld(ci['low'])}\u2013{R.fmt_kld(ci['high'])}]", style=R.MUTED)
+    else:
+        ci_cell = Text('\u2014', style=PENDING_STYLE)
+    label = r.get('confidence')
+    conf_style = {'clear pass': PASS_STYLE, 'borderline': R.AMBER, 'clear fail': FAIL_STYLE}.get(label)
+    conf_cell = Text(label if label else '\u2014', style=conf_style or PENDING_STYLE)
     rate = r.get('implausibleRate')
     rate_cell = Text(R.fmt_pct(rate) if rate is not None else '—')
     regs = r.get('regressions') or 0
@@ -298,7 +315,7 @@ def row_cells(r):
     return (
         Text(str(r['quant'])), Text(str(r['backend'])), Text(_fmt_gb(r.get('sizeBytes'))),
         Text(_fmt_rate(r.get('tokensPerSecond'))), Text(_fmt_x(r.get('speedup'))),
-        mem, kld_cell, rate_cell, reg_cell, _gate(r.get('passed')),
+        mem, kld_cell, ci_cell, conf_cell, rate_cell, reg_cell, _gate(r.get('passed')),
     )
 
 

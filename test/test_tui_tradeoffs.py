@@ -95,6 +95,17 @@ class State:
     def judgement_summary(self, key):
         return self._judge.get(key)
 
+    def uncertainty_for(self, key):
+        if not self._perf or key not in self.rows:
+            return None
+        kld = self.rows[key].mean_kld or 0.0
+        return {'kldCi': {'low': kld * 0.9, 'high': kld * 1.1}}
+
+    def confidence_for(self, key):
+        if not self._perf or key not in self.rows:
+            return None
+        return 'clear pass' if self.rows[key].passed else 'clear fail'
+
 
 class NoPerfState(State):
     """Old replay: no performance methods at all."""
@@ -237,10 +248,13 @@ class TableTest(unittest.TestCase):
         self.assertEqual(texts[3], '40.0')
         self.assertEqual(texts[4], '2.00x')
         self.assertIn('rss', texts[5])
-        self.assertEqual(texts[7], '1.0%')
-        self.assertEqual(texts[8], '1')
-        self.assertEqual(texts[9], 'PASS')
-        self.assertEqual(plain(T.row_cells(by[('Q2_K', 'cuda')])[9]), 'FAIL')
+        self.assertEqual(texts[7], '[0.0036–0.0044]')      # KLD 95% CI
+        self.assertEqual(texts[8], 'clear pass')
+        self.assertEqual(texts[9], '1.0%')
+        self.assertEqual(texts[10], '1')
+        self.assertEqual(texts[11], 'PASS')
+        self.assertEqual(plain(T.row_cells(by[('Q2_K', 'cuda')])[11]), 'FAIL')
+        self.assertEqual(plain(T.row_cells(by[('Q2_K', 'cuda')])[8]), 'clear fail')
 
     def test_size_only_state(self):
         rows = T.table_rows(NoPerfState())
@@ -250,6 +264,8 @@ class TableTest(unittest.TestCase):
         self.assertEqual(r['sizeBytes'], 4 * GB)
         self.assertEqual(plain(T.row_cells(r)[3]), '—')
         self.assertEqual(plain(T.row_cells(r)[4]), '—')
+        self.assertEqual(plain(T.row_cells(r)[7]), '—')   # no CI without position data
+        self.assertEqual(plain(T.row_cells(r)[8]), '—')
 
     def test_plot_points(self):
         pts = T.scatter_points(State(), 'kld')

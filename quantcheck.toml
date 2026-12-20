@@ -17,6 +17,11 @@ max_outcome_regressions = 0
 # Fail a quant whose GGUF chat template differs from the reference's (phase 5a).
 require_template_match = true
 
+# Gate mode: "default" compares point values; "strict" (or --strict-gate) passes
+# a quant only when every check's 95% prompt-bootstrap interval is under its
+# threshold, and judges outcome rows on net regressions (exact McNemar test).
+gate = "default"
+
 # Reference judgement of each quant answer token (quantcheck/judge.py): a token
 # is 'unusual' below p_ref(token)/p_ref(top-1) = judge_unusual_ratio and
 # 'implausible' below judge_implausible_ratio.

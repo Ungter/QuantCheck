@@ -31,7 +31,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import engine, metrics, refpack, scorer
+from . import engine, metrics, paths, refpack, scorer
 
 NOISE_FORMAT = 'quantcheck-noise/1'
 DEFAULT_CPU_THREADS = (4, 8, 16, 24)
@@ -104,9 +104,11 @@ def _configs(threads_list, include_cuda, base_backend, base_threads):
 
 def measure(model_path, prompts_path, out_path, *, binary=engine.DEFAULT_BIN, k=engine.DEFAULT_K,
             steps=64, chat=False, threads_list=DEFAULT_CPU_THREADS, include_cuda=True,
-            base_backend='cuda', base_threads=DEFAULT_BASE_THREADS, llama_repo='third_party/llama.cpp',
-            build_dir='build', gpu=None, workdir=None, timeout=None):
+            base_backend='cuda', base_threads=DEFAULT_BASE_THREADS, llama_repo=None,
+            build_dir=None, gpu=None, workdir=None, timeout=None):
     """Measure the reference-vs-reference noise floor -> noise floor document."""
+    llama_repo = paths.llama_repo() if llama_repo is None else llama_repo
+    build_dir = paths.build_dir() if build_dir is None else build_dir
     if base_backend not in ('cpu', 'cuda'):
         raise NoiseError(f'base backend must be cpu or cuda, got {base_backend!r}')
     if not 2 <= int(k) <= 1000000:

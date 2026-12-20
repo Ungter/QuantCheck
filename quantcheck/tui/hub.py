@@ -466,7 +466,7 @@ class HubPane(VerticalScroll):
         if not labels:
             self.set_note('select at least one quant file')
             return
-        cache_dir = self.root / qhub.CACHE_DIR
+        cache_dir = qhub.default_cache_dir()
         title = (f"Download {len(labels)} quant(s) from {info['repo']} @ {info['sha'][:12]}")
         self.set_note('')
         self.screen.run_job(
@@ -537,7 +537,7 @@ class HubPane(VerticalScroll):
     def _download_reference(self, info, key):
         asset = info['assets'][key]
         try:
-            cache_dir = self.root / qhub.CACHE_DIR
+            cache_dir = qhub.default_cache_dir()
             plan = qhub.plan_download(info, key, cache_dir=cache_dir)
         except qhub.HubError as exc:
             self.set_note(f'error: {exc}')
@@ -579,7 +579,7 @@ class HubPane(VerticalScroll):
         asset = info['assets'][key]
         try:
             label = checked_label(self.query_one('#hub-name', Input).value, asset, role)
-            cache_dir = self.root / qhub.CACHE_DIR
+            cache_dir = qhub.default_cache_dir()
             plan = qhub.plan_download(info, key, cache_dir=cache_dir)
         except (ValueError, qhub.HubError) as exc:
             self.set_note(f'error: {exc}')

@@ -10,7 +10,7 @@ from textual.screen import ModalScreen
 from textual.widgets import (Button, Checkbox, Collapsible, Input, Log, Select, Static,
                              TabbedContent, TabPane)
 
-from .. import cli, engine
+from .. import cli, engine, paths
 from . import build_session
 from .datasets import DatasetsPane
 from .dependencies import DependenciesPane
@@ -18,7 +18,7 @@ from .models import ModelsPane
 from .hub import HubPane
 from .picker import PathInput
 
-DEMO = 'docs/results/quant-check/tui/run-lfm3/events.jsonl'
+DEMO = paths.resource_str('docs/results/quant-check/tui/run-lfm3/events.jsonl')
 PLATFORMS = [('CPU', 'cpu'), ('CUDA', 'cuda'), ('Compare CPU and CUDA', 'cpu,cuda')]
 
 

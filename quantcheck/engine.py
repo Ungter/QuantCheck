@@ -23,6 +23,8 @@ import threading
 import time
 from pathlib import Path
 
+from . import paths
+
 TOOL_VERSION = 'qc_logits/1'
 DEFAULT_THREADS = 24          # tools/qc_logits.cpp kDefaultThreads
 MAX_THREADS = 512             # GGML_MAX_N_THREADS in the pinned llama.cpp
@@ -30,7 +32,7 @@ MAX_NGL = 999                 # tools/qc_logits.cpp kMaxNgl
 DEFAULT_K = 32
 MAX_STEPS = 1024              # tools/qc_logits.cpp kCtx
 MODES = ('gen', 'force')
-DEFAULT_BIN = 'build/bin/qc_logits' + ('.exe' if os.name == 'nt' else '')
+DEFAULT_BIN = paths.engine_binary()
 THREADS_ENV = 'QC_THREADS'
 THREADS_ENV_ALIAS = 'CERTHEAD_THREADS'   # honoured only when QC_THREADS is unset
 NGL_ENV = 'QC_NGL'
@@ -621,6 +623,8 @@ BUILD_FLAG_KEYS = ('CMAKE_BUILD_TYPE', 'CMAKE_GENERATOR', 'CMAKE_CUDA_ARCHITECTU
 def read_build_flags(build_dir):
     """Selected CMakeCache.txt entries of the build that produced the binary."""
     cache = Path(build_dir) / 'CMakeCache.txt'
+    if not cache.exists() and not Path(build_dir).is_absolute():
+        cache = paths.engine_dir() / build_dir / 'CMakeCache.txt'
     if not cache.exists():
         raise EngineError(f'CMakeCache.txt not found under {build_dir}')
     flags = {}
@@ -634,8 +638,9 @@ def read_build_flags(build_dir):
     return dict(sorted(flags.items()))
 
 
-def llama_commit(repo='third_party/llama.cpp'):
+def llama_commit(repo=None):
     """git HEAD of the llama.cpp checkout."""
+    repo = paths.llama_repo() if repo is None else repo
     try:
         res = subprocess.run(['git', '-C', str(repo), 'rev-parse', 'HEAD'], capture_output=True,
                              text=True, timeout=30)
@@ -665,12 +670,14 @@ def gpu_info():
     return {'name': parts[0], 'driver': parts[1]}
 
 
-def provenance(header, threads, ngl, *, llama_repo='third_party/llama.cpp', build_dir='build',
+def provenance(header, threads, ngl, *, llama_repo=None, build_dir=None,
                gpu=None):
     """Provenance block for a result: engine build, backend, threads, GPU and driver.
 
     `gpu` defaults to gpu_info(); a CUDA run (n_gpu_layers > 0) without a GPU
     name or driver fails closed."""
+    llama_repo = paths.llama_repo() if llama_repo is None else llama_repo
+    build_dir = paths.build_dir() if build_dir is None else build_dir
     backend = header['backend']
     info = gpu_info() if gpu is None else gpu
     if info is None:

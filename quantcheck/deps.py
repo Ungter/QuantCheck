@@ -13,13 +13,15 @@ PROJECT_PACKAGES = ('numpy', 'huggingface_hub', 'jinja2')
 TUI_PACKAGES = ('textual',)
 INSTALLABLE = PROJECT_PACKAGES + TUI_PACKAGES
 
+from . import paths as qpaths
+
 LLAMA_REPO = 'https://github.com/ggml-org/llama.cpp'
-LLAMA_COMMIT = 'e922afc6eaafefa3aafe1ef5a806643171b46841'   # scripts/build_windows.cmd
+LLAMA_COMMIT = 'e922afc6eaafefa3aafe1ef5a806643171b46841'   # scripts/build_windows.cmd, scripts/build.sh
 LLAMA_DIR = 'third_party/llama.cpp'
 BUILD_DIR = 'build'
-ENGINE_BIN = 'build/bin/qc_logits' + ('.exe' if os.name == 'nt' else '')
-CUDA_ARCH = '86'
-CUDA_ROOT = r'C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.8'
+ENGINE_BIN = qpaths.engine_binary()
+CUDA_ARCH = os.environ.get('QUANTCHECK_CUDA_ARCH') or ('86' if os.name == 'nt' else 'native')
+CUDA_ROOT = r'C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.8' if os.name == 'nt' else None
 
 
 def project_root():

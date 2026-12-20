@@ -11,11 +11,12 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import (Button, Collapsible, Input, RadioButton, RadioSet, Select,
                              SelectionList, Static, TextArea)
 
-from .. import hf_datasets, refpack, workloads
+from .. import hf_datasets, paths, refpack, workloads
 from ..cli import DEFAULT_WORKLOADS
 from .picker import PathInput
 
-BUNDLED_PROMPTS = ('tools/lfm3_prompts.json', 'workloads/speed-200.json')
+BUNDLED_PROMPTS = tuple(paths.resource_str(n) for n in (
+    'tools/lfm3_prompts.json', 'workloads/speed-200.json'))
 TYPED_PROMPTS_FILE = 'typed-prompts.json'
 
 _SOURCE_KEYS = {'src-bundled': 'bundled', 'src-path': 'path', 'src-typed': 'typed', 'src-hf': 'hf'}

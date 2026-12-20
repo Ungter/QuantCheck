@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import engine, events, model_files
+from . import engine, events, model_files, paths
 
 REFPACK_FORMAT = 'quantcheck-refpack/1'
 MANIFEST_FILE = 'manifest.json'
@@ -203,8 +203,8 @@ def _reuse_pack(entry, out_dir, cached, hdr, *, key, emitter, label, model_path,
 
 
 def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BIN, k=engine.DEFAULT_K,
-                  steps=64, chat=False, threads=8, ngl=99, llama_repo='third_party/llama.cpp',
-                  build_dir='build', gpu=None, timeout=None, reference_logits='force',
+                  steps=64, chat=False, threads=8, ngl=99, llama_repo=None,
+                  build_dir=None, gpu=None, timeout=None, reference_logits='force',
                   emitter=None, label=None, cache_dir=None, cache_info=None):
     """Run qc_logits gen on `model_path` and write a reference pack to `out_dir`.
 
@@ -221,6 +221,8 @@ def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BI
     threads, reference_logits) and an identical later request reuses it after
     re-verifying its data sha256, copying it to `out_dir` and replaying the
     stage events. `cache_info` (dict, optional) receives {'cached', 'key'}."""
+    llama_repo = paths.llama_repo() if llama_repo is None else llama_repo
+    build_dir = paths.build_dir() if build_dir is None else build_dir
     if reference_logits not in REFERENCE_LOGITS_MODES:
         raise RefpackError(f'reference_logits must be one of {REFERENCE_LOGITS_MODES}, '
                            f'got {reference_logits!r}')
@@ -293,9 +295,11 @@ def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BI
 
 def _build_pack(model_path, prompts_path, entries, model, out_dir, *, binary=engine.DEFAULT_BIN,
                 k=engine.DEFAULT_K, steps=64, chat=False, threads=8, ngl=99,
-                llama_repo='third_party/llama.cpp', build_dir='build', gpu=None, timeout=None,
+                llama_repo=None, build_dir=None, gpu=None, timeout=None,
                 reference_logits='force', emitter=None, label=None, timing_out=None):
     """Run the gen (and force) passes on the reference and write the pack into out_dir."""
+    llama_repo = paths.llama_repo() if llama_repo is None else llama_repo
+    build_dir = paths.build_dir() if build_dir is None else build_dir
     out_dir.mkdir(parents=True, exist_ok=True)
     t0 = time.monotonic()
     progress = cancel = None

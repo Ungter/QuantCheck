@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import detok, engine, events, metrics, model_files, refpack
+from . import detok, engine, events, metrics, model_files, paths, refpack
 
 FORCE_PROMPTS_FILE = 'prompts.force.json'
 FORCE_RAW_FILE = 'force.jsonl'
@@ -159,13 +159,15 @@ class PositionEvents:
 
 
 def score(refpack_dir, quant_path, *, binary=engine.DEFAULT_BIN, threads=8, ngl=99, workdir=None,
-          margin_threshold=metrics.DEFAULT_MARGIN_THRESHOLD, llama_repo='third_party/llama.cpp',
-          build_dir='build', gpu=None, timeout=None, emitter=None, label=None, vocab=None):
+          margin_threshold=metrics.DEFAULT_MARGIN_THRESHOLD, llama_repo=None,
+          build_dir=None, gpu=None, timeout=None, emitter=None, label=None, vocab=None):
     """Score one quant GGUF against a reference pack. Returns a result dict.
 
     `emitter` (events.Emitter, default None) streams the run as score stage,
     position, prompt_done and quant_summary events labelled `label` (default
     the file stem); `vocab` (detok vocabulary) adds token texts."""
+    llama_repo = paths.llama_repo() if llama_repo is None else llama_repo
+    build_dir = paths.build_dir() if build_dir is None else build_dir
     try:
         manifest, data = refpack.load_refpack(refpack_dir)
     except refpack.RefpackError as exc:

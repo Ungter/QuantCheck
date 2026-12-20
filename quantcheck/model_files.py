@@ -42,8 +42,9 @@ class ModelFilesError(RuntimeError):
 
 
 def default_cache_dir():
-    """Default persistent reference cache directory (repo-root cache/reference)."""
-    return REPO_ROOT / 'cache' / 'reference'
+    """Default persistent reference cache directory (repo cache/reference in a checkout)."""
+    from . import paths
+    return paths.user_cache_dir() / 'reference'
 
 
 def hash_cache_path(cache_dir):

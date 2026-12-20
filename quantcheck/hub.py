@@ -19,6 +19,14 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 CACHE_DIR = 'cache/hub'
+
+
+def default_cache_dir():
+    """Hugging Face download cache (repo cache/hub in a checkout, else the user cache)."""
+    from . import paths
+    return paths.user_cache_dir() / 'hub'
+
+
 HOSTS = ('huggingface.co', 'www.huggingface.co')
 DISK_MARGIN_MIN = 64 << 20
 

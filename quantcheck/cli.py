@@ -23,15 +23,16 @@ import sys
 import time
 from pathlib import Path
 
-from . import checkpoints, model_files
+from . import checkpoints, model_files, paths
 from . import config as qconfig
 from . import detok, engine, events, judge, metrics, noise, outcomes, outputs, perf, receipt, refpack, report, scorer, template, workloads
 
 EXIT_OK = 0
 EXIT_FAILED = 1
 EXIT_USAGE = 2
-DEFAULT_WORKLOADS = ['workloads/qa-exact.jsonl', 'workloads/json-extract.jsonl',
-                     'workloads/tool-calls.jsonl']
+DEFAULT_WORKLOADS = [paths.resource_str(n) for n in (
+    'workloads/qa-exact.jsonl', 'workloads/json-extract.jsonl', 'workloads/tool-calls.jsonl')]
+DEFAULT_PROMPTS = paths.resource_str('tools/lfm3_prompts.json')
 TEXT_LIMIT = 400
 MAX_KEEP_CONFIDENT = 10
 MAX_KEEP_NEAR = 5
@@ -1139,8 +1140,8 @@ def build_parser():
             p.add_argument('--bin', action='append', default=None, metavar='TOKEN',
                            help='qc_logits command token (repeat for interpreter + script); '
                                 f'default {engine.DEFAULT_BIN}')
-        p.add_argument('--llama-repo', default='third_party/llama.cpp')
-        p.add_argument('--build-dir', default='build')
+        p.add_argument('--llama-repo', default=paths.llama_repo())
+        p.add_argument('--build-dir', default=paths.build_dir())
 
     def cache_args(p):
         p.add_argument('--cache-dir', default=None, metavar='DIR',
@@ -1151,7 +1152,7 @@ def build_parser():
 
     p = sub.add_parser('refpack', help='build a reference pack (BF16 greedy decode)')
     p.add_argument('--model', required=True, help='reference GGUF (BF16)')
-    p.add_argument('--prompts', default='tools/lfm3_prompts.json')
+    p.add_argument('--prompts', default=DEFAULT_PROMPTS)
     p.add_argument('--out', required=True, help='reference pack directory')
     p.add_argument('--k', type=int, default=engine.DEFAULT_K)
     p.add_argument('--steps', type=int, default=64)
@@ -1165,7 +1166,7 @@ def build_parser():
         p.add_argument('--quants', default=None, help='comma list of quant names from --models')
         p.add_argument('--quant', action='append', default=[], metavar='NAME=PATH',
                        help='quant model (repeatable)')
-        p.add_argument('--prompts', default='tools/lfm3_prompts.json')
+        p.add_argument('--prompts', default=DEFAULT_PROMPTS)
         p.add_argument('--workloads', nargs='+', default=DEFAULT_WORKLOADS)
         p.add_argument('--out', default='runs/quant-check/run', help='output directory')
         p.add_argument('--k', type=int, default=engine.DEFAULT_K)
@@ -1205,7 +1206,7 @@ def build_parser():
 
     p = sub.add_parser('noise', help='measure the reference-vs-reference noise floor')
     p.add_argument('--model', required=True, help='reference GGUF (BF16)')
-    p.add_argument('--prompts', default='tools/lfm3_prompts.json')
+    p.add_argument('--prompts', default=DEFAULT_PROMPTS)
     p.add_argument('--out', required=True, help='noise floor JSON path')
     p.add_argument('--k', type=int, default=engine.DEFAULT_K)
     p.add_argument('--steps', type=int, default=64)

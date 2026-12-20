@@ -29,9 +29,8 @@ from textual.css.query import NoMatches
 from textual.widgets import Button, Collapsible, Input, Select, SelectionList, Static
 from textual.widgets.selection_list import Selection
 
-from tools import gguf_download as gguf_dl
-
-from ..deps import project_root
+from .. import gguf_download as gguf_dl
+from .. import paths
 from ..model_files import model_size
 from .picker import PathInput
 
@@ -135,7 +134,7 @@ def load_manifest(path):
 
 def manifest_entries(manifest, root=None, bases=()):
     """{quant: entry} with resolved paths, bytes, derived_from and present flag."""
-    base_dirs = [Path(b) for b in bases] or [Path(root) if root is not None else project_root()]
+    base_dirs = [Path(b) for b in bases] or [Path(root) if root is not None else paths.engine_dir()]
     out = {}
     for name, raw in manifest['quants'].items():
         rel = Path(str(raw['path']))
@@ -508,13 +507,15 @@ class ModelsPane(VerticalScroll):
 
     # ------------------------------------------------------------ internals
     def _base(self):
-        return self.root if self.root is not None else project_root()
+        return self.root if self.root is not None else paths.engine_dir()
 
     def _bases(self):
         return (self._base(),) if self._manifest_dir is None else (self._base(), self._manifest_dir)
 
     def _bundled_path(self):
-        return self._base() / BUNDLED_REL
+        if self.root is not None:
+            return self.root / BUNDLED_REL
+        return paths.resource(BUNDLED_REL)
 
     def _current_entries(self):
         if self._mode == 'local':
@@ -597,7 +598,7 @@ class ModelsPane(VerticalScroll):
         lines.append(f'cache {CACHE_DIR} (nothing is downloaded automatically)')
         qbin = quantize_bin(self._base())
         lines.append(f'quantize {qbin}' + ('' if qbin.is_file()
-                                           else ' (missing — derived quants need scripts/build_windows.cmd)'))
+                                           else ' (missing — derived quants need scripts/build_windows.cmd or scripts/build.sh)'))
         for name, entry in entries.items():
             if entry.get('derived_from'):
                 lines.append(f"{name} = {entry['derived_from']} + llama-quantize "

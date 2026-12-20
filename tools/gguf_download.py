@@ -1,26 +1,25 @@
-"""Download the LFM3-1.7B GGUF quant set for the quant check (phase 1).
-
-BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M and QAD-Q4_0 come from LiquidAI/LFM3-1.7B-GGUF at
-the pinned revision through the Hugging Face cache under cache/gguf/ (kept on G:).
-Q3_K_M is derived locally from the BF16 file with llama-quantize. sha256, size
-and source of every file are written to cache/gguf/manifest.json and a tracked
-copy at docs/results/quant-check/models.json.
-
-Fail closed: a failed download or quantize step exits non-zero before any
-manifest is written, and every entry carries a fresh sha256 of the file on disk.
+"""Thin wrapper: the implementation lives in quantcheck.gguf_download.
 
 Usage: python tools/gguf_download.py [--cache cache/gguf]
         [--quantize-bin build/bin/llama-quantize.exe]
         [--models-out docs/results/quant-check/models.json]
         [--llama-commit SHA]
 """
-import argparse
-import hashlib
-import json
-import os
-import subprocess
 import sys
 from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+from quantcheck import gguf_download as _impl  # noqa: E402
+
+if __name__ == '__main__':
+    sys.exit(_impl.main())
+
+# Importers (tests, scripts) get the real module, so patching its attributes works.
+sys.modules[__name__] = _impl
+
 
 REPO = 'LiquidAI/LFM3-1.7B-GGUF'
 REVISION = 'cd0c74c575b5c416f3011b5b4c298077f26ca8c2'

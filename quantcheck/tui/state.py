@@ -122,6 +122,8 @@ class RunState:
         self.cases = {}           # row key -> [case events]
         self.generations = {}     # row key -> [generation events]
         self.judgements = {}      # row key -> {(kind, ident): judgement event}
+        self.performance = {}     # row key -> performance event (role 'quant')
+        self.reference_perf = {}  # backend -> reference performance event
         self.stage = None         # latest stage event
         self.verdict = None
         self.error = None
@@ -302,6 +304,15 @@ class RunState:
         self.judgements.setdefault(key, {})[(ev['kind'], ident)] = ev
         return key
 
+    def _on_performance(self, ev):
+        if ev['role'] == 'reference':
+            self.reference_perf[ev['backend']] = ev
+            return None
+        key = (ev['quant'], ev['backend'])
+        self._row(*key)
+        self.performance[key] = ev
+        return key
+
     def _on_case(self, ev):
         key = (ev['quant'], ev['backend'])
         row = self._row(*key)
@@ -402,6 +413,14 @@ class RunState:
                          for e in items) / tokens
         return {'tokens': tokens, 'implausible': implausible, 'unusual': unusual,
                 'implausibleRate': implausible / tokens, 'acceptance': acceptance}
+
+    def performance_for(self, key):
+        """Decode speed and peak memory of one quant row -> event dict or None."""
+        return self.performance.get(tuple(key))
+
+    def reference_performance(self, backend):
+        """Decode speed and peak memory of the reference on `backend` -> dict or None."""
+        return self.reference_perf.get(backend)
 
     def context_of(self, pos, limit=240):
         """Reference continuation before a position (same row and prompt)."""

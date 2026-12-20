@@ -28,6 +28,8 @@ Every event has `type`, `seq`, `t` plus the fields of its type:
                  (ok|unusual|implausible), flags (non-ok tokens, capped at JUDGE_FLAG_CAP),
                  summary {tokens, ok, unusual, implausible, implausibleRate, acceptance,
                  refNll}, truncated
+  performance    decode speed and peak memory of one model: role (reference|quant),
+                 tokensPerSecond, peakMemoryBytes, memoryKind (vram|rss), sizeBytes
   verdict        gated, passed, quants {name: {passed, failures}}, smallestQuant,
                  exitCode, backends (per-backend verdicts of a multi-backend run)
   error          message, cancelled
@@ -57,6 +59,8 @@ TOP_N = 5
 TEXT_CLIP = 200
 OUTPUT_CLIP = 8000
 TERMINAL = ('verdict', 'error')
+PERF_ROLES = ('reference', 'quant')
+MEMORY_KINDS = ('vram', 'rss')
 COMMON_FIELDS = ('type', 'seq', 't')
 
 
@@ -204,6 +208,10 @@ EVENT_FIELDS = {
     'verdict': {
         'gated': _bool, 'passed': _opt(_bool), 'quants': _verdict_quants,
         'smallestQuant': _opt(_str), 'exitCode': _nonneg_int, 'backends': _opt(_dict)},
+    'performance': {
+        'backend': _BACKEND, 'quant': _str, 'role': _enum(*PERF_ROLES),
+        'tokensPerSecond': _opt(_nonneg_num), 'peakMemoryBytes': _opt(_nonneg_int),
+        'memoryKind': _opt(_enum(*MEMORY_KINDS)), 'sizeBytes': _nonneg_int},
     'error': {'message': _str, 'cancelled': _bool},
 }
 

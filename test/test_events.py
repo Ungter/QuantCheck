@@ -731,7 +731,9 @@ class TestCliEvents(TmpDir):
 
     def test_events_do_not_change_any_result_file(self):
         out = self.dir / 'run'
-        argv = self.run_args(out, ['--config', str(self.config)])
+        # --no-cache: fidelity.json's referencePack.cached records run history (miss then
+        # hit), not an event-dependent result; both runs must build the pack themselves.
+        argv = self.run_args(out, ['--config', str(self.config), '--no-cache'])
         snapshots = []
         for no_events in (True, False):
             if out.exists():

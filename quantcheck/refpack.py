@@ -14,6 +14,9 @@ event per finished prompt); the pack is the same with or without events.
 """
 import hashlib
 import json
+import os
+import platform
+import shutil
 import time
 from pathlib import Path
 
@@ -32,6 +35,8 @@ REFERENCE_LOGITS_MODES = ('gen', 'force')
 REQUIRED_ARRAYS = ('prompt_labels', 'prompt_tokens', 'prompt_offsets', 'prompt_steps',
                    'prompt_index', 'pos', 'token', 'lse', 'margin', 'topk_ids', 'topk_logprobs')
 CHUNK = 1 << 20
+CACHE_REFPACK_DIR = 'refpack'
+HF_LOGITS_SOURCES = ('hf_logits.py', 'checkpoints.py', 'exl3.py')
 
 
 class RefpackError(RuntimeError):
@@ -82,10 +87,125 @@ def prompts_hash(entries, chat, k, steps):
     return hashlib.sha256(blob.encode('utf-8')).hexdigest()
 
 
+def _dist_version(name):
+    try:
+        from importlib.metadata import version
+        return version(name)
+    except Exception:
+        return None
+
+
+def engine_identity(binary):
+    """Stable identity of the engine that produced reference numbers.
+
+    A native binary contributes its argv and the sha256 of every argv token that is
+    a file (the executable and the script); `python -m quantcheck.hf_logits`
+    contributes the interpreter, the runtime package versions and the source hashes
+    of the quantcheck engine modules instead."""
+    toks = [str(binary)] if isinstance(binary, (str, os.PathLike)) else [str(x) for x in binary]
+    if len(toks) >= 3 and toks[1] == '-m' and toks[2] == 'quantcheck.hf_logits':
+        here = Path(__file__).resolve().parent
+        sources = {}
+        for name in HF_LOGITS_SOURCES:
+            p = here / name
+            sources[name] = sha256_file(p) if p.is_file() else None
+        return {'kind': 'hf_logits', 'module': 'quantcheck.hf_logits',
+                'python': platform.python_version(), 'sources': sources,
+                'runtimes': {name: _dist_version(name)
+                             for name in ('torch', 'transformers', 'exllamav3')}}
+    files = []
+    for tok in toks:
+        p = Path(tok)
+        if p.is_file():
+            files.append({'arg': tok, 'sha256': sha256_file(p)})
+    return {'kind': 'binary', 'argv': toks, 'files': files}
+
+
+def refpack_cache_key(*, model_sha256, model_path, prompts_sha256, engine_id, backend,
+                      n_gpu_layers, threads, reference_logits):
+    """sha256 of the canonical request a cached reference pack answers.
+
+    `model_path` (absolute) binds an entry to the file it describes, so two copies of
+    the same weights do not share a pack and a moved model never reads a stale one."""
+    payload = {
+        'kind': 'refpack', 'format': REFPACK_FORMAT, 'modelSha256': model_sha256,
+        'modelPath': os.path.abspath(str(model_path)), 'promptsSha256': prompts_sha256,
+        'engine': engine_id, 'backend': backend, 'nGpuLayers': int(n_gpu_layers),
+        'threads': int(threads), 'referenceLogits': reference_logits,
+    }
+    blob = json.dumps(payload, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+    return hashlib.sha256(blob.encode('utf-8')).hexdigest()
+
+
+def _cached_manifest(entry, *, model_sha256, prompts_sha256, threads, k):
+    """(verified manifest, gen header) of a cached pack, or None when missing or corrupt."""
+    entry = Path(entry)
+    if not entry.is_dir():
+        return None
+    try:
+        manifest, _ = load_refpack(entry)
+        _, parsed = load_gen_output(entry, k=k)
+    except RefpackError:
+        return None
+    if manifest['model'].get('sha256') != model_sha256:
+        return None
+    if manifest['workload'].get('promptsSha256') != prompts_sha256:
+        return None
+    if manifest['engine'].get('threads') != int(threads):
+        return None
+    return manifest, parsed['header']
+
+
+def _store_pack(tmp, entry):
+    """Move a finished pack into the cache (temp dir + rename, atomic on one filesystem)."""
+    if entry.exists():
+        shutil.rmtree(entry, ignore_errors=True)
+    os.rename(tmp, entry)
+
+
+def _reuse_pack(entry, out_dir, cached, hdr, *, key, emitter, label, model_path, model,
+                prompts_path, ngl, prompts, force, llama_repo, build_dir, gpu):
+    """Copy a cached pack into out_dir with a manifest for this run, and replay its events."""
+    try:
+        prov = engine.provenance(hdr, hdr['threads'], engine.parse_ngl(ngl), llama_repo=llama_repo,
+                                 build_dir=build_dir, gpu=gpu)
+    except engine.EngineError as exc:
+        raise RefpackError(str(exc)) from None
+    manifest = {
+        'format': REFPACK_FORMAT,
+        'tool': {'name': 'qc_logits', 'version': hdr['tool']},
+        'createdUtc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+        'model': {'path': str(model_path).replace('\\', '/'), 'sha256': model['sha256'],
+                  'bytes': model['bytes'], 'role': 'reference', 'kind': model['kind'],
+                  **({'assets': model['assets']} if model.get('assets') else {})},
+        'workload': {**cached['workload'], 'promptsFile': str(prompts_path).replace('\\', '/')},
+        'engine': prov,
+        'nVocab': hdr['n_vocab'],
+        'chatTemplate': bool(hdr.get('chat_template', False)),
+        'data': cached['data'],
+    }
+    try:
+        shutil.copytree(entry, out_dir, dirs_exist_ok=True)
+        (Path(out_dir) / MANIFEST_FILE).write_text(json.dumps(manifest, indent=1) + '\n',
+                                                   encoding='utf-8')
+    except OSError as exc:
+        raise RefpackError(f'cannot copy cached reference pack {entry}: {exc}') from None
+    if emitter is not None:
+        where = {'stage': 'refpack', 'backend': events.backend_name(engine.parse_ngl(ngl)),
+                 'quant': label or model_path.stem}
+        total = prompts * (2 if force else 1)
+        emitter.emit('stage', status='start', done=0, total=total, **where)
+        for done in range(1, total + 1):
+            emitter.emit('stage', status='progress', done=done, total=total, **where)
+        emitter.emit('stage', status='done', done=total, total=total, elapsed=0.0, **where)
+    print(f'refpack: reused cached reference (key {key})', flush=True)
+    return manifest
+
+
 def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BIN, k=engine.DEFAULT_K,
                   steps=64, chat=False, threads=8, ngl=99, llama_repo='third_party/llama.cpp',
                   build_dir='build', gpu=None, timeout=None, reference_logits='force',
-                  emitter=None, label=None):
+                  emitter=None, label=None, cache_dir=None, cache_info=None):
     """Run qc_logits gen on `model_path` and write a reference pack to `out_dir`.
 
     `reference_logits='force'` (default) takes the stored logits from a second,
@@ -94,7 +214,13 @@ def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BI
     the reference scored against itself is exactly 0 flips / 0 KLD.
     `reference_logits='gen'` stores the incremental-decode logits instead.
     `emitter` (events.Emitter, default None) gets refpack stage events labelled
-    `label` (default the file stem)."""
+    `label` (default the file stem).
+
+    With `cache_dir` the finished pack is stored under <cache_dir>/refpack/<key>
+    (key: model sha256, prompts hash, engine identity, backend, n_gpu_layers,
+    threads, reference_logits) and an identical later request reuses it after
+    re-verifying its data sha256, copying it to `out_dir` and replaying the
+    stage events. `cache_info` (dict, optional) receives {'cached', 'key'}."""
     if reference_logits not in REFERENCE_LOGITS_MODES:
         raise RefpackError(f'reference_logits must be one of {REFERENCE_LOGITS_MODES}, '
                            f'got {reference_logits!r}')
@@ -110,9 +236,65 @@ def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BI
     out_dir.mkdir(parents=True, exist_ok=True)
     model_path = Path(model_path)
     try:
-        model = model_files.model_manifest(model_path)
+        model = model_files.model_manifest(model_path, cache_dir=cache_dir)
     except model_files.ModelFilesError as exc:
         raise RefpackError(str(exc)) from None
+    prompts_sha = prompts_hash(entries, chat, k, steps)
+    ngl_i = engine.parse_ngl(ngl)
+    key = entry = None
+    if cache_dir is not None:
+        key = refpack_cache_key(model_sha256=model['sha256'], model_path=model_path,
+                                prompts_sha256=prompts_sha, engine_id=engine_identity(binary),
+                                backend=events.backend_name(ngl_i), n_gpu_layers=ngl_i,
+                                threads=threads, reference_logits=reference_logits)
+        entry = Path(cache_dir) / CACHE_REFPACK_DIR / key
+        hit = _cached_manifest(entry, model_sha256=model['sha256'], prompts_sha256=prompts_sha,
+                               threads=threads, k=k)
+        if hit is not None:
+            manifest = _reuse_pack(entry, out_dir, hit[0], hit[1], key=key, emitter=emitter,
+                                   label=label, model_path=model_path, model=model,
+                                   prompts_path=prompts_path, ngl=ngl_i, prompts=len(entries),
+                                   force=reference_logits == 'force', llama_repo=llama_repo,
+                                   build_dir=build_dir, gpu=gpu)
+            if cache_info is not None:
+                cache_info.update({'cached': True, 'key': key})
+            return manifest
+    tmp = None
+    target = out_dir
+    if entry is not None:
+        try:
+            entry.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RefpackError(f'cannot create cache directory {entry.parent}: {exc}') from None
+        tmp = entry.parent / f'.tmp-{key}-{os.getpid()}-{time.time_ns()}'
+        target = tmp
+    try:
+        manifest = _build_pack(model_path, prompts_path, entries, model, target, binary=binary,
+                               k=k, steps=steps, chat=chat, threads=threads, ngl=ngl,
+                               llama_repo=llama_repo, build_dir=build_dir, gpu=gpu, timeout=timeout,
+                               reference_logits=reference_logits, emitter=emitter, label=label)
+    except BaseException:
+        if tmp is not None:
+            shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    if tmp is not None:
+        try:
+            shutil.copytree(tmp, out_dir, dirs_exist_ok=True)
+            _store_pack(tmp, entry)
+        except OSError as exc:
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise RefpackError(f'cannot store reference pack in cache {entry}: {exc}') from None
+    if cache_info is not None:
+        cache_info.update({'cached': False, 'key': key})
+    return manifest
+
+
+def _build_pack(model_path, prompts_path, entries, model, out_dir, *, binary=engine.DEFAULT_BIN,
+                k=engine.DEFAULT_K, steps=64, chat=False, threads=8, ngl=99,
+                llama_repo='third_party/llama.cpp', build_dir='build', gpu=None, timeout=None,
+                reference_logits='force', emitter=None, label=None):
+    """Run the gen (and force) passes on the reference and write the pack into out_dir."""
+    out_dir.mkdir(parents=True, exist_ok=True)
     t0 = time.monotonic()
     progress = cancel = None
     if emitter is not None:

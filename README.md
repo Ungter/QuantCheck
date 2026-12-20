@@ -17,7 +17,7 @@ It works with **GGUF** files (via a pinned llama.cpp engine, CPU or CUDA/Metal) 
 ## Install
 
 ```
-pip install "quantcheck[tui] @ git+https://github.com/Ungter/larplens.git"
+pip install "quantcheck[tui] @ git+https://github.com/Ungter/QuantCheck.git"
 # or, from a checkout:
 pip install -e ".[tui]"
 ```

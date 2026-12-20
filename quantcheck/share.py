@@ -17,6 +17,7 @@ import hashlib
 import html
 import json
 import math
+import os
 from pathlib import Path
 
 from . import config as qconfig
@@ -85,17 +86,35 @@ def _jsonable(obj):
     return str(obj)
 
 
+def _path_forms(base):
+    """Every spelling of a folder that can end up in result files: as given, absolute,
+    resolved (macOS /var -> /private/var) and Windows short/long names (RUNNER~1)."""
+    forms = {str(base), str(base.absolute())}
+    try:
+        forms.add(str(base.resolve()))
+    except OSError:
+        pass
+    if os.name == 'nt':
+        try:
+            import ctypes
+            buf = ctypes.create_unicode_buffer(32768)
+            for text in list(forms):
+                for convert in (ctypes.windll.kernel32.GetShortPathNameW, ctypes.windll.kernel32.GetLongPathNameW):
+                    if convert(text, buf, len(buf)):
+                        forms.add(buf.value)
+        except (AttributeError, OSError):
+            pass
+    return {f for f in forms if len(f) > 3}
+
+
 def _strip_local_paths(data, run_dir):
     """Keep paths readable but drop the sharer's folders: run dir -> <run>, current
     directory -> ., home -> ~ (both slash styles, before embedding)."""
     prefixes = []
     for base, label in ((Path(run_dir), '<run>'), (Path.cwd(), '.'), (Path.home(), '~')):
-        try:
-            text = str(base.resolve())
-        except OSError:
-            continue
-        for form in {text, text.replace('\\', '/')}:
-            prefixes.append((form, label))
+        for text in _path_forms(base):
+            for form in {text, text.replace('\\', '/')}:
+                prefixes.append((form, label))
     prefixes.sort(key=lambda item: -len(item[0]))
 
     def clean(value):

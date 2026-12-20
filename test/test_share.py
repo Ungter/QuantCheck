@@ -515,6 +515,15 @@ class TestPrivacy(unittest.TestCase):
         self.assertEqual(clean['local'].replace('\\', '/'), '<run>/outputs.json')
         self.assertTrue(clean['home'].replace('\\', '/').startswith('~/'))
         self.assertTrue(clean['nested'][0].startswith('./'))
+        if os.name == 'nt':
+            # Windows temp paths often arrive as 8.3 short names (C:/Users/RUNNER~1/...).
+            long_dir = run / 'a folder with a long name'
+            long_dir.mkdir()
+            import ctypes
+            buf = ctypes.create_unicode_buffer(32768)
+            if ctypes.windll.kernel32.GetShortPathNameW(str(long_dir), buf, len(buf)) and buf.value != str(long_dir):
+                short = share._strip_local_paths({'p': buf.value + '\\x.json'}, run)['p']
+                self.assertTrue(short.replace('\\', '/').startswith('<run>/'), short)
         self.assertEqual(share._public_model_name(
             'G:/x/cache/hub/models--org--Model-1B/snapshots/' + 'a' * 40), 'org/Model-1B')
         self.assertEqual(share._public_model_name('D:/models/llama-q4.gguf'), 'llama-q4.gguf')

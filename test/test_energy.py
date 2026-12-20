@@ -46,7 +46,7 @@ class RaplWrapTest(unittest.TestCase):
             pkg = make_package(root, 'intel-rapl/intel-rapl0', 'package-0', 1000, 900)
             meter = energy.open_meter('rapl', rapl_root=root)
             self.assertEqual(meter.scope, 'cpu-package')
-            self.assertEqual(meter.paths, [str(pkg)])
+            self.assertEqual(meter.paths, [str(pkg.resolve())])   # temp dirs can be symlinks or short names
             start = meter.start()
             self.assertEqual(start, 0)
             # 900 -> 100 wraps across max_energy_range_uj=1000: delta = 200 uJ.
@@ -177,7 +177,7 @@ class MeterErrorTest(unittest.TestCase):
             info = energy.describe_meter(meter)
             self.assertEqual(info['kind'], 'rapl')
             self.assertEqual(info['scope'], 'cpu-package')
-            self.assertEqual(info['paths'], [str(pkg / 'energy_uj')])
+            self.assertEqual(info['paths'], [str((pkg / 'energy_uj').resolve())])
             self.assertEqual(info['packages'], 1)
 
     def test_cli_fails_clearly_when_rapl_requested_but_absent(self):

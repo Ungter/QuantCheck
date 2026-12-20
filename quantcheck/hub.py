@@ -469,3 +469,118 @@ def download(inspection, key, *, cache_dir, log=None, downloader=None, snapshot_
             'requested_revision': plan['requested_revision'], 'asset': key,
             'kind': asset['kind'], 'files': list(plan['files']), 'bytes': plan['bytes'],
             'cached': not fetched, 'name': asset['name'], 'label': asset['label']}
+
+
+# ---------------------------------------------------------------- find quants
+# Verified against the live Hub API (huggingface_hub 0.36.2): models are found
+# with list_models(filter='base_model:quantized:<owner>/<name>', sort='downloads').
+# List items carry id, downloads, likes, library_name, tags and createdAt, but
+# not lastModified; model_info(repo) carries cardData.base_model and tags such
+# as 'base_model:quantized:<base>'.
+QUANT_FORMATS = ('gguf', 'exl3', 'exl2', 'awq', 'gptq', 'bitsandbytes',
+                 'compressed-tensors', 'fp8', 'mlx', 'onnx', 'other')
+SCORABLE_FORMATS = ('gguf', 'exl3', 'awq', 'gptq', 'bitsandbytes', 'compressed-tensors', 'fp8')
+UNSUPPORTED_REASONS = {
+    'exl2': 'EXL2 is download-only; ExLlamaV3 cannot run it',
+    'mlx': 'MLX weights only run on Apple Silicon',
+    'onnx': 'ONNX is not supported by the scoring engine',
+    'other': 'unrecognised quant format',
+}
+_FORMAT_HINTS = (
+    ('gguf', ('gguf',)),
+    ('exl3', ('exl3',)),
+    ('exl2', ('exl2',)),
+    ('compressed-tensors', ('compressed-tensors', 'compressed_tensors', 'compressedtensors')),
+    ('awq', ('awq',)),
+    ('gptq', ('gptq',)),
+    ('fp8', ('fp8',)),
+    ('bitsandbytes', ('bitsandbytes', 'bnb', '4bit', '8bit', '4-bit', '8-bit', 'nf4')),
+    ('mlx', ('mlx',)),
+    ('onnx', ('onnx',)),
+)
+
+
+def _repo_of(text):
+    return parse_url(text)['repo']
+
+
+def detect_format(*, tags=(), library_name=None, repo=''):
+    """Quant format from tags, library_name or the repo name; 'other' if none match."""
+    parts = [str(library_name or ''), str(repo or '')]
+    parts.extend(str(t) for t in (tags or ()) if isinstance(t, str))
+    text = ' '.join(parts).lower()
+    for fmt, hints in _FORMAT_HINTS:
+        for hint in hints:
+            if re.search(r'(?<![a-z0-9])' + re.escape(hint) + r'(?![a-z0-9])', text):
+                return fmt
+    return 'other'
+
+
+def _base_from_info(info, repo):
+    card = _field(info, 'cardData') or _field(info, 'card_data') or {}
+    base = _field(card, 'base_model') if card else None
+    if isinstance(base, str):
+        base = [base]
+    relation = _field(card, 'base_model_relation') if card else None
+    tags = [t for t in (_field(info, 'tags') or ()) if isinstance(t, str)]
+    for tag in tags:
+        if tag.startswith('base_model:quantized:'):
+            return tag.split(':', 2)[2].strip() or repo
+    if base and relation == 'quantized':
+        return str(base[0])
+    # Only follow an untyped base_model link when the repo itself looks like a
+    # quant; a plain base/finetune model (e.g. LiquidAI/LFM3-1.7B, whose
+    # cardData points at its pretraining base) is treated as the base itself.
+    if relation:
+        return repo
+    fmt = detect_format(tags=tags, library_name=_field(info, 'library_name'), repo=repo)
+    if fmt == 'other':
+        return repo
+    for tag in tags:
+        if tag.startswith('base_model:'):
+            return tag.split(':', 1)[1].strip() or repo
+    if base:
+        return str(base[0])
+    return repo
+
+
+def _resolve_base(text, api):
+    repo = _repo_of(text)
+    try:
+        info = api.model_info(repo)
+    except Exception as exc:
+        raise HubError(_redact(f'lookup failed for {repo}: {exc}')) from None
+    return _base_from_info(info, repo)
+
+
+def _row(item):
+    repo = str(_field(item, 'id') or _field(item, 'modelId') or '')
+    tags = [t for t in (_field(item, 'tags') or ()) if isinstance(t, str)]
+    library = _field(item, 'library_name')
+    fmt = detect_format(tags=tags, library_name=library, repo=repo)
+    scorable = fmt in SCORABLE_FORMATS
+    last = _field(item, 'lastModified') or _field(item, 'last_modified') or _field(item, 'createdAt')
+    return {'repo': repo, 'format': fmt,
+            'downloads': int(_field(item, 'downloads') or 0),
+            'likes': int(_field(item, 'likes') or 0),
+            'lastModified': last, 'scorable': scorable,
+            'reason': None if scorable else UNSUPPORTED_REASONS.get(fmt, 'not supported')}
+
+
+def find_quants(text, *, api=None, limit=100):
+    """Find quantised repos for a base model, or the base of a quant repo link.
+
+    Returns {'base': 'owner/name', 'rows': [{'repo', 'format', 'downloads',
+    'likes', 'lastModified', 'scorable', 'reason'}]} sorted by downloads (desc).
+    """
+    api = api if api is not None else _default_api()
+    base = _resolve_base(text, api)
+    try:
+        items = list(api.list_models(filter=f'base_model:quantized:{base}',
+                                     sort='downloads', limit=int(limit)))
+    except Exception as exc:
+        raise HubError(_redact(f'quant search failed for {base}: {exc}')) from None
+    rows = [_row(item) for item in items]
+    rows = [r for r in rows if r['repo']]
+    rows.sort(key=lambda r: (-r['downloads'], r['repo'].lower()))
+    return {'base': base, 'rows': rows[:int(limit)]}

@@ -359,6 +359,105 @@ class DownloadTest(unittest.TestCase):
             self.assertIn('produced no file', str(cm.exception))
 
 
+def model_item(repo, downloads=0, likes=0, library=None, tags=(), **extra):
+    return SimpleNamespace(id=repo, downloads=downloads, likes=likes, library_name=library,
+                           tags=list(tags), createdAt='2026-01-01T00:00:00.000Z', **extra)
+
+
+class FakeQuantApi:
+    def __init__(self, infos=None, items=(), error=None):
+        self.infos = infos or {}
+        self.items = list(items)
+        self.error = error
+        self.info_calls, self.list_calls = [], []
+
+    def model_info(self, repo, revision=None, files_metadata=False):
+        self.info_calls.append(repo)
+        if repo not in self.infos:
+            raise RuntimeError(f'404 for {repo}')
+        return SimpleNamespace(**self.infos[repo])
+
+    def list_models(self, **kwargs):
+        self.list_calls.append(kwargs)
+        if self.error:
+            raise RuntimeError(self.error)
+        return iter(self.items)
+
+
+BASE = 'LiquidAI/LFM3-1.7B'
+
+
+class FindQuantsTest(unittest.TestCase):
+    def test_base_link_lists_quants_sorted_and_limited(self):
+        api = FakeQuantApi(
+            infos={BASE: {'tags': ['text-generation', 'base_model:LiquidAI/LFM3-1.7B-Base'],
+                          'cardData': {'base_model': 'LiquidAI/LFM3-1.7B-Base'},
+                          'library_name': 'transformers'}},
+            items=[model_item('b/model-GGUF', 10, 1, 'gguf', ['gguf']),
+                   model_item('a/model-GGUF', 900, 5, 'gguf', ['gguf']),
+                   model_item('c/model-GGUF', 50, 2, 'gguf', ['gguf'])])
+        out = qhub.find_quants('https://huggingface.co/' + BASE, api=api, limit=2)
+        self.assertEqual(out['base'], BASE)
+        self.assertEqual([r['repo'] for r in out['rows']], ['a/model-GGUF', 'c/model-GGUF'])
+        call = api.list_calls[0]
+        self.assertEqual(call['filter'], 'base_model:quantized:' + BASE)
+        self.assertEqual(call['sort'], 'downloads')
+        self.assertEqual(call['limit'], 2)
+        row = out['rows'][0]
+        self.assertEqual(set(row), {'repo', 'format', 'downloads', 'likes', 'lastModified',
+                                    'scorable', 'reason'})
+        self.assertEqual((row['downloads'], row['likes']), (900, 5))
+        self.assertTrue(row['scorable'])
+        self.assertIsNone(row['reason'])
+
+    def test_quant_repo_link_resolves_base_from_tag_or_card(self):
+        quant = 'owner/model-GGUF'
+        api = FakeQuantApi(infos={quant: {'tags': ['gguf', 'base_model:quantized:' + BASE]}})
+        out = qhub.find_quants('https://huggingface.co/%s/blob/main/x-Q4_K_M.gguf' % quant, api=api)
+        self.assertEqual(out['base'], BASE)
+        self.assertEqual(out['rows'], [])
+        self.assertEqual(api.list_calls[0]['filter'], 'base_model:quantized:' + BASE)
+
+        api2 = FakeQuantApi(infos={'owner/awq': {'tags': ['awq'], 'library_name': 'transformers',
+                                                  'cardData': {'base_model': BASE,
+                                                               'base_model_relation': 'quantized'}}})
+        self.assertEqual(qhub.find_quants('owner/awq', api=api2)['base'], BASE)
+
+    def test_formats_and_scorability(self):
+        cases = [
+            (model_item('o/m-GGUF', library='gguf', tags=['gguf']), 'gguf', True),
+            (model_item('o/m-exl3', tags=['exl3']), 'exl3', True),
+            (model_item('o/m-exl2', tags=['exl2']), 'exl2', False),
+            (model_item('o/m-AWQ', tags=['awq', '4-bit'], library='transformers'), 'awq', True),
+            (model_item('o/m-GPTQ', tags=['gptq']), 'gptq', True),
+            (model_item('o/m-bnb', tags=['bitsandbytes', '4-bit']), 'bitsandbytes', True),
+            (model_item('o/m-fp8', tags=['compressed-tensors', 'fp8']), 'compressed-tensors', True),
+            (model_item('o/m-fp8b', library='fp8'), 'fp8', True),
+            (model_item('o/m-mlx', tags=['mlx']), 'mlx', False),
+            (model_item('o/m-onnx', tags=['onnx']), 'onnx', False),
+            (model_item('o/m-plain', tags=['transformers']), 'other', False),
+        ]
+        api = FakeQuantApi(infos={BASE: {'tags': []}}, items=[c[0] for c in cases])
+        rows = {r['repo']: r for r in qhub.find_quants(BASE, api=api)['rows']}
+        for item, fmt, scorable in cases:
+            row = rows[item.id]
+            self.assertEqual(row['format'], fmt, item.id)
+            self.assertEqual(row['scorable'], scorable, item.id)
+            if scorable:
+                self.assertIsNone(row['reason'], item.id)
+            else:
+                self.assertTrue(row['reason'], item.id)
+
+    def test_find_quants_failures_are_redacted(self):
+        api = FakeQuantApi(infos={BASE: {'tags': []}}, error='boom hf_abcdef123456')
+        with self.assertRaises(qhub.HubError) as cm:
+            qhub.find_quants(BASE, api=api)
+        self.assertIn('quant search failed', str(cm.exception))
+        self.assertNotIn('hf_abcdef123456', str(cm.exception))
+        with self.assertRaises(qhub.HubError):
+            qhub.find_quants('owner/missing', api=FakeQuantApi())
+
+
 def textual_available():
     try:
         from quantcheck.tui import textual_available

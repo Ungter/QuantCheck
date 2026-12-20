@@ -24,6 +24,7 @@ from textual.css.query import NoMatches
 from textual.widgets import Button, Collapsible, Static
 
 from .. import deps as qdeps
+from .. import paths as qpaths
 
 STATUS_STYLE = {'ok': 'green', 'warn': 'yellow', 'missing': 'red'}
 
@@ -73,13 +74,25 @@ def git_head(repo):
 
 
 def nvcc_path():
-    """nvcc on PATH, under CUDA_PATH or under the pinned CUDA root, or None."""
+    """nvcc on PATH, under CUDA_PATH/CUDA_HOME or the pinned Windows CUDA root, or None."""
     found = shutil.which('nvcc')
     if found:
         return found
-    root = os.environ.get('CUDA_PATH') or qdeps.CUDA_ROOT
+    root = os.environ.get('CUDA_PATH') or os.environ.get('CUDA_HOME') or qdeps.CUDA_ROOT
+    if not root:
+        return None
     exe = Path(root) / 'bin' / ('nvcc.exe' if os.name == 'nt' else 'nvcc')
     return str(exe) if exe.is_file() else None
+
+
+def cuda_hint():
+    """Where nvcc was looked for (for error messages)."""
+    return f'nvcc not found on PATH or under {qdeps.CUDA_ROOT}' if qdeps.CUDA_ROOT else 'nvcc not found on PATH'
+
+
+def build_script():
+    """Build script name for this platform."""
+    return 'scripts/build_windows.cmd' if os.name == 'nt' else 'scripts/build.sh'
 
 
 def engine_binary(root):
@@ -134,9 +147,14 @@ def collect_status(root):
                  'summary': qdeps.ENGINE_BIN if binary else 'not built — use Build CPU or Build CUDA',
                  'detail': str(binary or (root / qdeps.ENGINE_BIN))})
     nvcc = nvcc_path()
-    rows.append({'name': 'CUDA', 'state': 'ok' if nvcc else 'warn',
-                 'summary': 'nvcc found' if nvcc else 'no nvcc — CPU build only',
-                 'detail': nvcc or f'nvcc not found on PATH or under {qdeps.CUDA_ROOT}'})
+    if sys.platform == 'darwin':
+        rows.append({'name': 'CUDA', 'state': 'ok' if nvcc else 'warn',
+                     'summary': 'Metal GPU build available' if nvcc else 'Metal GPU build available (no nvcc)',
+                     'detail': nvcc or 'Apple Metal is used instead of CUDA; no nvcc needed'})
+    else:
+        rows.append({'name': 'CUDA', 'state': 'ok' if nvcc else 'warn',
+                     'summary': 'nvcc found' if nvcc else 'no nvcc — CPU build only',
+                     'detail': nvcc or cuda_hint()})
     return rows
 
 
@@ -225,7 +243,7 @@ def fetch_llama(root, log=None):
             return f'llama.cpp already at pinned {head[:12]}'
         raise DependencyError(f'{target} is at {head or "unknown"}, pinned is {qdeps.LLAMA_COMMIT}; '
                               'leaving the existing checkout untouched — check it out manually '
-                              'or run scripts/build_windows.cmd')
+                              f'or run {build_script()}')
     if tool_path('git') is None:
         raise DependencyError('git not found on PATH: install Git to fetch llama.cpp')
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -244,6 +262,8 @@ def build_argv(root, cuda):
     build = root / qdeps.BUILD_DIR
     configure = ['cmake', '-S', str(root), '-B', str(build),
                  f'-DGGML_CUDA={"ON" if cuda else "OFF"}']
+    if sys.platform == 'darwin':
+        configure.append(f'-DGGML_METAL={"ON" if cuda else "OFF"}')
     if cuda:
         configure.append(f'-DCMAKE_CUDA_ARCHITECTURES={qdeps.CUDA_ARCH}')
     return configure, ['cmake', '--build', str(build), '--config', 'Release', '--parallel']
@@ -262,15 +282,17 @@ def build_engine(root, cuda, log=None):
                               'checkout (not changing it here)')
     if tool_path('cmake') is None:
         raise DependencyError('cmake not found on PATH: install CMake and reopen the terminal')
-    if cuda and nvcc_path() is None:
-        raise DependencyError(f'CUDA build needs nvcc (not found on PATH or under {qdeps.CUDA_ROOT}); '
-                              'use Build CPU instead')
+    if cuda and sys.platform != 'darwin' and nvcc_path() is None:
+        raise DependencyError(f'CUDA build needs nvcc ({cuda_hint()}); use Build CPU instead')
     configure, build = build_argv(root, cuda)
     run_tool(configure, log=log)
     run_tool(build, log=log)
     if engine_binary(root) is None:
         raise DependencyError(f'build finished but {qdeps.ENGINE_BIN} is missing')
-    kind = f'CUDA sm_{qdeps.CUDA_ARCH}' if cuda else 'CPU'
+    if cuda:
+        kind = f'CUDA sm_{qdeps.CUDA_ARCH}' + (' + Metal' if sys.platform == 'darwin' else '')
+    else:
+        kind = 'CPU'
     return f'built {qdeps.ENGINE_BIN} ({kind})'
 
 
@@ -295,7 +317,7 @@ class DependenciesPane(VerticalScroll):
 
     def __init__(self, root=None, **kwargs):
         super().__init__(**kwargs)
-        self.root = Path(root) if root is not None else qdeps.project_root()
+        self.root = Path(root) if root is not None else qpaths.engine_dir()
         self.last_result = None
 
     def compose(self) -> ComposeResult:
@@ -309,7 +331,7 @@ class DependenciesPane(VerticalScroll):
             classes='dep-row')
         yield Horizontal(
             Button('Build CPU', id='dep-build-cpu'),
-            Button('Build CUDA', id='dep-build-cuda'),
+            Button('Build Metal' if sys.platform == 'darwin' else 'Build CUDA', id='dep-build-cuda'),
             Button('Refresh', id='dep-refresh'),
             classes='dep-row')
         yield Static(id='dep-note')
@@ -373,7 +395,8 @@ class DependenciesPane(VerticalScroll):
             self._start('Build qc_logits engine with CMake (CPU)',
                         lambda log: build_engine(self.root, False, log=log))
         elif bid == 'dep-build-cuda':
-            self._start(f'Build qc_logits engine with CMake (CUDA sm_{qdeps.CUDA_ARCH})',
+            metal = ' + Metal' if sys.platform == 'darwin' else ''
+            self._start(f'Build qc_logits engine with CMake (CUDA sm_{qdeps.CUDA_ARCH}{metal})',
                         lambda log: build_engine(self.root, True, log=log))
 
     def _start(self, title, work):

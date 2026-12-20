@@ -8,6 +8,7 @@ setlocal enabledelayedexpansion
 cd /d "%~dp0.."
 
 set "LLAMA_COMMIT=e922afc6eaafefa3aafe1ef5a806643171b46841"
+if not defined QUANTCHECK_CUDA_ARCH set "QUANTCHECK_CUDA_ARCH=86"
 set "CUDA_ROOT=C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.8"
 if not defined VCVARS set "VCVARS=C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
 
@@ -33,7 +34,7 @@ if not "%HAVE_COMMIT%"=="%LLAMA_COMMIT%" (
 
 rem 2. configure + build (llama.cpp + our tools, CUDA sm_86)
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64 ^
-    -DCMAKE_CUDA_ARCHITECTURES=86 ^
+    -DCMAKE_CUDA_ARCHITECTURES=%QUANTCHECK_CUDA_ARCH% ^
     -DCUDAToolkit_ROOT="%CUDA_ROOT%" ^
     -DGGML_CUDA=ON || (echo error: cmake configure failed & exit /b 1)
 

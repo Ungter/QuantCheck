@@ -1,5 +1,6 @@
-"""`e` in the TUI: report.json, report.html and receipt.json of a finished run,
-written by the same code as `python -m quantcheck report --run DIR`.
+"""`e` in the TUI: report.json, report.html, results.html, receipt.json of a finished
+run, written by the same code as `python -m quantcheck report --run DIR` and
+`python -m quantcheck share --run DIR`.
 
 The first backend's run directory is exported to <export dir>, every further
 backend (a multi-backend run) to <export dir>/backends/<name>, mirroring the
@@ -12,7 +13,7 @@ from pathlib import Path
 
 from .. import cli
 from .. import config as qconfig
-from .. import detok, engine, noise, receipt, refpack, report, template, workloads
+from .. import detok, engine, noise, receipt, refpack, report, share, template, workloads
 
 EXPORT_DIR = 'export'
 
@@ -86,8 +87,8 @@ def _report_command(run_dir, out_json, out_html, out_receipt, thresholds, noise_
 
 def export_run(run_dir, backends, out_dir, thresholds, *, binary, noise_floor=None,
                noise_floor_path=None):
-    """Write report.json, report.html and receipt.json for every backend of a run.
-    -> [{'backend', 'dir', 'passed', 'smallestQuant', 'files'}]"""
+    """Write report.json, report.html, results.html and receipt.json for every
+    backend of a run. -> [{'backend', 'dir', 'passed', 'smallestQuant', 'files'}]"""
     thresholds = checked_thresholds(thresholds)
     if not backends:
         raise ExportError('the run has no backends')
@@ -102,6 +103,7 @@ def export_run(run_dir, backends, out_dir, thresholds, *, binary, noise_floor=No
                 raise ExportError(f'{b}: {bdir / name} not found (export needs the run directory '
                                   f'with its result files)')
         out_json, out_html, out_receipt = edir / 'report.json', edir / 'report.html', edir / 'receipt.json'
+        out_results = edir / 'results.html'
         commands = cli.run_commands(bdir)
         commands.append({'label': 'report', 'command': _report_command(
             bdir, out_json, out_html, out_receipt, thresholds, noise_floor_path)})
@@ -114,12 +116,14 @@ def export_run(run_dir, backends, out_dir, thresholds, *, binary, noise_floor=No
                                     out_html=out_html, out_receipt=out_receipt, binary=list(binary),
                                     commands=commands, noise_floor=noise_floor,
                                     noise_floor_path=noise_floor_path)
+            share.build_page(bdir, out_results, receipt_path=out_receipt)
         except (cli.CliError, refpack.RefpackError, receipt.ReceiptError, report.ReportError,
                 engine.EngineError, detok.DetokError, template.TemplateError, workloads.WorkloadError,
-                noise.NoiseError, qconfig.ConfigError, OSError, ValueError, KeyError, TypeError) as exc:
+                noise.NoiseError, share.ShareError, qconfig.ConfigError, OSError, ValueError,
+                KeyError, TypeError) as exc:
             raise ExportError(f'{b}: {exc}') from None
         v = doc['verdict']
         written.append({'backend': b, 'dir': edir, 'passed': bool(v['passed']),
                         'smallestQuant': v['smallestQuant'],
-                        'files': [out_json, out_html, out_receipt]})
+                        'files': [out_json, out_html, out_receipt, out_results]})
     return written

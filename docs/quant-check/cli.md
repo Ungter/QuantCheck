@@ -134,6 +134,42 @@ The report contains:
 The HTML is one self-contained file: inline CSS, inline SVG, no scripts, no
 external assets. Text is HTML-escaped.
 
+### `share` — shareable results page
+
+```
+python -m quantcheck share --run runs/quant-check/lfm3-cuda [--out FILE]
+```
+
+Writes ONE self-contained HTML file (default `<run>/results.html`) with inline
+CSS, a small vanilla script and inline SVG: no CDNs, fonts or network, so it
+works offline from a `file://` URL or GitHub Pages, light and dark via
+`prefers-color-scheme`. Sections:
+
+- verdict header: pass/fail, the smallest passing quant, model, devices,
+  engine/runtime and creation time;
+- tradeoffs: inline SVG scatter of model size vs KLD (log scale) and vs
+  implausible-token rate, points coloured PASS/FAIL, and a table with tokens/s
+  and peak memory when the run recorded performance data (older runs show size
+  only);
+- per-quant table: KLD, top-1, near-tie and confident flips, regressions per
+  preset, implausible %, acceptance, tokens/s, memory and the gate, plus a
+  per-backend table for `--backends` runs (`devices.json`);
+- judged answers (from `outputs.json`): every fidelity prompt and outcome case
+  with the quant answer token-coloured ok / unusual / implausible (hover a token
+  for its ratio and the reference alternatives), a collapsible reference
+  answer, and quant + backend selectors; outcome regressions; and provenance
+  with receipt hashes and the `verify-receipt` command.
+
+Missing `outputs.json`, `report.json`, `receipt.json`, `devices.json` or
+performance data degrade gracefully (the page says what was not recorded); a
+missing or malformed `fidelity.json` is exit 2. The run's recorded thresholds
+(from `report.json`, else `events.jsonl`) give the gate verdict; a run without
+thresholds is shown as ungated. Every string is HTML/JSON escaped (`<`, `>`,
+`&` as `\uXXXX` in the embedded data) and rendered with `textContent`; answers
+are capped at 200 tokens and 4000 characters per text (the page notes
+truncation) so pages stay small. The TUI export (`e`) also writes `results.html`
+next to `report.html`.
+
 ### `verify-receipt` — re-check every hash
 
 ```

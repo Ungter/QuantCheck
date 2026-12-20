@@ -49,6 +49,8 @@ CUDA or both. See [the TUI guide](docs/quant-check/tui.md) for input formats.
 
 The TUI (`docs/quant-check/tui.md`) shows each quant's fidelity, flips and outcome regressions as they stream in; `f`/`o`/`d` drill into flips, regressions and devices, `e` exports report + receipt, `q` quits with `run`'s exit code.
 
+`python -m quantcheck share --run runs/quant-check/lfm3-cuda` writes one self-contained `results.html` (tradeoffs, judged answers, provenance) that works offline.
+
 **2. Live run (Windows, CUDA):** build, download the models, measure the noise floor, then watch `run` in the TUI (it takes the same arguments; `--backends cuda,cpu` adds the CPU-vs-CUDA comparison, `--exit-on-done --headless` runs without a screen):
 
 ```

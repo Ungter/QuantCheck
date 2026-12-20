@@ -13,6 +13,12 @@ or a checkpoint directory:
 
 Missing, empty, unreadable or incomplete models fail closed with
 ModelFilesError. Files are streamed in chunks and never loaded into memory.
+
+model_manifest(path, cache_dir=DIR) keeps a persistent per-file sha256 cache in
+<DIR>/hash-cache.json keyed by (absolute path, size, mtime_ns, file id): an entry
+is trusted only when all four still match the file on disk, any mismatch re-hashes
+and replaces it. Without cache_dir (the default, and always with verify=True, as
+receipts use) every file is hashed from scratch.
 """
 import hashlib
 import json
@@ -22,6 +28,9 @@ from pathlib import Path
 CHUNK = 1 << 20
 DIR_DIGEST_PREFIX = b'quantcheck-model-dir/1\n'
 SKIP_DIRS = {'.git', '.cache'}
+HASH_CACHE_FILE = 'hash-cache.json'
+HASH_CACHE_FORMAT = 'quantcheck-hash-cache/1'
+REPO_ROOT = Path(__file__).resolve().parents[1]
 ASSET_SUFFIXES = ('.safetensors', '.json', '.txt', '.model', '.tiktoken', '.spm', '.jinja')
 TOKENIZER_NAMES = {'tokenizer.json', 'tokenizer_config.json', 'tokenizer.model',
                    'tokenizer.model.v3', 'tokenizer.tiktoken', 'vocab.json', 'vocab.txt',
@@ -30,6 +39,15 @@ TOKENIZER_NAMES = {'tokenizer.json', 'tokenizer_config.json', 'tokenizer.model',
 
 class ModelFilesError(RuntimeError):
     """A model file or checkpoint directory is missing, empty, unreadable or incomplete."""
+
+
+def default_cache_dir():
+    """Default persistent reference cache directory (repo-root cache/reference)."""
+    return REPO_ROOT / 'cache' / 'reference'
+
+
+def hash_cache_path(cache_dir):
+    return Path(cache_dir) / HASH_CACHE_FILE
 
 
 def _is_asset(rel):
@@ -47,6 +65,86 @@ def _hash_stream(path, label):
     except OSError as exc:
         raise ModelFilesError(f'cannot read model file {label}: {exc}') from None
     return h.hexdigest(), size
+
+
+def _valid_sha(value):
+    return (isinstance(value, str) and len(value) == 64
+            and all(c in '0123456789abcdef' for c in value))
+
+
+def _stat_fingerprint(full, label):
+    """What a cached hash is bound to: size, mtime_ns and the file id (st_dev:st_ino)."""
+    try:
+        st = os.stat(full)  # follows symlinks: identity of the content the link points at
+    except OSError as exc:
+        raise ModelFilesError(f'cannot read model file {label}: {exc}') from None
+    return {'size': int(st.st_size), 'mtimeNs': int(st.st_mtime_ns),
+            'fileId': f'{st.st_dev}:{st.st_ino}'}
+
+
+def _read_hash_cache(path):
+    try:
+        doc = json.loads(Path(path).read_text(encoding='utf-8'))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return {}
+    if not isinstance(doc, dict) or doc.get('format') != HASH_CACHE_FORMAT:
+        return {}
+    files = doc.get('files')
+    return files if isinstance(files, dict) else {}
+
+
+class _HashCache:
+    """Persistent per-file sha256 cache: absolute path -> {size, mtimeNs, fileId, sha256}.
+
+    An entry is used only when size, mtime_ns and file id all match the file right
+    now; anything else re-hashes. Saves are atomic (temp file + replace) and merge
+    with entries other processes wrote meanwhile. A cache write error is ignored:
+    the cache is an optimisation and never fails a hash."""
+
+    def __init__(self, cache_dir):
+        self.path = hash_cache_path(cache_dir)
+        self.entries = _read_hash_cache(self.path)
+        self.changed = False
+
+    def lookup(self, key, fp):
+        ent = self.entries.get(key)
+        if (isinstance(ent, dict) and ent.get('size') == fp['size']
+                and ent.get('mtimeNs') == fp['mtimeNs'] and ent.get('fileId') == fp['fileId']
+                and _valid_sha(ent.get('sha256'))):
+            return ent['sha256'], fp['size']
+        return None
+
+    def store(self, key, fp, sha):
+        self.entries[key] = {**fp, 'sha256': sha}
+        self.changed = True
+
+    def save(self):
+        if not self.changed:
+            return
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            merged = _read_hash_cache(self.path)
+            merged.update(self.entries)
+            tmp = self.path.with_name(f'{self.path.name}.{os.getpid()}.tmp')
+            tmp.write_text(json.dumps({'format': HASH_CACHE_FORMAT, 'files': merged},
+                                      sort_keys=True), encoding='utf-8')
+            os.replace(tmp, self.path)
+        except OSError:
+            pass
+
+
+def _hash_cached(full, label, cache):
+    if cache is None:
+        return _hash_stream(full, label)
+    key = os.path.abspath(str(full))
+    fp = _stat_fingerprint(full, label)
+    hit = cache.lookup(key, fp)
+    if hit is not None:
+        return hit
+    sha, size = _hash_stream(full, label)
+    if size == fp['size']:
+        cache.store(key, fp, sha)
+    return sha, size
 
 
 def _iter_assets(root):
@@ -118,14 +216,14 @@ def _check_complete(root, assets):
                                       f'missing shard {shard}')
 
 
-def _scan_dir(root, *, hash_content):
+def _scan_dir(root, *, hash_content, cache=None):
     entries = _iter_assets(root)
     if not entries:
         raise ModelFilesError(f'no inference assets in model directory: {root}')
     assets = []
     for rel, full in entries:
         if hash_content:
-            sha, size = _hash_stream(full, f'{root}/{rel}')
+            sha, size = _hash_cached(full, f'{root}/{rel}', cache)
         else:
             try:
                 size = full.stat().st_size
@@ -152,26 +250,33 @@ def _scan_dir(root, *, hash_content):
     return h.hexdigest(), total, assets
 
 
-def model_manifest(path):
+def model_manifest(path, *, cache_dir=None, verify=False):
     """Manifest of a model file or checkpoint directory.
 
     -> {'kind': 'file'|'directory', 'sha256', 'bytes'[, 'assets': [{'path','sha256','bytes'}]]}
-    Fail closed with ModelFilesError on missing/empty/unreadable/incomplete models."""
+    Fail closed with ModelFilesError on missing/empty/unreadable/incomplete models.
+    With `cache_dir` per-file hashes come from the persistent hash cache (re-hashed
+    on any change); `verify=True` always re-hashes and ignores the cache (receipts)."""
     p = Path(path)
     if not p.exists():
         raise ModelFilesError(f'model not found: {p}')
-    if p.is_dir():
-        sha, size, assets = _scan_dir(p, hash_content=True)
-        return {'kind': 'directory', 'sha256': sha, 'bytes': size, 'assets': assets}
-    if not p.is_file():
-        raise ModelFilesError(f'model is not a regular file or directory: {p}')
-    sha, size = _hash_stream(p, p)
-    return {'kind': 'file', 'sha256': sha, 'bytes': size}
+    cache = None if (cache_dir is None or verify) else _HashCache(cache_dir)
+    try:
+        if p.is_dir():
+            sha, size, assets = _scan_dir(p, hash_content=True, cache=cache)
+            return {'kind': 'directory', 'sha256': sha, 'bytes': size, 'assets': assets}
+        if not p.is_file():
+            raise ModelFilesError(f'model is not a regular file or directory: {p}')
+        sha, size = _hash_cached(p, p, cache)
+        return {'kind': 'file', 'sha256': sha, 'bytes': size}
+    finally:
+        if cache is not None:
+            cache.save()
 
 
-def model_sha256(path):
+def model_sha256(path, *, cache_dir=None, verify=False):
     """Streaming sha256 of a model file or checkpoint directory."""
-    return model_manifest(path)['sha256']
+    return model_manifest(path, cache_dir=cache_dir, verify=verify)['sha256']
 
 
 def model_size(path):

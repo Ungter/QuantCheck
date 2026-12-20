@@ -33,8 +33,10 @@ Work carried over from the CertHead repo (`fireworkswaves`, commit `8e5daf8` plu
 
 ## Install
 
+LLM agents: see **[AGENTS.md](AGENTS.md)** for the headless, JSON-first workflow (`setup`, `hub`, `models`, `dataset`, `run --json`, `summary`, `share`).
+
 ```
-pip install "quantcheck[tui] @ git+https://github.com/OWNER/REPO.git"   # from a git URL
+pip install "quantcheck[tui] @ git+https://github.com/Ungter/larplens.git"  # from a git URL
 pip install -e ".[tui]"                                                # or a local checkout (from the repo root)
 quantcheck tui                                                         # same as `python -m quantcheck tui`
 ```

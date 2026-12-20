@@ -185,6 +185,25 @@ the receipt, and recomputes each workload's canonical case hash. Exit 0 when eve
 receipt are resolved against `--root` (default: current directory), so run it
 from the repo root (models in `cache/`, refpack in `runs/`, binary in `build/bin`).
 
+### Headless commands for agents
+
+Every command below takes `--json` (one JSON object on stdout, progress on stderr,
+`{"ok": false, "error": …}` with exit 2 on failure). Anything that downloads,
+installs, clones or builds prints a plan unless `--yes` is given. The full
+workflow is in [AGENTS.md](../../AGENTS.md).
+
+```
+quantcheck setup status | install [--transformers] | fetch | build (--cpu|--cuda|--metal)
+quantcheck hub inspect <link> | find <link> [--limit N] | download <link> [--quant Q] [--asset KEY] [--reference]
+quantcheck models list | download [--quants A,B]
+quantcheck dataset list | inspect <link> | import <link>|--preset NAME --out DIR [--use …] [--check …] [--rows N]
+quantcheck run … --json            # prints the run summary
+quantcheck summary --run DIR [--budget-gb N]
+```
+
+`run` also accepts `--prompt TEXT` (repeatable) and `--workloads preset:<name>`.
+`hub download`, `models download` and `dataset import` return `runArgs` to pass to `run`.
+
 ### `tui` — interactive terminal UI
 
 ```

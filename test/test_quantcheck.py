@@ -110,6 +110,73 @@ class TestMetrics(unittest.TestCase):
         self.assertAlmostEqual(got, expect, places=9)
         self.assertLess(got, 1e-6)
 
+    def test_kld_ref_logprob_recovers_the_reference_top1_from_the_tail(self):
+        # p = [0.4, 0.3, 0.2, 0.1] (reference top-1 is token 0), q = [0.05, 0.5, 0.4, 0.05]:
+        # the quant's top-2 (tokens 1, 2) does not contain token 0, whose exact
+        # quant probability exp(ref_logprob) = 0.05 is known.
+        p = [0.4, 0.3, 0.2, 0.1]
+        q = [0.05, 0.5, 0.4, 0.05]
+        p_ids, p_lps, _ = dense_topk(p, 2)
+        q_ids, q_lps, _ = dense_topk(q, 2)
+        old = metrics.position_kld(p_ids, p_lps, q_ids, q_lps)
+        got = metrics.position_kld(p_ids, p_lps, q_ids, q_lps, ref_logprob=math.log(0.05))
+        self.assertGreater(got, old)
+        expect = (0.4 * math.log(0.4 / 0.05) + 0.3 * math.log(0.3 / 0.5)
+                  + 0.3 * math.log(0.3 / 0.45))
+        self.assertAlmostEqual(got, expect, places=12)
+        self.assertLessEqual(got, exact_kld(p, q) + 1e-12)
+        # a reference top-1 already inside the quant top-k is unaffected
+        q_ids2, q_lps2, _ = dense_topk(q, 3)
+        self.assertEqual(metrics.position_kld(p_ids, p_lps, q_ids2, q_lps2,
+                                               ref_logprob=math.log(0.05)),
+                         metrics.position_kld(p_ids, p_lps, q_ids2, q_lps2))
+
+    def test_kld_ref_logprob_bound_properties_on_random_distributions(self):
+        rng = np.random.default_rng(2026)
+        for _ in range(200):
+            p = rng.dirichlet(np.ones(12) * 0.8)
+            q = rng.dirichlet(np.ones(12) * 0.8)
+            k = int(rng.integers(2, 12))
+            p_ids, p_lps, _ = dense_topk(p, k)
+            q_ids, q_lps, _ = dense_topk(q, k)
+            ref_top1 = int(p_ids[0])
+            old = metrics.position_kld(p_ids, p_lps, q_ids, q_lps)
+            new = metrics.position_kld(p_ids, p_lps, q_ids, q_lps,
+                                       ref_logprob=float(np.log(q[ref_top1])))
+            self.assertGreaterEqual(new, old - 1e-15)
+            self.assertLessEqual(new, exact_kld(p, q) + 1e-12)
+
+    def test_kld_ref_logprob_exact_when_k_equals_vocab(self):
+        ids, lps, _ = dense_topk(self.p, 8)
+        qids, qlps, _ = dense_topk(self.q, 8)
+        got = metrics.position_kld(ids, lps, qids, qlps,
+                                   ref_logprob=float(np.log(self.q[int(ids[0])])))
+        self.assertAlmostEqual(got, exact_kld(self.p, self.q), places=10)
+
+    def test_kld_ref_logprob_must_be_finite(self):
+        ids, lps, _ = dense_topk(self.p, 4)
+        qids, qlps, _ = dense_topk(self.q, 4)
+        for bad in (float('nan'), float('inf'), float('-inf')):
+            with self.assertRaises(ValueError):
+                metrics.position_kld(ids, lps, qids, qlps, ref_logprob=bad)
+
+    def test_kld_ref_logprob_only_recovers_a_token_in_the_reference_topk(self):
+        p = [0.4, 0.3, 0.2, 0.1]
+        q = [0.05, 0.5, 0.4, 0.05]
+        p_ids, p_lps, _ = dense_topk(p, 2)              # reference top-k: tokens 0, 1
+        q_ids, q_lps, _ = dense_topk(q, 2)              # quant top-k: tokens 1, 2
+        old = metrics.position_kld(p_ids, p_lps, q_ids, q_lps)
+        # reference token 3 is outside the reference top-k: its p is unknown, keep the old bound
+        self.assertEqual(metrics.position_kld(p_ids, p_lps, q_ids, q_lps,
+                                              ref_logprob=math.log(0.05), ref_token=3), old)
+        # reference token 1 is already matched in both top-k sets
+        self.assertEqual(metrics.position_kld(p_ids, p_lps, q_ids, q_lps,
+                                              ref_logprob=math.log(0.5), ref_token=1), old)
+        # reference token 0 is in the reference top-k but not the quant's: recovered
+        got = metrics.position_kld(p_ids, p_lps, q_ids, q_lps,
+                                   ref_logprob=math.log(0.05), ref_token=0)
+        self.assertGreater(got, old)
+
     def test_kld_duplicate_ids_and_length_mismatch_raise(self):
         with self.assertRaises(ValueError):
             metrics.position_kld([0, 0], [-0.1, -0.2], [0, 1], [-0.1, -0.2])

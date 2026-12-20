@@ -128,7 +128,8 @@ class PositionEvents:
         ref_lps = [float(x) for x in self.ref_lps[i]]
         q_ids, q_lps = rec['topkIds'], rec['topkLogprobs']
         try:
-            kld = metrics.position_kld(ref_ids, ref_lps, q_ids, q_lps)
+            kld = metrics.position_kld(ref_ids, ref_lps, q_ids, q_lps,
+                                       ref_logprob=rec.get('refLogprob'), ref_token=rec['token'])
         except ValueError:
             kld = math.inf
         margin = float(self.ref_margin[i])

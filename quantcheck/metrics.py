@@ -18,6 +18,14 @@ KLD(ref || quant) with only the top-k of each distribution is a *lower bound*:
   instead of +inf; raising q only lowers the term, so the result stays a lower
   bound. Reference bucket mass below TAIL_ZERO is numerical noise and adds 0.
 
+  When the exact quant probability q_t of the reference token t (the forced
+  reference greedy token; normally the reference top-1) is known
+  (quant['ref_logprob']), t is in the reference top-k R and t is outside the
+  quant top-k Q, t is added to M with q_t = exp(ref_logprob): {t} becomes its
+  own bucket instead of invisible tail mass. That is a finer partition of the
+  true distributions, so the coarsened value can only rise, stays a lower bound
+  on KLD(p || q) and stays at or above the top-k-only bound below.
+
 Flip classes use the reference top-1 margin, margin = logit(top1) - logit(top2)
 = ln(p1/p2) in nats (see tools/qc_logits.cpp). A top-1 disagreement is a
 *near-tie* when the reference margin is below the threshold and *confident*
@@ -33,24 +41,45 @@ DEFAULT_MARGIN_THRESHOLD = math.log(2.0)   # nats: reference top-2 odds under 2:
 NEAR_TIE = 'near_tie'
 CONFIDENT = 'confident'
 KLD_METHOD = ('coarsened lumped-tail lower bound: KLD(p̃||q̃) <= KLD(p||q); '
-              'exact when k == vocab')
+              'the reference token keeps its exact quant probability when it is in '
+              'the reference top-k but missing from the quant top-k; exact when k == vocab')
 EPS = 1e-9
 TAIL_ZERO = 1e-12   # floor for the quant's lumped-bucket mass (see module docstring)
 
 
-def position_kld(ref_ids, ref_lps, quant_ids, quant_lps):
-    """Lower-bound KLD(ref || quant) for one position from top-k ids and log-probs."""
+def position_kld(ref_ids, ref_lps, quant_ids, quant_lps, ref_logprob=None, ref_token=None):
+    """Lower-bound KLD(ref || quant) for one position from top-k ids and log-probs.
+
+    `ref_logprob` is the quant's exact log-probability of the reference token
+    (quant['ref_logprob']); `ref_token` is that token's id (default: the
+    reference top-1). When it is in the reference top-k but missing from the
+    quant's, it is added to the matched set with q = exp(ref_logprob): the
+    worst flips leave the lumped tail, which is a finer partition, so the value
+    stays a lower bound and never drops below the top-k-only one."""
     if len(ref_ids) != len(ref_lps) or len(quant_ids) != len(quant_lps):
         raise ValueError('ids and log-probabilities differ in length')
     if len(set(ref_ids)) != len(ref_ids) or len(set(quant_ids)) != len(quant_ids):
         raise ValueError('duplicate token ids in a top-k row')
     ref_p = {int(i): math.exp(float(lp)) for i, lp in zip(ref_ids, ref_lps)}
     quant_p = {int(i): math.exp(float(lp)) for i, lp in zip(quant_ids, quant_lps)}
+    target = int(ref_token) if ref_token is not None else (int(ref_ids[0]) if len(ref_ids) else None)
+    if ref_logprob is not None:
+        ref_logprob = float(ref_logprob)
+        if not math.isfinite(ref_logprob):
+            raise ValueError(f'non-finite ref_logprob {ref_logprob!r}')
     kl = 0.0
     sum_p = sum_q = 0.0
     for tok in ref_p:
         p = ref_p[tok]
         if tok not in quant_p:
+            if ref_logprob is not None and tok == target:
+                q = math.exp(ref_logprob)
+                if p > 0.0:
+                    if q <= 0.0:
+                        return math.inf
+                    kl += p * math.log(p / q)
+                sum_p += p
+                sum_q += q
             continue
         q = quant_p[tok]
         if p > 0.0:
@@ -151,7 +180,10 @@ def compute(ref, quant, *, margin_threshold=DEFAULT_MARGIN_THRESHOLD, prompt_lab
     if not np.all(np.isfinite(ref_lp_quant)):
         raise ValueError('non-finite ref_logprob')
 
-    kld = np.asarray([position_kld(ref_ids[i], ref_lps[i], q_ids[i], q_lps[i]) for i in range(n)],
+    kld = np.asarray([position_kld(ref_ids[i], ref_lps[i], q_ids[i], q_lps[i],
+                                   ref_logprob=float(ref_lp_quant[i]),
+                                   ref_token=int(ref_tokens[i]))
+                     for i in range(n)],
                      dtype=np.float64)
     agree = ref_ids[:, 0] == q_ids[:, 0]
     flips = np.flatnonzero(~agree)

@@ -1,5 +1,7 @@
 # Quant check CLI (phase 4, noise floor + template gate in phase 5a)
 
+Install with `pip install "quantcheck[tui]"` (git URL or local path; add `[hf]` for safetensors checkpoints). Installed, the command is `quantcheck` (same as `python -m quantcheck`); bundled prompts, workloads and the demo replay come from the package, and `cache/`/`build/` live under the user cache (`QUANTCHECK_CACHE` overrides). Build the engine with `scripts/build.sh` (Linux/macOS), `scripts\build_windows.cmd` (Windows) or the Dependencies tab of `quantcheck tui`.
+
 `python -m quantcheck` runs the whole check and gates CI. Everything fails
 closed: a missing model, a corrupted reference pack, a bad config or a failing
 binary prints one line on stderr and exits 2.

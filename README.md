@@ -31,6 +31,18 @@ Work carried over from the CertHead repo (`fireworkswaves`, commit `8e5daf8` plu
 | `tools/qc_tui_shots.py`, `tools/qc_tui_demo.py` | Phase 8: screenshots from Textual pilot sessions over the demo replay (SVG export, written locally and gitignored; PNG through headless Chrome) into `docs/results/quant-check/tui/`; packaging of a recorded run as the demo replay `docs/results/quant-check/tui/run-lfm3` (checks the replay shows the same results, 2 MB limit) | Working |
 | `docs/background/` | CertHead proposal 04 and report: context for the earlier measurements below | Reference |
 
+## Install
+
+```
+pip install "quantcheck[tui] @ git+https://github.com/OWNER/REPO.git"   # from a git URL
+pip install -e ".[tui]"                                                # or a local checkout (from the repo root)
+quantcheck tui                                                         # same as `python -m quantcheck tui`
+```
+
+`[tui]` adds Textual; `[hf]` adds torch, transformers, safetensors and accelerate for safetensors checkpoints. Every non-TUI command needs only numpy, jinja2 and huggingface_hub. In a checkout all paths stay repo-relative (`cache/`, `build/`, `docs/...`); an installed copy reads the bundled data in `quantcheck/data` and keeps mutable state in the user cache (`%LOCALAPPDATA%\quantcheck`, `~/Library/Caches/quantcheck`, `$XDG_CACHE_HOME/quantcheck` or `~/.cache/quantcheck`; override with `QUANTCHECK_CACHE`).
+
+The engine (`build/bin/qc_logits`) is built from the pinned llama.cpp: the **Dependencies** tab of `quantcheck tui` (Fetch llama.cpp, then Build CPU / Build CUDA, or Build Metal on macOS), `scripts/build.sh` on Linux/macOS (CUDA when `nvcc` is on PATH, arch `QUANTCHECK_CUDA_ARCH` or `native`; Metal on macOS; CPU otherwise) or `scripts\build_windows.cmd` on Windows (CUDA sm_86).
+
 ## Quick start
 
 **1. Interactive setup** — from the repo root, run:

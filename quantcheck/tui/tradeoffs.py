@@ -334,7 +334,8 @@ def recommend(rows, budget_bytes):
         parts.append(f'{_fmt_rate(best["tokensPerSecond"])} tok/s')
     kind = best.get('memoryKind')
     parts.append(f'peak {R.fmt_bytes(mem(best))}' + (f' {kind}' if kind else ''))
-    reason = (f'{best["quant"]} on {best["backend"]} fits {_fmt_gb(budget_bytes)}: '
+    where = f'fits {_fmt_gb(budget_bytes)}' if budget_bytes is not None else 'best passing quant'
+    reason = (f'{best["quant"]} on {best["backend"]} {where}: '
               + ', '.join(parts))
     return best['key'], reason
 
@@ -365,7 +366,7 @@ class TradeoffsScreen(Screen):
 
     DEFAULT_CSS = """
     TradeoffsScreen #plot { height: auto; padding: 1 2 0 2; }
-    TradeoffsScreen #budget { margin: 1 2 0 2; width: 36; }
+    TradeoffsScreen #budget { margin: 1 2 0 2; width: 48; }
     TradeoffsScreen #recommend { height: auto; padding: 0 2; }
     TradeoffsScreen #tradeoffs { height: 1fr; }
     TradeoffsScreen #note { height: auto; padding: 0 2 1 2; color: $text-muted; }
@@ -384,7 +385,7 @@ class TradeoffsScreen(Screen):
         yield Static(id='title', classes='title')
         with VerticalScroll(id='tradeoffs-scroll'):
             yield Static(id='plot')
-            yield Input(id='budget', placeholder='memory budget in GB (empty: no limit)',
+            yield Input(id='budget', placeholder='Memory budget in GB (optional)',
                         value=self._budget_gb)
             yield Static(id='recommend')
             yield DataTable(id='tradeoffs', cursor_type='row', zebra_stripes=True)

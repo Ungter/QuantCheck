@@ -1273,6 +1273,7 @@ def build_parser():
     p.add_argument('--root', default='.')
     cmd_datasets.add_parsers(sub)
     from . import cmd_hub; cmd_hub.add_parsers(sub)
+    from . import cmd_setup; cmd_setup.add_parsers(sub)
     return ap
 
 
@@ -1304,6 +1305,9 @@ def main(argv=None):
         if code is not None:
             return code
         from . import cmd_hub; code = cmd_hub.dispatch(args, argv)
+        if code is not None:
+            return code
+        from . import cmd_setup; code = cmd_setup.dispatch(args, argv)
         if code is not None:
             return code
         raise CliError(f'unknown command {args.cmd!r}')

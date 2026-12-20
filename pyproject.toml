@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quantcheck"
+version = "0.1.0"
+description = "Quant check: does this quant still behave like the original?"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "jinja2",
+    "huggingface_hub",
+]
+
+[project.optional-dependencies]
+tui = ["textual"]
+hf = ["torch", "transformers", "safetensors", "accelerate"]
+
+[project.scripts]
+quantcheck = "quantcheck.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["quantcheck*"]
+
+[tool.setuptools.package-data]
+quantcheck = [
+    "data/quantcheck.toml",
+    "data/tools/*",
+    "data/workloads/*",
+    "data/docs/results/quant-check/*",
+    "data/docs/results/quant-check/tui/run-lfm3/*",
+]

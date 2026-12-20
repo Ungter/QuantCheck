@@ -1,0 +1,34 @@
+# Quant check thresholds (docs/quant-check/cli.md).
+# A quant passes when every configured criterion holds; the report's smallest
+# quant is the smallest passing GGUF. Flags override these values.
+
+# Near-tie / confident flip boundary in nats (ln(p1/p2)); default ln 2.
+margin_threshold = 0.6931471805599453
+
+# Mean KLD lower bound per quant, averaged over variants.
+max_kld = 0.02
+
+# Confident flips / scored positions per quant, averaged over variants.
+max_confident_flip_rate = 0.005
+
+# Max outcome regressions per quant and preset (default for presets not listed).
+max_outcome_regressions = 0
+
+# Fail a quant whose GGUF chat template differs from the reference's (phase 5a).
+require_template_match = true
+
+# Reference judgement of each quant answer token (quantcheck/judge.py): a token
+# is 'unusual' below p_ref(token)/p_ref(top-1) = judge_unusual_ratio and
+# 'implausible' below judge_implausible_ratio.
+judge_unusual_ratio = 0.1
+judge_implausible_ratio = 0.01
+
+# Max implausible answer tokens / judged tokens per quant. Unset by default:
+# implausible tokens are reported but not gated. Example: max_implausible_rate = 0.01
+# max_implausible_rate = 0.01
+
+[preset_regressions]
+# Short-answer QA exact matches are brittle (phase 3 open issues): allow a few.
+qa-exact = 8
+json-extract = 0
+tool-calls = 0

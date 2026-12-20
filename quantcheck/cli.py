@@ -25,7 +25,7 @@ from pathlib import Path
 
 from . import checkpoints, model_files
 from . import config as qconfig
-from . import detok, engine, events, judge, metrics, noise, outcomes, outputs, receipt, refpack, report, scorer, template, workloads
+from . import detok, engine, events, judge, metrics, noise, outcomes, outputs, perf, receipt, refpack, report, scorer, template, workloads
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -528,8 +528,20 @@ def _run_backend(ctx, backend, out_dir, emitter):
 
     pack_dir = out_dir / 'refpack'
     t0 = time.monotonic()
-    pack = refpack.build_refpack(ref_path, args.prompts, pack_dir, k=args.k, steps=args.steps,
-                                 chat=args.chat, emitter=emitter, label=reference, **common)
+    mem_kind = 'cuda' if ngl else 'cpu'
+    ref_mem = perf.MemorySampler(mem_kind)
+    with ref_mem:
+        pack = refpack.build_refpack(ref_path, args.prompts, pack_dir, k=args.k, steps=args.steps,
+                                     chat=args.chat, emitter=emitter, label=reference, **common)
+    ref_wall = time.monotonic() - t0
+    ref_perf = perf.performance_block(tokens=pack['workload']['positions'], wall_seconds=ref_wall,
+                                      peak_bytes=ref_mem.peak, memory_kind=ref_mem.measured_kind,
+                                      size_bytes=pack['model']['bytes'])
+    if emitter is not None:
+        emitter.emit('performance', backend=backend, quant=reference, role='reference',
+                     tokensPerSecond=ref_perf['tokensPerSecond'],
+                     peakMemoryBytes=ref_perf['peakMemoryBytes'],
+                     memoryKind=ref_perf['memoryKind'], sizeBytes=ref_perf['sizeBytes'])
     tool_cmds.append({'label': 'refpack gen', 'env': env,
                       'argv': _qc_argv(binary, 'gen', ref_path, pack_dir / refpack.GEN_PROMPTS_FILE,
                                        pack_dir / refpack.GEN_RAW_FILE, k=args.k,
@@ -601,16 +613,29 @@ def _run_backend(ctx, backend, out_dir, emitter):
             progress = events.PromptProgress(emitter, total=len(gen_entries), **where)
             cancel = emitter.cancel
         t0 = time.monotonic()
+        gen_mem = perf.MemorySampler(mem_kind)
         try:
-            q_gen = engine.run(binary, 'gen', quants[name], pack_dir / refpack.GEN_PROMPTS_FILE,
-                               gen_out, k=args.gen_k, steps=args.steps, chat=args.chat,
-                               threads=threads, ngl=ngl, on_record=progress, cancel=cancel)
+            with gen_mem:
+                q_gen = engine.run(binary, 'gen', quants[name], pack_dir / refpack.GEN_PROMPTS_FILE,
+                                   gen_out, k=args.gen_k, steps=args.steps, chat=args.chat,
+                                   threads=threads, ngl=ngl, on_record=progress, cancel=cancel)
         except engine.EngineError as exc:
             raise CliError(f'{name}: fidelity generation: {exc}') from None
+        gen_wall = time.monotonic() - t0
         tool_cmds.append({'label': f'gen fidelity {name}', 'env': env,
                           'argv': _qc_argv(binary, 'gen', quants[name],
                                            pack_dir / refpack.GEN_PROMPTS_FILE, gen_out,
                                            k=args.gen_k, steps=args.steps, chat=args.chat)})
+        q_perf = perf.performance_block(tokens=len(q_gen['positions']), wall_seconds=gen_wall,
+                                        timing=q_gen.get('timing'), peak_bytes=gen_mem.peak,
+                                        memory_kind=gen_mem.measured_kind,
+                                        size_bytes=quant_results[name]['quant']['bytes'])
+        quant_results[name]['performance'] = q_perf
+        if emitter is not None:
+            emitter.emit('performance', backend=backend, quant=name, role='quant',
+                         tokensPerSecond=q_perf['tokensPerSecond'],
+                         peakMemoryBytes=q_perf['peakMemoryBytes'],
+                         memoryKind=q_perf['memoryKind'], sizeBytes=q_perf['sizeBytes'])
         if len(q_gen['prompts']) != len(gen_entries):
             raise CliError(f"{name}: {len(q_gen['prompts'])} fidelity prompts generated, "
                            f'{len(gen_entries)} requested')
@@ -691,6 +716,7 @@ def _run_backend(ctx, backend, out_dir, emitter):
                 'model': pack['model'], 'workload': pack['workload'], 'engine': pack['engine'],
                 'data': pack['data'], 'nVocab': pack['nVocab'],
                 'chatTemplate': pack['chatTemplate'],
+                'performance': ref_perf,
             },
             'quants': quant_results,
             'kldRanking': ranking,

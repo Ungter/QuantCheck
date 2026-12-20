@@ -71,6 +71,13 @@ class TestEngineTiming(TmpDir):
         parsed = self.run_gen()
         self.assertNotIn('timing', parsed)
 
+    def test_timing_spans_header_to_end_and_sampler_accepts_backend_names(self):
+        stream = types.SimpleNamespace(pos_count=8, first_pos=12.0, last_pos=12.5, header_at=10.0, end_at=12.0)
+        timing = engine.decode_timing(stream, 3.0)
+        self.assertEqual((timing['decodeSeconds'], timing['tokensPerSecond']), (2.0, 4.0))
+        self.assertEqual(perf.MemorySampler('cuda').kind, 'vram')
+        self.assertIn(perf.MemorySampler('cpu').kind, ('rss', None))
+
     def test_decode_timing_zero_span(self):
         stream = types.SimpleNamespace(pos_count=3, first_pos=10.0, last_pos=10.0)
         timing = engine.decode_timing(stream, 2.0)

@@ -414,6 +414,8 @@ class _Stream:
         self.pos_count = 0
         self.first_pos = None   # monotonic time of the first 'pos' line
         self.last_pos = None    # monotonic time of the last 'pos' line
+        self.header_at = None   # header is written once the model has loaded
+        self.end_at = None
 
     def _emit(self, record):
         if self.on_record is not None:
@@ -437,6 +439,7 @@ class _Stream:
             _check_header(obj, self.mode, self.k)
             _check_request(obj, **self.request)
             self.body = _Body(obj)
+            self.header_at = time.monotonic()
             self._emit(dict(obj, line=i))
             return
         if self.ended:
@@ -445,6 +448,7 @@ class _Stream:
             n_prompts, n_positions = _check_end(obj)
             self.body.finish(obj, n_prompts, n_positions)
             self.ended = True
+            self.end_at = time.monotonic()
             self._emit(dict(obj, line=i))
             return
         rec = self.body.feed(i, obj)
@@ -519,15 +523,22 @@ def _cancelled(cancel):
 
 
 def decode_timing(stream, wall):
-    """Timing of a streamed run from its first and last 'pos' line.
+    """Timing of a streamed run: header line (model loaded) to end line.
 
-    decodeSeconds and tokensPerSecond are None when fewer than two positions
-    were decoded (or the span is zero); decodeTokens is always the count."""
+    Engines write a prompt's pos lines in one burst after generating it, so
+    first/last pos timestamps would skip the first prompt; header to end covers
+    every prompt (with its short prefill) and excludes model loading. Falls back
+    to the pos span when the end marker was not seen. decodeSeconds and
+    tokensPerSecond are None when fewer than two positions were decoded (or the
+    span is zero); decodeTokens is always the count."""
     n = stream.pos_count
     seconds = None
     tps = None
-    if n >= 2 and stream.first_pos is not None and stream.last_pos is not None:
-        seconds = max(0.0, stream.last_pos - stream.first_pos)
+    start, end = getattr(stream, 'header_at', None), getattr(stream, 'end_at', None)
+    if start is None or end is None:
+        start, end = stream.first_pos, stream.last_pos
+    if n >= 2 and start is not None and end is not None:
+        seconds = max(0.0, end - start)
         if seconds > 0:
             tps = n / seconds
     return {'decodeTokens': n, 'decodeSeconds': seconds, 'tokensPerSecond': tps,

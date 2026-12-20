@@ -102,6 +102,8 @@ class MemorySampler:
     """Context manager: peak memory (bytes) of one run. See the module docstring."""
 
     def __init__(self, kind, *, interval=SAMPLE_INTERVAL, pid=None, runner=None):
+        # Callers pass the backend name; accept both vocabularies.
+        kind = {'cuda': 'vram', 'cpu': 'rss'}.get(kind, kind)
         self.kind = kind if kind in MEMORY_KINDS else None
         if self.kind == 'rss' and not _has_psutil():
             self.kind = None

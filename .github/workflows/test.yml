@@ -12,8 +12,8 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Install quantcheck with the TUI extra (no torch)
@@ -24,8 +24,10 @@ jobs:
   engine-cpu:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      QUANTCHECK_BUILD_JOBS: "2"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install CMake and a C++ compiler
         run: sudo apt-get update && sudo apt-get install -y cmake build-essential
       - name: Build the engine CPU-only

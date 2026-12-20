@@ -37,8 +37,11 @@ else
     KIND="CPU"
 fi
 
+# Bounded parallelism and only the targets quantcheck needs: an unbounded -j over all of
+# llama.cpp's tools ran CI runners out of memory.
+JOBS="${QUANTCHECK_BUILD_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)}"
 cmake "${ARGS[@]}"
-cmake --build build --config Release --parallel
+cmake --build build --config Release --parallel "$JOBS" --target qc_logits llama_greedy llama-quantize
 
 for bin in build/bin/qc_logits build/bin/llama_greedy; do
     if [ ! -x "$bin" ]; then

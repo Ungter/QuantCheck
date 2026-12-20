@@ -133,8 +133,8 @@ class DependenciesPane(VerticalScroll):
             self._start('Build qc_logits engine with CMake (CPU)',
                         lambda log: build_engine(self.root, False, log=log))
         elif bid == 'dep-build-cuda':
-            metal = ' + Metal' if sys.platform == 'darwin' else ''
-            self._start(f'Build qc_logits engine with CMake (CUDA sm_{qdeps.CUDA_ARCH}{metal})',
+            gpu = 'Metal' if sys.platform == 'darwin' else f'CUDA sm_{qdeps.CUDA_ARCH}'
+            self._start(f'Build qc_logits engine with CMake ({gpu})',
                         lambda log: build_engine(self.root, True, log=log))
 
     def _start(self, title, work):

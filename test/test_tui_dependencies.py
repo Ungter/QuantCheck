@@ -246,9 +246,11 @@ class TestBuildEngine(unittest.TestCase):
     def test_cuda_without_nvcc_suggests_cpu(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = fake_root(tmp)
+            # On macOS the GPU build is Metal and needs no nvcc; check the CUDA path everywhere.
             with mock.patch.object(dep, 'git_head', return_value=PINNED), \
                     mock.patch.object(dep, 'tool_path', return_value='cmake'), \
-                    mock.patch.object(dep, 'nvcc_path', return_value=None):
+                    mock.patch.object(dep, 'nvcc_path', return_value=None), \
+                    mock.patch('sys.platform', 'linux'):
                 with self.assertRaises(dep.DependencyError) as cm:
                     dep.build_engine(root, cuda=True)
         self.assertIn('CPU', str(cm.exception))

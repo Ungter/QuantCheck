@@ -293,7 +293,7 @@ def build_engine(root, cuda, log=None):
     if ns.engine_binary(root) is None:
         raise DependencyError(f'build finished but {qdeps.ENGINE_BIN} is missing')
     if cuda:
-        kind = f'CUDA sm_{qdeps.CUDA_ARCH}' + (' + Metal' if sys.platform == 'darwin' else '')
+        kind = 'Metal' if sys.platform == 'darwin' else f'CUDA sm_{qdeps.CUDA_ARCH}'
     else:
         kind = 'CPU'
     return f'built {qdeps.ENGINE_BIN} ({kind})'

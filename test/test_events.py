@@ -57,6 +57,17 @@ def tree_bytes(root, skip=(events.EVENTS_FILE,)):
             for p in sorted(root.rglob('*')) if p.is_file() and p.name not in skip}
 
 
+def scrub_performance(blob):
+    """fidelity.json bytes with the timing-dependent performance blocks removed."""
+    doc = json.loads(blob.decode('utf-8'))
+    for var in doc.get('variants', []):
+        (var.get('referencePack') or {}).pop('performance', None)
+        for q in (var.get('quants') or {}).values():
+            if isinstance(q, dict):
+                q.pop('performance', None)
+    return json.dumps(doc, sort_keys=True)
+
+
 @contextlib.contextmanager
 def fake_env(**values):
     """Set FAKE_QC_* knobs for the duration of a block."""
@@ -112,7 +123,10 @@ class TestEngineStreaming(TmpDir):
             streamed = engine.run(FAKE_BIN, mode, 'cache/Q4_K_M.gguf', prompts, self.dir / f'{mode}-b.jsonl',
                                   k=K, steps=STEPS if mode == 'gen' else None, threads=8, ngl=0,
                                   on_record=records.append)
-            self.assertEqual(batch, streamed, mode)
+            timing = streamed.get('timing')
+            self.assertIsNotNone(timing, mode)
+            self.assertEqual(timing['decodeTokens'], len(streamed['positions']))
+            self.assertEqual(batch, {k: v for k, v in streamed.items() if k != 'timing'}, mode)
             self.assertEqual([r['line'] for r in records], list(range(1, len(records) + 1)))
             self.assertEqual(records[0]['type'], 'header')
             self.assertEqual(records[-1]['type'], 'end')
@@ -733,7 +747,11 @@ class TestCliEvents(TmpDir):
         self.assertEqual(code_a, code_b)
         self.assertEqual(sorted(files_a), sorted(files_b))
         for name in files_a:
-            self.assertEqual(files_a[name], files_b[name], name)
+            if name == 'fidelity.json':
+                self.assertEqual(scrub_performance(files_a[name]),
+                                 scrub_performance(files_b[name]), name)
+            else:
+                self.assertEqual(files_a[name], files_b[name], name)
         self.assertIn('report.json', files_a)
         strip = [ln for ln in stdout_a.splitlines() if '(' not in ln]   # drop timing suffixes
         self.assertEqual(strip, [ln for ln in stdout_b.splitlines() if '(' not in ln])

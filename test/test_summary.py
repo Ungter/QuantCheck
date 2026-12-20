@@ -77,6 +77,84 @@ class TestRunJson(FakeRun, unittest.TestCase):
         self.assertEqual(summary.recommend(quants, 2.5e9)['quant'], 'A')
         self.assertIsNone(summary.recommend(quants, 1.5e9))                     # only a failing quant fits
 
+    def test_recommend_returns_smallest_and_best_quality_without_budget(self):
+        quants = [{'name': 'A', 'backend': 'cpu', 'gate': 'pass', 'sizeBytes': 2e9,
+                    'peakMemoryBytes': None, 'meanKld': 0.01, 'tokensPerSecond': 30},
+                   {'name': 'B', 'backend': 'cpu', 'gate': 'pass', 'sizeBytes': 4e9,
+                    'peakMemoryBytes': None, 'meanKld': 0.001, 'tokensPerSecond': 5}]
+        rec = summary.recommend(quants)
+        self.assertEqual(rec['quant'], 'A')                                   # smallest eligible
+        self.assertEqual(rec['smallest']['quant'], 'A')
+        self.assertEqual(rec['bestQuality']['quant'], 'B')                    # lowest KLD
+        self.assertIn('lowest KLD', rec['bestQuality']['reason'])
+        self.assertIn('smallest passing quant', rec['reason'])
+
+    def test_recommend_excludes_unknown_size_and_unknown_kld(self):
+        quants = [{'name': 'unknown-size', 'backend': 'cpu', 'gate': 'pass',
+                    'sizeBytes': None, 'meanKld': 0.001},
+                   {'name': 'unknown-kld', 'backend': 'cpu', 'gate': 'pass',
+                    'sizeBytes': 1e9, 'meanKld': None},
+                   {'name': 'known', 'backend': 'cpu', 'gate': 'pass',
+                    'sizeBytes': 2e9, 'meanKld': 0.01}]
+        rec = summary.recommend(quants)
+        self.assertEqual(rec['quant'], 'known')
+        self.assertIn('unknown-size (unknown size)', rec['reason'])
+        self.assertIn('unknown-kld (unknown KLD)', rec['reason'])
+        self.assertIsNone(summary.recommend(quants[:2]))
+
+    def test_recommend_requires_passing_on_every_backend(self):
+        quants = [{'name': 'A', 'backend': 'cuda', 'gate': 'pass', 'sizeBytes': 1e9,
+                    'peakMemoryBytes': 1e9, 'meanKld': 0.001},
+                   {'name': 'A', 'backend': 'cpu', 'gate': 'fail', 'sizeBytes': 1e9,
+                    'peakMemoryBytes': 1e9, 'meanKld': 0.001},
+                   {'name': 'B', 'backend': 'cuda', 'gate': 'pass', 'sizeBytes': 2e9,
+                    'peakMemoryBytes': 2e9, 'meanKld': 0.01},
+                   {'name': 'B', 'backend': 'cpu', 'gate': 'pass', 'sizeBytes': 2e9,
+                    'peakMemoryBytes': 2e9, 'meanKld': 0.01}]
+        rec = summary.recommend(quants)
+        self.assertEqual(rec['quant'], 'B')                                  # A is better but fails on cpu
+        self.assertIn('A (does not pass on every backend (cpu))', rec['reason'])
+        self.assertIn('passes on every backend', rec['reason'])
+
+    def test_recommend_budget_uses_peak_memory_else_file_size(self):
+        quants = [{'name': 'A', 'backend': 'cpu', 'gate': 'pass', 'sizeBytes': 1e9,
+                    'peakMemoryBytes': 3e9, 'meanKld': 0.001},
+                   {'name': 'B', 'backend': 'cpu', 'gate': 'pass', 'sizeBytes': 2e9,
+                    'peakMemoryBytes': None, 'meanKld': 0.002}]
+        rec = summary.recommend(quants, 2.5e9)
+        self.assertEqual(rec['quant'], 'B')                                  # A needs 3 GB of memory
+        self.assertEqual((rec['footprintBytes'], rec['footprintKind']), (2e9, 'file size'))
+        self.assertEqual(summary.recommend(quants, 4e9)['quant'], 'A')
+
+    def test_recommend_ungated_run_uses_every_quant(self):
+        quants = [{'name': 'A', 'backend': 'cpu', 'gate': None, 'sizeBytes': 2e9, 'meanKld': 0.01},
+                  {'name': 'B', 'backend': 'cpu', 'gate': None, 'sizeBytes': 4e9, 'meanKld': 0.001}]
+        rec = summary.recommend(quants)
+        self.assertEqual(rec['quant'], 'A')
+        self.assertIn('no thresholds set', rec['reason'])
+
+
+class TestCommittedRuns(unittest.TestCase):
+    ROOT = Path(__file__).resolve().parents[1]
+    LIVE = ROOT / 'docs' / 'results' / 'quant-check' / 'tui' / 'live-lfm3'
+
+    def test_live_lfm3_summary_recommends_one_quant_for_both_backends(self):
+        doc = summary.summarize(self.LIVE)
+        self.assertEqual(doc['backends'], ['cuda', 'cpu'])
+        rec = doc['recommendation']
+        self.assertIsNotNone(rec)
+        self.assertEqual(rec['quant'], 'Q8_0')
+        self.assertIn('passes on every backend', rec['reason'])
+        gates = {(q['name'], q['backend']): q['gate'] for q in doc['quants']}
+        self.assertTrue(all(gates[('Q8_0', b)] == 'pass' for b in ('cuda', 'cpu')))
+        # the TUI helper picks the same quant from the same rows
+        from quantcheck.tui import tradeoffs
+        rows = [dict(q, quant=q['name'], passed=q['gate'] == 'pass')
+                for q in doc['quants'] if q['gate'] is not None]
+        key, reason = tradeoffs.recommend(rows, None)
+        self.assertEqual(key[0], rec['quant'])
+        self.assertIn(rec['quant'], reason)
+
 
 if __name__ == '__main__':
     unittest.main()

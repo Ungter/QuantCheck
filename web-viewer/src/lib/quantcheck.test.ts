@@ -369,6 +369,17 @@ describe('verdict rules on a small synthetic report', () => {
     const v2 = verdictFacts(parse(tied), rows2)
     expect(v2.smallestQuant).toBe('BIG')
   })
+
+  it('does not label a smallest quant when any size is unknown', () => {
+    const raw = base()
+    raw.fidelity.perQuant[0].bytes = null          // BIG: passing but unsized
+    const report = parse(raw)
+    const v = verdictFacts(report, fidelityRows(report))
+    expect(v.passingQuants).toEqual(['BIG', 'SMALL'])
+    expect(v.smallestQuant).toBeNull()
+    expect(v.smallestQuantBytes).toBeNull()
+    expect(noteHas(v.notes, 'verdict.smallestQuant')).toBe(true)
+  })
 })
 
 describe('helpers', () => {

@@ -711,8 +711,10 @@ export function verdictFacts(report: Report, rows: FidelityRow[]): VerdictFacts 
     if (passed) passingQuants.push(row.quant)
   }
   const passingRows = rows.filter((r) => perQuantPassed.get(r.quant))
-  let smallest: FidelityRow | null = passingRows[0] ?? null
-  if (passingRows.length > 0 && passingRows.every((r) => r.bytes !== null)) {
+  // report.build_report: with any unknown size there is no smallest quant to label
+  const anyUnknownSize = rows.some((r) => r.bytes === null)
+  let smallest: FidelityRow | null = null
+  if (passingRows.length > 0 && !anyUnknownSize) {
     smallest = passingRows.reduce((a, b) => ((b.bytes ?? Infinity) < (a.bytes ?? Infinity) ? b : a))
   }
   // compare with the stored verdict

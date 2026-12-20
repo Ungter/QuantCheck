@@ -327,8 +327,12 @@ def build_report(fidelity, outcomes, thresholds, *, receipt_ref=None, created=No
     for q in per_quant:
         q['passed'] = not q['failures']
     passing = [q for q in per_quant if q['passed']]
+    smallest, smallest_note = None, None
     if passing and all(q['bytes'] is not None for q in per_quant):
         smallest = min(passing, key=lambda q: (q['bytes'], quant_names.index(q['quant'])))
+    elif passing:
+        unknown = ', '.join(q['quant'] for q in per_quant if q['bytes'] is None)
+        smallest_note = ('cannot label a smallest quant: unknown size for ' + unknown)
     else:
         smallest = passing[0] if passing else None
     flagged_flips, flagged_regs = _collect_flagged(fidelity, outcomes, quant_names,
@@ -371,6 +375,7 @@ def build_report(fidelity, outcomes, thresholds, *, receipt_ref=None, created=No
             'passed': bool(passing),
             'smallestQuant': smallest['quant'] if smallest else None,
             'smallestQuantBytes': smallest['bytes'] if smallest else None,
+            'smallestQuantNote': smallest_note,
             'passingQuants': [q['quant'] for q in passing],
             'failures': failures,
         },
@@ -522,9 +527,11 @@ def render_html(report, receipt=None):
     v = report['verdict']
     verdict_cls = 'pass' if v['passed'] else 'fail'
     verdict_text = ('PASS' if v['passed'] else 'FAIL')
-    if v['passed']:
+    if v['passed'] and v['smallestQuant']:
         detail = (f"smallest quant meeting all thresholds: <b>{_esc(v['smallestQuant'])}</b> "
                   f"({_esc(_fmt_bytes(v['smallestQuantBytes']))})")
+    elif v['passed']:
+        detail = _esc(v.get('smallestQuantNote') or 'smallest quant unknown')
     else:
         detail = 'no quant meets all thresholds'
     failures = ''

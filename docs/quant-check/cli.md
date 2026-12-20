@@ -117,8 +117,8 @@ margins above the floor. Without the option the raw values are gated as before.
 The report contains:
 
 - verdict: pass/fail, the **smallest quant (by GGUF bytes) meeting every
-  threshold**, the passing quants and every failing (quant, metric, value,
-  threshold);
+  threshold** (null, with a note, when any quant size is unknown), the passing
+  quants and every failing (quant, metric, value, threshold);
 - thresholds (source + values);
 - fidelity per quant: mean KLD (log-scale bar chart inline SVG), top-1
   agreement, confident / near-tie flips and the confident flip rate (second
@@ -203,6 +203,13 @@ quantcheck summary --run DIR [--budget-gb N]
 
 `run` also accepts `--prompt TEXT` (repeatable) and `--workloads preset:<name>`.
 `hub download`, `models download` and `dataset import` return `runArgs` to pass to `run`.
+
+`summary` and the TUI tradeoffs screen share one recommendation rule: only
+quants that pass on every backend are eligible (unknown sizes, memory or KLD
+are excluded and named in the reason), a budget filters by peak memory and
+else by file size, and within the eligible set quality is the lowest KLD with
+speed breaking ties. Without a budget the summary reports both the smallest
+eligible quant and that best-quality one.
 
 ### `tui` — interactive terminal UI
 

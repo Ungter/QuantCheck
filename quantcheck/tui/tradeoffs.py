@@ -14,6 +14,7 @@ from textual.containers import VerticalScroll
 from textual.screen import Screen
 from textual.widgets import DataTable, Footer, Input, Static
 
+from ..summary import recommend_detail
 from . import render as R
 
 PASS_STYLE = R.GREEN
@@ -303,41 +304,13 @@ def row_cells(r):
 
 # ------------------------------------------------------------ recommendation
 def recommend(rows, budget_bytes):
-    """Best-quality passing quant whose peak memory (fallback: size) fits the
-    budget; equal quality is broken by speed. Returns (key, reason)."""
-    passing = [r for r in rows or () if r.get('passed') is True]
-    if not passing:
-        return None, 'no passing quant yet'
-    sized = [r for r in passing if (r.get('peakMemoryBytes') if r.get('peakMemoryBytes') is not None
-                                    else r.get('sizeBytes')) is not None]
-
-    def mem(r):
-        peak = r.get('peakMemoryBytes')
-        return peak if peak is not None else r.get('sizeBytes')
-
-    fits = [r for r in sized if budget_bytes is None or mem(r) <= budget_bytes]
-    if not fits:
-        if not sized:
-            return None, 'no size known for the passing quants'
-        smallest = min(sized, key=mem)
-        return None, (f'no passing quant fits {_fmt_gb(budget_bytes)} '
-                      f'(smallest: {smallest["quant"]} at {_fmt_gb(mem(smallest))})')
-
-    def rank(r):
-        kld = r.get('meanKld')
-        tps = r.get('tokensPerSecond')
-        return (kld is None, kld if kld is not None else 0.0, -(tps or 0.0))
-
-    best = min(fits, key=rank)
-    parts = [f'KLD {R.fmt_kld(best.get("meanKld"))}']
-    if best.get('tokensPerSecond') is not None:
-        parts.append(f'{_fmt_rate(best["tokensPerSecond"])} tok/s')
-    kind = best.get('memoryKind')
-    parts.append(f'peak {R.fmt_bytes(mem(best))}' + (f' {kind}' if kind else ''))
-    where = f'fits {_fmt_gb(budget_bytes)}' if budget_bytes is not None else 'best passing quant'
-    reason = (f'{best["quant"]} on {best["backend"]} {where}: '
-              + ', '.join(parts))
-    return best['key'], reason
+    """The same pure recommendation as `quantcheck summary` (summary.recommend):
+    a quant must pass on every backend; a budget filters by peak memory, else
+    file size; quality is the lowest KLD. Returns (key, reason)."""
+    rec, _, note = recommend_detail(rows, budget_bytes)
+    if rec is None:
+        return None, note
+    return (rec['quant'], rec['backend']), f"{rec['quant']} on {rec['backend']}: {rec['reason']}"
 
 
 # ---------------------------------------------------------------- plot data
@@ -426,14 +399,22 @@ class TradeoffsScreen(Screen):
         if text and self.budget_bytes() is None:
             box.update(Text('Recommendation: enter a memory budget in GB, e.g. 8', style=R.AMBER))
             return
-        key, reason = recommend(rows, self.budget_bytes())
-        line = Text()
-        line.append('Recommendation: ', style='bold')
-        if key is None:
-            line.append(reason, style=PENDING_STYLE)
+        rec, _, note = recommend_detail(rows, self.budget_bytes())
+        if rec is None:
+            box.update(Text(f'Recommendation: {note}', style=PENDING_STYLE))
+            return
+        first = Text()
+        first.append('Recommendation: ', style='bold')
+        first.append(f"{rec['quant']} on {rec['backend']}: ", style=PASS_STYLE)
+        first.append(rec['reason'], style=PENDING_STYLE)
+        best = rec.get('bestQuality')
+        if best and best['quant'] != rec['quant']:
+            second = Text('\nBest quality: ', style='bold')
+            second.append(f"{best['quant']} on {best['backend']}: ", style=PASS_STYLE)
+            second.append(best['reason'], style=PENDING_STYLE)
+            box.update(Text('\n').join([first, second]))
         else:
-            line.append(reason, style=PASS_STYLE)
-        box.update(line)
+            box.update(first)
 
     def refresh_data(self):
         from .screens import fill_table

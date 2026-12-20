@@ -146,6 +146,14 @@ def _load_noise_floor(path):
     return doc
 
 
+def _cache_dir(args):
+    """--cache-dir DIR, or the default repo cache/reference; None with --no-cache."""
+    if getattr(args, 'no_cache', False):
+        return None
+    raw = getattr(args, 'cache_dir', None)
+    return Path(raw) if raw else model_files.default_cache_dir()
+
+
 def cmd_refpack(args):
     model = Path(args.model)
     if not model.is_file() and not model.is_dir():
@@ -157,7 +165,7 @@ def cmd_refpack(args):
     manifest = refpack.build_refpack(
         model, args.prompts, args.out, binary=_bin_argv(args), k=args.k, steps=args.steps,
         chat=args.chat, threads=threads, ngl=ngl, llama_repo=args.llama_repo,
-        build_dir=args.build_dir, gpu=engine.gpu_info())
+        build_dir=args.build_dir, gpu=engine.gpu_info(), cache_dir=_cache_dir(args))
     print(f"refpack: {manifest['workload']['positions']} positions, "
           f"k={manifest['workload']['k']}, chat={manifest['workload']['chat']}, "
           f"backend={manifest['engine']['backend']}, gpu={manifest['engine']['gpu']}, "
@@ -528,14 +536,23 @@ def _run_backend(ctx, backend, out_dir, emitter):
 
     pack_dir = out_dir / 'refpack'
     t0 = time.monotonic()
+    cache_dir = _cache_dir(args)
+    cache_info = {}
     mem_kind = 'cuda' if ngl else 'cpu'
     ref_mem = perf.MemorySampler(mem_kind)
     with ref_mem:
         pack = refpack.build_refpack(ref_path, args.prompts, pack_dir, k=args.k, steps=args.steps,
-                                     chat=args.chat, emitter=emitter, label=reference, **common)
+                                     chat=args.chat, emitter=emitter, label=reference,
+                                     cache_dir=cache_dir, cache_info=cache_info, **common)
     ref_wall = time.monotonic() - t0
-    ref_perf = perf.performance_block(tokens=pack['workload']['positions'], wall_seconds=ref_wall,
-                                      peak_bytes=ref_mem.peak, memory_kind=ref_mem.measured_kind,
+    # A cache hit only copies files, so speed and memory are unmeasured rather than
+    # timing the copy.
+    cached = bool(cache_info.get('cached'))
+    ref_perf = perf.performance_block(tokens=pack['workload']['positions'],
+                                      wall_seconds=None if cached else ref_wall,
+                                      timing=cache_info.get('genTiming'),
+                                      peak_bytes=None if cached else ref_mem.peak,
+                                      memory_kind=ref_mem.measured_kind,
                                       size_bytes=pack['model']['bytes'])
     if emitter is not None:
         emitter.emit('performance', backend=backend, quant=reference, role='reference',
@@ -716,6 +733,7 @@ def _run_backend(ctx, backend, out_dir, emitter):
                 'model': pack['model'], 'workload': pack['workload'], 'engine': pack['engine'],
                 'data': pack['data'], 'nVocab': pack['nVocab'],
                 'chatTemplate': pack['chatTemplate'],
+                'cached': bool(cache_info.get('cached')),
                 'performance': ref_perf,
             },
             'quants': quant_results,
@@ -742,7 +760,8 @@ def _run_backend(ctx, backend, out_dir, emitter):
         t0 = time.monotonic()
         ref_gen = outcomes.generate(ref_path, prepared, out_dir / 'work' / f'gen-{tag}-{reference}',
                                     binary=binary, k=args.gen_k, threads=threads, ngl=ngl,
-                                    emitter=emitter, label=reference, preset=tag)
+                                    emitter=emitter, label=reference, preset=tag,
+                                    cache_dir=cache_dir)
         for kind in kinds:
             work = out_dir / 'work' / f'gen-{tag}-{reference}'
             tool_cmds.append({'label': f'gen {tag} {reference} {kind}', 'env': env,
@@ -1123,6 +1142,13 @@ def build_parser():
         p.add_argument('--llama-repo', default='third_party/llama.cpp')
         p.add_argument('--build-dir', default='build')
 
+    def cache_args(p):
+        p.add_argument('--cache-dir', default=None, metavar='DIR',
+                       help='persistent reference cache directory '
+                            f'(default {model_files.default_cache_dir()})')
+        p.add_argument('--no-cache', action='store_true',
+                       help='do not read or write the reference cache')
+
     p = sub.add_parser('refpack', help='build a reference pack (BF16 greedy decode)')
     p.add_argument('--model', required=True, help='reference GGUF (BF16)')
     p.add_argument('--prompts', default='tools/lfm3_prompts.json')
@@ -1130,6 +1156,7 @@ def build_parser():
     p.add_argument('--k', type=int, default=engine.DEFAULT_K)
     p.add_argument('--steps', type=int, default=64)
     p.add_argument('--chat', action='store_true', help='apply the GGUF chat template')
+    cache_args(p)
     common(p)
 
     def run_args(p):
@@ -1153,6 +1180,7 @@ def build_parser():
                             'devices.json compares them (instead of --backend)')
         p.add_argument('--no-events', action='store_true', help='do not write events.jsonl')
         _add_threshold_flags(p)
+        cache_args(p)
         common(p)
 
     p = sub.add_parser('run', help='reference pack + teacher-forced scoring + outcomes')

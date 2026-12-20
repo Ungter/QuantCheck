@@ -261,6 +261,7 @@ def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BI
             return manifest
     tmp = None
     target = out_dir
+    timing = {}
     if entry is not None:
         try:
             entry.parent.mkdir(parents=True, exist_ok=True)
@@ -272,7 +273,8 @@ def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BI
         manifest = _build_pack(model_path, prompts_path, entries, model, target, binary=binary,
                                k=k, steps=steps, chat=chat, threads=threads, ngl=ngl,
                                llama_repo=llama_repo, build_dir=build_dir, gpu=gpu, timeout=timeout,
-                               reference_logits=reference_logits, emitter=emitter, label=label)
+                               reference_logits=reference_logits, emitter=emitter, label=label,
+                               timing_out=timing)
     except BaseException:
         if tmp is not None:
             shutil.rmtree(tmp, ignore_errors=True)
@@ -285,14 +287,14 @@ def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BI
             shutil.rmtree(tmp, ignore_errors=True)
             raise RefpackError(f'cannot store reference pack in cache {entry}: {exc}') from None
     if cache_info is not None:
-        cache_info.update({'cached': False, 'key': key})
+        cache_info.update({'cached': False, 'key': key, 'genTiming': timing or None})
     return manifest
 
 
 def _build_pack(model_path, prompts_path, entries, model, out_dir, *, binary=engine.DEFAULT_BIN,
                 k=engine.DEFAULT_K, steps=64, chat=False, threads=8, ngl=99,
                 llama_repo='third_party/llama.cpp', build_dir='build', gpu=None, timeout=None,
-                reference_logits='force', emitter=None, label=None):
+                reference_logits='force', emitter=None, label=None, timing_out=None):
     """Run the gen (and force) passes on the reference and write the pack into out_dir."""
     out_dir.mkdir(parents=True, exist_ok=True)
     t0 = time.monotonic()
@@ -408,6 +410,8 @@ def _build_pack(model_path, prompts_path, entries, model, out_dir, *, binary=eng
         'chatTemplate': bool(hdr.get('chat_template', False)),
         'data': {'file': DATA_FILE, 'sha256': sha256_file(out_dir / DATA_FILE)},
     }
+    if timing_out is not None:
+        timing_out.update(parsed.get('timing') or {})
     (out_dir / MANIFEST_FILE).write_text(json.dumps(manifest, indent=1) + '\n', encoding='utf-8')
     if emitter is not None:
         emitter.emit('stage', status='done', done=progress.done, total=progress.total,

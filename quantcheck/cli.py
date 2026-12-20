@@ -26,6 +26,7 @@ from pathlib import Path
 from . import checkpoints, model_files, paths
 from . import config as qconfig
 from . import detok, engine, events, judge, metrics, noise, outcomes, outputs, perf, receipt, refpack, report, scorer, template, workloads
+from . import cmd_datasets
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -155,12 +156,40 @@ def _cache_dir(args):
     return Path(raw) if raw else model_files.default_cache_dir()
 
 
+def _typed_prompts(out_dir, prompts):
+    """Write --prompt TEXT values to <out_dir>/typed-prompts.json (never overwrites) -> path."""
+    payload = {'prompts': [{'id': f'p{i}', 'prompt': text} for i, text in enumerate(prompts)]}
+    text = json.dumps(payload, ensure_ascii=False, indent=1) + '\n'
+    path = Path(out_dir) / 'typed-prompts.json'
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            if path.read_text(encoding='utf-8') != text:
+                raise CliError(f'{path} exists with different content; '
+                               'use another --out or remove the file')
+        else:
+            with open(path, 'x', encoding='utf-8', newline='\n') as stream:
+                stream.write(text)
+    except OSError as exc:
+        raise CliError(f'cannot write {path}: {exc}') from None
+    return path
+
+
+def _prompts_arg(args, out_dir):
+    """--prompt TEXT (repeatable) -> typed-prompts.json in out_dir; else --prompts."""
+    prompts = getattr(args, 'prompt', None) or []
+    if prompts:
+        return str(_typed_prompts(out_dir, prompts))
+    if not Path(args.prompts).is_file():
+        raise CliError(f'prompts file not found: {args.prompts}')
+    return args.prompts
+
+
 def cmd_refpack(args):
     model = Path(args.model)
     if not model.is_file() and not model.is_dir():
         raise CliError(f'model not found: {model}')
-    if not Path(args.prompts).is_file():
-        raise CliError(f'prompts file not found: {args.prompts}')
+    args.prompts = _prompts_arg(args, args.out)
     threads = _threads(args.threads)
     ngl = _ngl(args.backend)
     manifest = refpack.build_refpack(
@@ -269,8 +298,7 @@ def prepare_run(args, argv):
     workloads and backends -> run context for execute_run. Raises CliError (exit 2)
     before anything runs."""
     manifest, ref_path, quants = _resolve_models(args)
-    if not Path(args.prompts).is_file():
-        raise CliError(f'prompts file not found: {args.prompts}')
+    args.prompts = _prompts_arg(args, args.out)
     if not 2 <= args.k <= 1000000:
         raise CliError(f'--k must be in 2..1000000 (KLD needs at least 2 tokens), got {args.k}')
     if not 1 <= args.steps <= engine.MAX_STEPS:
@@ -283,8 +311,8 @@ def prepare_run(args, argv):
     loaded = []
     for w in args.workloads:
         try:
-            loaded.append(workloads.load_workload(w))
-        except workloads.WorkloadError as exc:
+            loaded.append(workloads.load_workload(cmd_datasets.resolve_workload(w)))
+        except (workloads.WorkloadError, cmd_datasets.DatasetError) as exc:
             raise CliError(str(exc)) from None
     backends = _resolve_backends(args, argv)
     threads = _threads(args.threads)
@@ -1153,6 +1181,8 @@ def build_parser():
     p = sub.add_parser('refpack', help='build a reference pack (BF16 greedy decode)')
     p.add_argument('--model', required=True, help='reference GGUF (BF16)')
     p.add_argument('--prompts', default=DEFAULT_PROMPTS)
+    p.add_argument('--prompt', action='append', default=[], metavar='TEXT',
+                   help='prompt text (repeatable); written to <out>/typed-prompts.json instead of --prompts')
     p.add_argument('--out', required=True, help='reference pack directory')
     p.add_argument('--k', type=int, default=engine.DEFAULT_K)
     p.add_argument('--steps', type=int, default=64)
@@ -1167,7 +1197,10 @@ def build_parser():
         p.add_argument('--quant', action='append', default=[], metavar='NAME=PATH',
                        help='quant model (repeatable)')
         p.add_argument('--prompts', default=DEFAULT_PROMPTS)
-        p.add_argument('--workloads', nargs='+', default=DEFAULT_WORKLOADS)
+        p.add_argument('--prompt', action='append', default=[], metavar='TEXT',
+                       help='prompt text (repeatable); written to <out>/typed-prompts.json instead of --prompts')
+        p.add_argument('--workloads', nargs='+', default=DEFAULT_WORKLOADS,
+                       help='workload JSONL paths, or preset:<name> for bundled sets (see dataset list)')
         p.add_argument('--out', default='runs/quant-check/run', help='output directory')
         p.add_argument('--k', type=int, default=engine.DEFAULT_K)
         p.add_argument('--steps', type=int, default=64)

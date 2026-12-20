@@ -503,7 +503,7 @@ class TestModelsPaneWidget(unittest.IsolatedAsyncioTestCase):
             pane._load_manifest(self.dir / 'full-models.json')
             pane._refresh()
             await pilot.pause()
-            await pilot.click('#models-download')
+            pane.query_one('#models-download').press()    # a second click can be swallowed by the press animation
             await pilot.pause()
             self.assertEqual(screen.jobs, [])
             self.assertIn('nothing to download', str(pane.query_one('#models-note').content))

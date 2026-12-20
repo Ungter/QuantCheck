@@ -311,10 +311,12 @@ class TestHuggingFaceImport(Cwd, unittest.IsolatedAsyncioTestCase):
         return section
 
     async def press(self, pane, pilot, selector):
+        # Press directly: clicks depend on layout and repeat clicks can be swallowed by the press
+        # animation, which made these tests flaky on slower CI runners.
         widget = pane.query_one(selector)
-        widget.scroll_visible(animate=False)
+        await wait_until(pilot, lambda: not widget.disabled, f'{selector} enabled')
+        widget.press()
         await pilot.pause()
-        await pilot.click(selector)
 
     async def inspect_link(self, pane, pilot, link):
         await self.open_section(pane, pilot)

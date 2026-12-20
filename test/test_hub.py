@@ -680,7 +680,7 @@ class TestHubPane(unittest.IsolatedAsyncioTestCase):
             pane.query_one('#hub-url').value = 'owner/model'
             with mock.patch.object(qhub, 'inspect_url',
                                    side_effect=qhub.HubError('lookup failed for owner/model: 404')):
-                await pilot.click('#hub-inspect')
+                pane.query_one('#hub-inspect').press()   # a second click can be swallowed by the press animation
                 self.assertTrue(await self.wait_for(
                     pilot, lambda: 'lookup failed' in str(pane.query_one('#hub-note').content)))
             self.assertIsNone(pane.inspection)

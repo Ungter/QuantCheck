@@ -1067,6 +1067,18 @@ def cmd_verify_receipt(args):
     return EXIT_FAILED
 
 
+# ---------------------------------------------------------------------- share
+
+def cmd_share(args):
+    from . import share
+    try:
+        out = share.build_page(args.run, args.out)
+    except share.ShareError as exc:
+        raise CliError(str(exc)) from None
+    print(f'wrote {out}')
+    return EXIT_OK
+
+
 # -------------------------------------------------------------------- parser
 
 def build_parser():
@@ -1164,6 +1176,10 @@ def build_parser():
     _add_threshold_flags(p)
     common(p)
 
+    p = sub.add_parser('share', help='one self-contained results page (judged answers, tradeoffs)')
+    p.add_argument('--run', required=True, help='run directory (fidelity.json, outcomes.json, outputs.json)')
+    p.add_argument('--out', default=None, help='output HTML path (default <run>/results.html)')
+
     p = sub.add_parser('verify-receipt', help='re-check every hash in a receipt')
     p.add_argument('--receipt', required=True)
     p.add_argument('--root', default='.')
@@ -1189,6 +1205,8 @@ def main(argv=None):
             return cmd_report(args, argv)
         if args.cmd == 'verify-receipt':
             return cmd_verify_receipt(args)
+        if args.cmd == 'share':
+            return cmd_share(args)
         if args.cmd == 'tui':
             from .tui import cmd_tui   # Textual is imported only inside the tui command
             return cmd_tui(args, argv)

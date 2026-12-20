@@ -584,3 +584,82 @@ def find_quants(text, *, api=None, limit=100):
     rows = [r for r in rows if r['repo']]
     rows.sort(key=lambda r: (-r['downloads'], r['repo'].lower()))
     return {'base': base, 'rows': rows[:int(limit)]}
+
+
+# ---------------------------------------------------------------- quant names
+_QUANT_TOKEN_RE = re.compile(
+    r'^(I?Q\d+(?:_[A-Z0-9]+)*|BF16|F16|F32|F64|FP16|FP32|FP8|FP4|MXFP4|MXFP8|'
+    r'NF4|INT\d+|W\d+A\d+|TQ\d+_\d+)$', re.IGNORECASE)
+_REFERENCE_PREFERENCE = ('BF16', 'F16', 'F32', 'FP16', 'FP32')
+
+
+def gguf_quant_name(filename):
+    """Quant label of a GGUF file name, e.g. 'Model-Q4_K_M.gguf' -> 'Q4_K_M'.
+
+    Split suffixes (-00001-of-00002) are ignored; None when no quant token is found.
+    """
+    if not isinstance(filename, str):
+        return None
+    base = filename.replace('\\', '/').rsplit('/', 1)[-1]
+    if base.lower().endswith('.gguf'):
+        base = base[:-5]
+    base = re.sub(r'-\d{5}-of-\d{5}$', '', base)
+    for token in reversed(re.split(r'[-.\s]+', base)):
+        if _QUANT_TOKEN_RE.match(token):
+            return token.upper()
+    return None
+
+
+def suggest_reference(inspection):
+    """Asset key of a BF16/F16/F32 GGUF in the repo, or None."""
+    assets = inspection.get('assets') if isinstance(inspection, dict) else None
+    if not assets:
+        return None
+    by_quant = {}
+    for key, asset in assets.items():
+        if asset.get('kind') != 'gguf' or not asset.get('files'):
+            continue
+        name = gguf_quant_name(asset['files'][0])
+        if name and name not in by_quant:
+            by_quant[name] = key
+    for pref in _REFERENCE_PREFERENCE:
+        if pref in by_quant:
+            return by_quant[pref]
+    return None
+
+
+def download_many(inspection, keys, *, cache_dir, log=None, downloader=None,
+                  snapshot_downloader=None, free_bytes=None, disk_usage=None):
+    """Download several assets from one repo in a single call.
+
+    Validates every key first and checks the total free space for all uncached
+    assets once up front, then fetches each with the same safety as download().
+    Returns a list of download() results in the order of keys.
+    """
+    keys = list(dict.fromkeys(keys or ()))
+    if not keys:
+        raise HubError('no assets selected')
+    assets = inspection.get('assets') if isinstance(inspection, dict) else None
+    if not assets:
+        raise HubError('inspection has no assets')
+    plans = [plan_download(inspection, key, cache_dir=cache_dir, free_bytes=math.inf)
+             for key in keys]
+    needed = 0
+    for plan in plans:
+        if not plan['cached']:
+            total = plan['bytes']
+            needed += total + max(DISK_MARGIN_MIN, total // 20)
+    if needed:
+        free = free_bytes
+        if free is None:
+            usage = disk_usage or shutil.disk_usage
+            probe = Path(cache_dir)
+            while not probe.exists() and probe != probe.parent:
+                probe = probe.parent
+            free = usage(probe).free
+        if free < needed:
+            raise HubError(f'insufficient free disk space for {len(plans)} asset(s): need '
+                           f'{fmt_bytes(needed)}, {fmt_bytes(free)} free at {cache_dir}')
+    return [download(inspection, key, cache_dir=cache_dir, log=log, downloader=downloader,
+                     snapshot_downloader=snapshot_downloader, free_bytes=math.inf)
+            for key in keys]

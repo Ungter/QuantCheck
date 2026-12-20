@@ -458,6 +458,86 @@ class FindQuantsTest(unittest.TestCase):
             qhub.find_quants('owner/missing', api=FakeQuantApi())
 
 
+class QuantNameTest(unittest.TestCase):
+    def test_gguf_quant_name(self):
+        cases = {
+            'Model-Q4_K_M.gguf': 'Q4_K_M',
+            'model.IQ3_XXS-00001-of-00002.gguf': 'IQ3_XXS',
+            'deepseek-Q4_K_M-00001-of-00002.gguf': 'Q4_K_M',
+            'LFM3-1.7B-BF16.gguf': 'BF16',
+            'x-F16.gguf': 'F16',
+            'x-F32.gguf': 'F32',
+            'x-Q8_0.gguf': 'Q8_0',
+            'x-MXFP4.gguf': 'MXFP4',
+            'x-IQ4_NL.gguf': 'IQ4_NL',
+            'nested/part-Q8_0.gguf': 'Q8_0',
+            'model.gguf': None,
+            'README.md': None,
+            None: None,
+        }
+        for name, want in cases.items():
+            self.assertEqual(qhub.gguf_quant_name(name), want, name)
+
+    def test_suggest_reference(self):
+        info = gguf_inspection()
+        self.assertEqual(qhub.suggest_reference(info), 'LFM3-1.7B-BF16.gguf')
+        f16 = qhub.inspect_url('owner/m', api=fake_api(siblings=[
+            sibling('m-Q4_K_M.gguf', 10), sibling('m-F16.gguf', 20)]))
+        self.assertEqual(qhub.suggest_reference(f16), 'm-F16.gguf')
+        no_ref = qhub.inspect_url('owner/m', api=fake_api(siblings=[sibling('m-Q4_K_M.gguf', 10)]))
+        self.assertIsNone(qhub.suggest_reference(no_ref))
+        st = qhub.inspect_url('owner/m', api=fake_api(siblings=ST_SIBLINGS))
+        self.assertIsNone(qhub.suggest_reference(st))
+        self.assertIsNone(qhub.suggest_reference({}))
+
+
+class DownloadManyTest(unittest.TestCase):
+    KEYS = ['LFM3-1.7B-Q4_K_M.gguf', 'LFM3-1.7B-BF16.gguf']
+
+    def test_download_many_fetches_all_and_reuses_cache(self):
+        info = gguf_inspection()
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / 'cache'
+            log = []
+            dl, calls = fake_gguf_downloader(cache, 'owner/model-GGUF', SHA)
+            results = qhub.download_many(info, self.KEYS, cache_dir=cache, log=log.append,
+                                         downloader=dl)
+            self.assertEqual([c[1] for c in calls], self.KEYS)
+            self.assertEqual([r['asset'] for r in results], self.KEYS)
+            self.assertTrue(all(r['path'].is_file() for r in results))
+            self.assertTrue(all(not r['cached'] for r in results))
+            dl2, calls2 = fake_gguf_downloader(cache, 'owner/model-GGUF', SHA)
+            again = qhub.download_many(info, self.KEYS, cache_dir=cache, downloader=dl2)
+            self.assertEqual(calls2, [])
+            self.assertTrue(all(r['cached'] for r in again))
+
+    def test_download_many_checks_total_free_space_once(self):
+        info = gguf_inspection()
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / 'cache'
+            dl, calls = fake_gguf_downloader(cache, 'owner/model-GGUF', SHA)
+            # Enough for either asset alone, not for both together.
+            free = qhub.DISK_MARGIN_MIN + 100000
+            with self.assertRaises(qhub.HubError) as cm:
+                qhub.download_many(info, self.KEYS, cache_dir=cache, downloader=dl,
+                                   free_bytes=free)
+            self.assertIn('insufficient free disk space', str(cm.exception))
+            self.assertEqual(calls, [])
+            enough = 2 * qhub.DISK_MARGIN_MIN + 100000
+            results = qhub.download_many(info, self.KEYS, cache_dir=cache, downloader=dl,
+                                         free_bytes=enough)
+            self.assertEqual(len(results), 2)
+            self.assertEqual(len(calls), 2)
+
+    def test_download_many_rejects_bad_keys(self):
+        info = gguf_inspection()
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(qhub.HubError):
+                qhub.download_many(info, [], cache_dir=Path(tmp))
+            with self.assertRaises(qhub.HubError):
+                qhub.download_many(info, ['nope.gguf'], cache_dir=Path(tmp), free_bytes=1 << 40)
+
+
 def textual_available():
     try:
         from quantcheck.tui import textual_available

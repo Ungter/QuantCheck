@@ -9,6 +9,7 @@ Fail closed: an unknown token id or a model without a token table raises
 DetokError.
 """
 import re
+from pathlib import Path
 
 from . import gguf_meta
 
@@ -37,7 +38,10 @@ _CHAR_TO_BYTE = _bytes_to_unicode()
 
 
 def load_vocab(model_path):
-    """Token table of a GGUF model -> list of token strings."""
+    """A GGUF token table or the native local tokenizer for a checkpoint."""
+    if Path(model_path).is_dir():
+        from .checkpoints import tokenizer_for
+        return tokenizer_for(model_path)
     try:
         meta = gguf_meta.read_metadata(model_path, ['tokenizer.ggml.tokens'])
     except gguf_meta.GgufError as exc:
@@ -50,6 +54,11 @@ def load_vocab(model_path):
 
 def decode(vocab, ids):
     """Token ids -> text. Raises DetokError on an invalid id or vocabulary."""
+    if not isinstance(vocab, list) and hasattr(vocab, 'get_vocab'):
+        try:
+            return vocab.decode(ids, skip_special_tokens=False, clean_up_tokenization_spaces=False)
+        except (ValueError, TypeError, OverflowError) as exc:
+            raise DetokError(str(exc)) from None
     if not isinstance(vocab, list) or not vocab:
         raise DetokError('empty vocabulary')
     if not isinstance(ids, (list, tuple)):

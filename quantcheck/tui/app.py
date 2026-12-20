@@ -16,6 +16,7 @@ from rich.console import Group
 from rich.text import Text
 from textual.app import App, ComposeResult
 from textual.binding import Binding
+from textual.containers import VerticalScroll
 from textual.widgets import DataTable, Footer, Static
 
 from .. import checks as qchecks
@@ -24,7 +25,8 @@ from .. import workloads as qworkloads
 from ..events import TEXT_CLIP, EventError
 from . import render as R
 from .export import ExportError, backend_dirs, export_run
-from .screens import DevicesScreen, FlipsScreen, OutcomesScreen
+from .screens import (DetailScreen, DevicesScreen, DiffScreen, FlipsScreen, OutcomesScreen,
+                      generation_items, generations_of, load_outputs)
 from .sources import ReplaySource
 from .state import RunState, preset_name
 
@@ -36,20 +38,32 @@ EXIT_USAGE = 2
 
 CSS = """
 Screen { background: $background; }
-#header { height: auto; padding: 0 1; background: $panel; }
-#activity { height: 1; padding: 0 1; }
-#grid { height: auto; max-height: 70%; min-height: 3; }
-TokenStrip { height: 1fr; min-height: 4; padding: 0 1; border-top: solid $panel-lighten-2; }
-TokenStrip:focus { border-top: solid $accent; background: $boost; }
-#verdict { height: 1; padding: 0 1; background: $panel; }
-.title { height: auto; padding: 0 1; background: $panel; }
-.summary { height: auto; padding: 0 1; }
-.hint { height: 1; padding: 0 1; color: $text-muted; }
+#header { height: auto; max-height: 5; padding: 1 2 0 2; background: $panel; }
+#activity { height: 2; padding: 0 2 1 2; background: $panel; }
+DataTable { margin: 1 2; }
+DataTable > .datatable--header { background: $boost; color: $text-muted; text-style: bold; }
+DataTable:focus > .datatable--cursor { background: $primary-darken-2; color: $text; }
+#grid { height: auto; max-height: 56%; min-height: 3; }
+#grid.roomy { max-height: 60%; }
+#grid.dense { max-height: 42%; }
+#header.complete { padding: 1 2; }
+#inspect { height: 1fr; border-top: solid $panel-lighten-2; }
+#inspect:focus-within { border-top: solid $accent; }
+TokenStrip { height: auto; padding: 1 2; }
+#verdict { height: auto; max-height: 4; padding: 1 2; background: $panel; }
+#judge-flag { height: auto; max-height: 4; padding: 0 2 1 2; background: $panel; border-top: solid $panel-lighten-2; }
+.title { height: auto; padding: 1 2; background: $panel; }
+.summary { height: auto; padding: 1 2 0 2; }
+.hint { height: auto; padding: 0 2 1 2; color: $text-muted; }
 .body { height: auto; padding: 1 2; }
-#detail-scroll { height: 1fr; }
-#flips, #cases { height: 1fr; }
-#devq { height: auto; max-height: 14; }
-#devpos { height: 1fr; }
+#detail-scroll, #flips, #cases, #devpos { height: 1fr; }
+#devq { height: auto; max-height: 32%; }
+#devpos { margin-top: 0; }
+.short #header, .short #header.complete, .short #verdict { padding: 0 1; max-height: 3; }
+.short #activity { height: 1; padding: 0 1; }
+.short #grid.dense { max-height: 38%; margin: 1 1 0 1; }
+.short TokenStrip { padding: 0 1; }
+.short #judge-flag { padding: 0 1; max-height: 3; }
 """
 
 
@@ -61,7 +75,12 @@ class TokenStrip(Static):
     """Selected row: summary, gate result and its reference continuation coloured by flip class."""
     can_focus = True
     BINDINGS = [Binding('left', 'step(-1)', 'Prev prompt'), Binding('right', 'step(1)', 'Next prompt'),
-                Binding('enter', 'app.flips', 'Flips', show=False)]
+                Binding('enter', 'app.flips', 'Flips', show=False),
+                Binding('up', 'scroll(-1)', 'Up', show=False),
+                Binding('down', 'scroll(1)', 'Down', show=False)]
+
+    def action_scroll(self, delta):
+        self.parent.scroll_relative(y=delta, animate=False)
 
     def action_step(self, delta: int) -> None:
         self.app.step_prompt(delta)
@@ -74,17 +93,24 @@ class QuantCheckApp(App):
     BINDINGS = [
         Binding('f', 'flips', 'Flips'),
         Binding('o', 'outcomes', 'Outcomes'),
+        Binding('c', 'compare', 'Compare'),
         Binding('d', 'devices', 'Devices'),
         Binding('e', 'export', 'Export'),
         Binding('r', 'replay', 'Replay'),
-        Binding('tab', 'focus_next', 'Panel'),
+        Binding('i', 'info', 'Info'),
+        Binding('p', 'prompts', 'Prompts', show=False),
+        Binding('n', 'setup', 'New'),
+        Binding('tab', 'focus_next', 'Panel', show=False),
         Binding('q', 'quit_app', 'Quit'),
     ]
 
-    def __init__(self, source, opts):
+    def __init__(self, source=None, opts=None):
         super().__init__()
+        self._reset_session(source, opts or {})
+
+    def _reset_session(self, source, opts):
         self.source = source
-        self.live_source = source if source.kind == 'live' else None
+        self.live_source = source if source is not None and source.kind == 'live' else None
         self.opts = opts
         self.state = RunState()
         self.selected = None
@@ -97,6 +123,7 @@ class QuantCheckApp(App):
         self._finished = False
         self._built = -1
         self._wide = None
+        self._overview = False
         self._keys = {}
         self._exit_code = None
         self._exiting = False
@@ -104,24 +131,52 @@ class QuantCheckApp(App):
         self._screen_refreshed = 0.0
         self._workload_cache = {}
         self._outcomes_cache = {}
+        self._outputs_cache = {}
 
     # -------------------------------------------------------------- layout
     def compose(self) -> ComposeResult:
         yield Static(id='header')
         yield Static(id='activity')
-        yield DataTable(id='grid', cursor_type='row')
-        yield TokenStrip(id='strip')
+        yield DataTable(id='grid', cursor_type='row', zebra_stripes=True)
+        with VerticalScroll(id='inspect', can_focus=False):
+            yield TokenStrip(id='strip')
         yield Static(id='verdict')
         yield Footer()
 
     def on_mount(self):
-        self._queue = self.source.start()
-        self._update(set())
-        self.query_one('#grid', DataTable).focus()
         self.set_interval(POLL_SECONDS, self._drain)
+        if self.source is None:
+            self.action_setup()
+        else:
+            self._start()
+
+    def _start(self):
+        self._queue = self.source.start()
+        self._update(set(), force_screen=True)
+        self.query_one('#grid', DataTable).focus()
+
+    def action_setup(self):
+        from .launcher import Launcher
+        if self.exporting or (self.live_source is not None and not self.live_source.done):
+            self.notify('Finish the current run or export before starting a new one.')
+            return
+        while len(self.screen_stack) > 1:
+            self.pop_screen()
+        if not self.is_screen_installed('setup'):
+            self.install_screen(Launcher(), 'setup')
+        self.push_screen('setup', self._from_setup)
+
+    def _from_setup(self, session):
+        if session is None:
+            return
+        if self.source is not None:
+            self.source.stop()
+        self._reset_session(*session)
+        self._start()
 
     def on_resize(self, event):
-        if self._wide is not None and (self.size.width >= WIDE_COLUMNS) != self._wide:
+        self.screen_stack[0].set_class(self.size.height < 30, 'short')
+        if self._wide is not None:
             self._built = -1
             self._update(set())
 
@@ -138,10 +193,10 @@ class QuantCheckApp(App):
 
     def mode_note(self):
         if self.source.kind == 'live':
-            return 'live run · q cancels' if not self._finished else 'live run · r replays it'
+            return 'q cancels' if not self._finished else ''
         origin = self.source.origin
         where = Path(str(origin)).parent.name if isinstance(origin, Path) else str(origin or '')
-        return f"replay of {where}" + (' · r again' if self._finished else '')
+        return f'replay of {where}'
 
     # --------------------------------------------------------------- events
     def _drain(self):
@@ -182,7 +237,8 @@ class QuantCheckApp(App):
         v = self.state.verdict
         if v is not None:
             word = 'PASS' if v['passed'] else ('FAIL' if v['gated'] else 'no gate')
-            self.notify(f"{word} · exit {v['exitCode']}", title='Run finished', timeout=4)
+            if self.source.kind == 'live':
+                self.notify(str(self.opts['runDir']), title=f'{word} · Results saved', timeout=4)
         else:
             self.notify(self.state.error['message'] if self.state.error else (failure or 'no verdict'),
                         title='Run ended without a verdict · exit 2', severity='error', timeout=6)
@@ -199,7 +255,8 @@ class QuantCheckApp(App):
         state = self.state
         wide = self.size.width >= WIDE_COLUMNS
         table = self.query_one('#grid', DataTable)
-        if state.structure != self._built or wide != self._wide:
+        has_judgements = bool(getattr(state, 'has_judgements', False))
+        if (state.structure, state.finished, has_judgements) != self._built or wide != self._wide:
             self._build_grid(table, wide)
             dirty = set(state.order)
         else:
@@ -214,10 +271,15 @@ class QuantCheckApp(App):
                     if key not in dirty:
                         table.update_cell(_rk(key), 'gate', R.row_badge(state.rows[key], state),
                                           update_width=True)
-        self.query_one('#header', Static).update(R.header(state, self.mode_label()))
-        self.query_one('#activity', Static).update(R.activity(state, self.mode_note(), self._finished))
+        header = self.query_one('#header', Static)
+        header.set_class(self._finished, 'complete')
+        header.update(R.header(state, self.mode_label()))
+        activity = self.query_one('#activity', Static)
+        activity.display = not self._finished
+        if not self._finished:
+            activity.update(R.activity(state, self.mode_note(), False))
         self.query_one('#verdict', Static).update(
-            R.verdict_bar(state, self._finished, self.stream_failure))
+            R.verdict_bar(state, self._finished, self.stream_failure, compact=True))
         if self.selected is None or self.selected in dirty or force_screen:
             self._render_strip()
         now = time.monotonic()
@@ -231,14 +293,22 @@ class QuantCheckApp(App):
         state = self.state
         cols = R.grid_columns(state, wide)
         table.clear(columns=True)
+        roomy = self.size.height >= max(32, len(state.order) * 2 + 19)
+        table.set_class(roomy, 'roomy')
+        table.set_class(not roomy, 'dense')
+        roomy_width = 110 + 16 * len(state.presets) if wide else 96
+        if state.finished:
+            roomy_width -= 16
+        table.cell_padding = 2 if self.size.width >= roomy_width else 1
         for key, label in cols:
             table.add_column(label, key=key)
         self._keys = {}
         for key in state.order:
             cells = R.row_cells(state.rows[key], state, wide)
-            table.add_row(*[cells[c] for c, _ in cols], key=_rk(key))
+            table.add_row(*[cells[c] for c, _ in cols], key=_rk(key), height=2 if roomy else 1)
             self._keys[_rk(key)] = key
-        self._built, self._wide = state.structure, wide
+        self._built = (state.structure, state.finished, bool(getattr(state, 'has_judgements', False)))
+        self._wide = wide
         if self.selected not in state.rows:
             self.selected = state.order[0] if state.order else None
             self.strip_prompt = None
@@ -262,10 +332,12 @@ class QuantCheckApp(App):
             strip.update(Text('token strip · waiting for the first scored positions', style=R.MUTED))
             return
         row = self.state.rows[key]
-        parts = [R.row_summary(row, self.state)]
+        label = Text(f'{row.quant}   {row.backend.upper()}', style='bold')
         gate = R.gate_line(row)
         if gate is not None:
-            parts.append(gate)
+            label.append('    ')
+            label.append_text(gate)
+        parts = [label, Text('')]
         if prompt is None:
             parts.append(R.strip_title(row, None, 0, 0, []))
         else:
@@ -273,19 +345,41 @@ class QuantCheckApp(App):
             positions = self.state.positions_of(key, prompt)
             parts.append(R.strip_title(row, self.state.labels.get(prompt, f'p{prompt}'),
                                        prompts.index(prompt), len(prompts), positions))
+            gen = next((g for g in generations_of(self.state, key) if g.get('prompt') == prompt), None)
+            if gen is not None:
+                line = R.prompt_line(gen.get('promptText') or '')
+                if line is not None:
+                    parts.append(line)
             parts.append(R.token_strip(positions))
+            parts.append(Text(''))
             if len(prompts) > 1:
-                parts.append(Text(''))
+                hint = 'Hide list' if self._overview else 'All prompts'
+                parts.append(Text(f'p  {hint}     Tab  Focus tokens     ← →  Change prompt     c  Compare outputs',
+                                  style=R.MUTED))
+            else:
+                parts.append(Text('c  Compare outputs', style=R.MUTED))
+            if len(prompts) > 1 and self._overview:
                 parts.append(R.prompt_overview(
                     [(self.state.labels.get(p, f'p{p}'), self.state.positions_of(key, p), p == prompt)
                      for p in prompts]))
         strip.update(Group(*parts))
+
+    def action_prompts(self):
+        self._overview = not self._overview
+        self._render_strip()
+        self.query_one('#strip').focus()
+        scroll = self.query_one('#inspect')
+        if self._overview:
+            self.call_after_refresh(scroll.scroll_to, y=5, animate=False)
+        else:
+            scroll.scroll_home(animate=False)
 
     def step_prompt(self, delta):
         key, prompt = self.strip_view()
         if prompt is None:
             return
         prompts = self.state.prompts_of(key)
+        self.query_one('#inspect').scroll_home(animate=False)
         self.strip_prompt = prompts[(prompts.index(prompt) + delta) % len(prompts)]
         self._render_strip()
 
@@ -295,6 +389,7 @@ class QuantCheckApp(App):
         key = self._keys.get(event.row_key.value)
         if key is not None and key != self.selected:
             self.selected = key
+            self.query_one('#inspect').scroll_home(animate=False)
             self.strip_prompt = None
             self._render_strip()
 
@@ -310,6 +405,15 @@ class QuantCheckApp(App):
     def backend_dir(self, backend):
         backends = (self.state.start or {}).get('backends') or [backend]
         return dict(backend_dirs(self.opts['runDir'], backends)).get(backend)
+
+    def outputs_doc(self, backend):
+        """Parsed outputs.json of a backend dir (None on old runs)."""
+        bdir = self.backend_dir(backend)
+        if not bdir:
+            return None
+        if bdir not in self._outputs_cache:
+            self._outputs_cache[bdir] = load_outputs(bdir)
+        return self._outputs_cache[bdir]
 
     def case_info(self, case):
         """(check spec, {'ref', 'quant'} reasons, note, recomputed sides) of an outcome
@@ -382,6 +486,27 @@ class QuantCheckApp(App):
         self.push_screen(screen)
 
     # -------------------------------------------------------------- actions
+    def action_compare(self):
+        key, prompt = self.strip_view()
+        if key is None or key not in self.state.rows:
+            self.notify('Select a row to compare its outputs.', severity='warning')
+            return
+        items = generation_items(self, key)
+        index = 0
+        if prompt is not None:
+            index = next((i for i, it in enumerate(items) if it.get('prompt') == prompt), 0)
+        self.push_screen(DiffScreen(items, index))
+
+    def action_info(self):
+        if self.state.start is None:
+            return
+        parts = [R.header(self.state, self.mode_label(), details=True), Text(''),
+                 Text(f"Results   {self.opts['runDir']}"), Text('')]
+        if self.selected is not None:
+            parts.extend([R.row_summary(self.state.rows[self.selected], self.state), Text('')])
+        parts.append(R.verdict_bar(self.state, self._finished, self.stream_failure))
+        self._open(DetailScreen(Group(*parts), 'Run details'))
+
     def action_flips(self):
         if self.selected is None:
             self.notify('no rows yet', severity='warning')
@@ -396,7 +521,7 @@ class QuantCheckApp(App):
 
     def action_devices(self):
         if len(self.state.backends) < 2:
-            self.notify('single-backend run: start it with --backends cuda,cpu to compare devices',
+            self.notify('Choose Compare CPU and CUDA under Run to compare devices.',
                         severity='warning')
             return
         self._open(DevicesScreen())
@@ -468,6 +593,8 @@ class QuantCheckApp(App):
         self.notify(f"replaying {self.mode_label().split(' ', 1)[1]}", title='Replay')
 
     def _compute_exit_code(self):
+        if self.source is None:
+            return 0
         if self.state.verdict is not None:
             return self.state.verdict['exitCode']
         if self.state.error is not None or self.stream_failure:
@@ -481,7 +608,8 @@ class QuantCheckApp(App):
             return
         self._exiting = True
         self._exit_code = self._compute_exit_code()
-        self.source.stop()
+        if self.source is not None:
+            self.source.stop()
         if self.live_source is not None:
             self.live_source.stop()
         self.exit(return_code=self._exit_code)

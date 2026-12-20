@@ -13,6 +13,10 @@ from config.py and returns the report dict:
   noiseFloor   'not measured' until a quantcheck-noise/1 floor is given; when
                given, per quant it adds flipsAboveFloor, confidentFlipRateAboveFloor
                and kldMeanAboveFloor, and those above-floor values are gated
+    judgement    per quant: the reference judgement of the quant's own answers
+               (fidelity.json quants[name].judgement) as judgement and
+               implausibleRate; max_implausible_rate (when set) fails a quant
+               above it with metric 'implausible_rate'
 
 render_html() writes the whole report as one HTML file with inline CSS and an
 inline SVG fidelity curve: no scripts, no external assets.
@@ -23,6 +27,7 @@ import time
 from pathlib import Path
 
 from . import config as qconfig
+from . import judge as qjudge
 from . import metrics
 from . import noise as qnoise
 
@@ -49,6 +54,14 @@ def _fmt_float(v, digits=6):
     if isinstance(v, float) and not math.isfinite(v):
         return 'inf' if v > 0 else 'nan'
     return f'{v:.{digits}f}'
+
+
+def _implausible_cell(judgement):
+    """'implausible/tokens (rate)' for the fidelity table, or 'n/a' without a judgement."""
+    if not isinstance(judgement, dict) or not judgement.get('tokens'):
+        return 'n/a'
+    return (f"{judgement['implausible']}/{judgement['tokens']} "
+            f"({judgement['implausibleRate'] * 100:.2f}%)")
 
 
 def _fmt_bytes(n):
@@ -83,6 +96,7 @@ def summarize_fidelity(fidelity):
         bytes_, sha, engine = None, None, None
         flip_margins = []
         chat_template = None
+        judgements = []
         for v in variants:
             q = v['quants'].get(name)
             if q is None:
@@ -105,11 +119,14 @@ def summarize_fidelity(fidelity):
                 else:
                     chat_template['matches'] = (bool(chat_template.get('matches'))
                                                 and bool(tmpl.get('matches')))
+            if isinstance(q.get('judgement'), dict):
+                judgements.append(q['judgement'])
             k = int(m['k'])
             quant = q.get('quant') or {}
             bytes_ = quant.get('bytes', bytes_)
             sha = quant.get('sha256', sha)
             engine = q.get('engine', engine)
+        judgement = qjudge.aggregate(judgements)
         per_quant.append({
             'quant': name,
             'bytes': bytes_,
@@ -126,6 +143,8 @@ def summarize_fidelity(fidelity):
             'flipsTotal': conf + near,
             'flipMargins': flip_margins,
             'chatTemplate': chat_template,
+            'judgement': judgement,
+            'implausibleRate': judgement['implausibleRate'] if judgement else None,
             'engine': engine,
         })
     return per_quant
@@ -251,6 +270,14 @@ def build_report(fidelity, outcomes, thresholds, *, receipt_ref=None, created=No
                        'threshold': max_flip}
             q['failures'].append(failure)
             failures.append(failure)
+        max_impl = thresholds.get('maxImplausibleRate')
+        if max_impl is not None:
+            impl_rate = q.get('implausibleRate')
+            if impl_rate is None or impl_rate > max_impl:
+                failure = {'quant': q['quant'], 'metric': 'implausible_rate', 'value': impl_rate,
+                           'threshold': max_impl}
+                q['failures'].append(failure)
+                failures.append(failure)
         if thresholds.get('requireTemplateMatch') and isinstance(q.get('chatTemplate'), dict) \
                 and not q['chatTemplate'].get('matches', True):
             failure = {'quant': q['quant'], 'metric': 'chat_template_mismatch',
@@ -456,7 +483,7 @@ def fidelity_svg(per_quant, thresholds):
     width, height = 900, 250
     parts = [f'<svg viewBox="0 0 {width} {height}" width="100%" height="{height}" '
              f'role="img" aria-label="fidelity per quant" xmlns="http://www.w3.org/2000/svg">']
-    parts.append(_svg_panel('KLD vs BF16 reference (mean, log scale)', labels, klds,
+    parts.append(_svg_panel('KLD vs reference (mean, log scale)', labels, klds,
                             fmt=lambda v: f'{v:.4f}', threshold=thresholds.get('maxKld'),
                             log=True, x=0, y=0, width=450, height=height))
     parts.append(_svg_panel('Confident flip rate (flips / positions)', labels, flips,
@@ -476,8 +503,18 @@ def _threshold_rows(thresholds):
                  'none' if reg['default'] is None else str(reg['default'])))
     for name, val in sorted(reg['presets'].items()):
         rows.append((f'max outcome regressions · {name}', str(val)))
+    rows.append(('max implausible token rate', _fmt_float(thresholds.get('maxImplausibleRate'))))
+    rows.append(('judge unusual ratio', _fmt_float(thresholds.get('judgeUnusualRatio'), 4)))
+    rows.append(('judge implausible ratio', _fmt_float(thresholds.get('judgeImplausibleRatio'), 4)))
     rows.append(('margin threshold (nats)', _fmt_float(thresholds.get('marginThreshold'), 4)))
     return ''.join(f'<tr><th>{_esc(k)}</th><td class="num">{_esc(v)}</td></tr>' for k, v in rows)
+
+
+def _runtime_text(info):
+    flags = info.get('buildFlags') or {}
+    if flags.get('runtime'):
+        return f"{_esc(flags['runtime'])} <code>{_esc(flags.get('version'))}</code>"
+    return f"llama.cpp <code>{_esc(info.get('llamaCommit'))}</code>"
 
 
 def render_html(report, receipt=None):
@@ -507,7 +544,7 @@ def render_html(report, receipt=None):
                 + ('<th>above floor</th>' if measured else '')
                 + '<th>near-tie flips</th><th>confident flip rate</th>'
                 + ('<th>above floor</th>' if measured else '')
-                + '<th>thresholds</th></tr>')
+                + '<th>implausible tokens</th><th>thresholds</th></tr>')
     fid_rows = ''.join(
         f"<tr><td>{_esc(q['quant'])}</td><td class='num'>{_esc(_fmt_bytes(q['bytes']))}</td>"
         f"<td class='num'>{_esc(_fmt_float(q['kldMean']))}</td>"
@@ -519,6 +556,7 @@ def render_html(report, receipt=None):
         f"<td class='num'>{_esc(_fmt_float(q['confidentFlipRate'], 5))}</td>"
         + (f"<td class='num'>{_esc(_fmt_float(q.get('confidentFlipRateAboveFloor'), 5))}</td>"
            if measured else '')
+        + f"<td class='num'>{_esc(_implausible_cell(q.get('judgement')))}</td>"
         + f"<td class='{'good' if q['passed'] else 'bad'}'>{'pass' if q['passed'] else 'fail'}</td></tr>"
         for q in report['fidelity']['perQuant'])
 
@@ -578,7 +616,7 @@ def render_html(report, receipt=None):
 <table><tr><th>workload</th><th>kind</th><th>path</th><th>hash</th></tr>{work}</table>
 <table><tr><th>binary</th><th>sha256</th></tr>{bins}</table>
 <p class="meta">CUDA {_esc(env.get('cudaVersion'))} · Python {_esc(env.get('python'))} ·
-{_esc(env.get('os'))} · llama.cpp <code>{_esc(receipt.get('engine', {}).get('llamaCommit'))}</code></p>
+{_esc(env.get('os'))} · {_runtime_text(receipt.get('engine', {}))}</p>
 {cmds}"""
 
     run = report.get('run', {})
@@ -618,7 +656,7 @@ def render_html(report, receipt=None):
 revision <code>{_esc(report.get('revision'))}</code> · {_esc(report.get('createdUtc'))}</p>
 <p class="meta">backend {_esc(run.get('backend'))} · threads {_esc(run.get('threads'))} ·
 n_gpu_layers {_esc(run.get('n_gpu_layers'))} · GPU {_esc(run.get('gpu'))} ·
-driver {_esc(run.get('driver'))} · llama.cpp <code>{_esc(run.get('llamaCommit'))}</code></p>
+driver {_esc(run.get('driver'))} · {_runtime_text(run)}</p>
 <div class="verdict {verdict_cls}">{verdict_text} — {detail}{failures}</div>
 <h2>Thresholds</h2>
 <table><tr><th>threshold</th><th>value</th></tr>{_threshold_rows(report['thresholds'])}</table>

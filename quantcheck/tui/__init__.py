@@ -1,10 +1,9 @@
 """`python -m quantcheck tui`: the interactive Textual front end of quant check.
 
-Live mode takes the `run` arguments and runs the check in a worker thread; the
-grid fills in from its events. `--replay DIR|events.jsonl` plays a recorded run
-without a GPU. Textual is optional: it is imported only here, when the
-subcommand starts (app.py); without it `tui` exits 2 and every other command
-keeps working. state.py and sources.py need neither Textual nor Rich.
+With no arguments the setup screen prepares a benchmark or replay. Live mode
+runs the check in a worker thread; the grid fills in from its events.
+`--replay DIR|events.jsonl` plays a recorded run without a GPU. Textual is
+optional: only this subcommand imports it, never the rest of the CLI.
 """
 import math
 import sys
@@ -126,11 +125,10 @@ def _replay_options(args, argv):
     }
 
 
-def build_app(args, argv, *, exit_hold=None):
-    """Validate the arguments and build (source, app). Raises CliError (exit 2)."""
+def build_session(args, argv, *, exit_hold=None):
+    """Shared preflight for flagged commands and the in-app setup screen."""
     exit_hold = EXIT_HOLD if exit_hold is None else exit_hold
     from .. import cli
-    from .app import QuantCheckApp
     from .sources import LiveSource, ReplaySource
     if args.replay:
         evs, opts = _replay_options(args, argv)
@@ -146,6 +144,14 @@ def build_app(args, argv, *, exit_hold=None):
     opts['exportDir'] = Path(args.export_dir) if args.export_dir else Path(opts['runDir']) / 'export'
     opts['exitOnDone'] = bool(args.exit_on_done)
     opts['exitHold'] = exit_hold
+    return source, opts
+
+
+def build_app(args, argv, *, exit_hold=None):
+    from .app import QuantCheckApp
+    if argv == ['tui']:
+        return None, QuantCheckApp()
+    source, opts = build_session(args, argv, exit_hold=exit_hold)
     return source, QuantCheckApp(source, opts)
 
 
@@ -160,11 +166,14 @@ def cmd_tui(args, argv):
     if not args.headless and not _has_tty():
         raise CliError('the TUI needs an interactive terminal (stdin/stdout is not a TTY); for scripts '
                        'and CI use: python -m quantcheck run ... (same arguments, same exit code)')
-    source, app = build_app(args, argv, exit_hold=0 if args.headless else None)
+    _, app = build_app(args, argv, exit_hold=0 if args.headless else None)
     try:
         _run_app(app, headless=args.headless)
     finally:
-        source.stop(wait=True)
+        if app.source is not None:
+            app.source.stop(wait=True)
+        if app.live_source is not None and app.live_source is not app.source:
+            app.live_source.stop(wait=True)
     if args.headless:
         print(verdict_line(app))
     return app.final_exit_code()

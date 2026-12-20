@@ -48,6 +48,7 @@ FAULTS = {
     'ref_fields_in_gen',  # gen pos line carries ref_logprob
     'missing_ref_fields', # force pos line without ref_logprob/ref_rank
     'wrong_ref_token',    # force output token differs from the reference token
+    'short_ref_pos',      # drop the last force pos line of prompt 0
     'wrong_prompt_ids',   # prompt ids shifted by one
     'wrong_pos_order',    # pos lines out of order
     'stale_header',       # omit no_bos/stop_eog from the JSON header
@@ -340,7 +341,7 @@ def render(argv, env):
                 pos_line['ref_logprob'] = st['ref_logprob']
                 pos_line['ref_rank'] = st['ref_rank']
             first = False
-            if pi == 0 and s == steps - 1 and 'short_pos' in faults:
+            if pi == 0 and s == steps - 1 and ('short_pos' in faults or 'short_ref_pos' in faults):
                 continue
             lines.append(_dumps(pos_line))
             total += 1

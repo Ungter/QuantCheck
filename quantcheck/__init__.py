@@ -11,8 +11,14 @@ A run streams live events (events.py) that replay.py plays back without a GPU.
 Everything is fail-closed: bad input or a tampered manifest raises instead of
 returning a number.
 """
-from . import (checks, config, detok, engine, events, gguf_meta, metrics, outcomes, receipt,  # noqa: F401
-               refpack, replay, report, scorer, template, workloads)
+from importlib import import_module
 
 __all__ = ['checks', 'config', 'detok', 'engine', 'events', 'gguf_meta', 'metrics', 'outcomes',
            'receipt', 'refpack', 'replay', 'report', 'scorer', 'template', 'workloads']
+
+
+def __getattr__(name):
+    # The first-run terminal prompt must work before NumPy and Jinja are installed.
+    if name in __all__:
+        return import_module(f'.{name}', __name__)
+    raise AttributeError(name)

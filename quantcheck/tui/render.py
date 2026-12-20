@@ -22,11 +22,16 @@ MUTED = '#8b949e'
 TRACK = '#30363d'
 INK = '#0d1117'
 
-AGREE_STYLE = GREEN
+AGREE_STYLE = '#c6d1df'
 NEAR_STYLE = f'bold {INK} on {AMBER}'
 CONFIDENT_STYLE = 'bold #ffffff on #da3633'
 FLIP_STYLE = {None: AGREE_STYLE, 'near_tie': NEAR_STYLE, 'confident': CONFIDENT_STYLE}
 FLIP_COLOR = {'near_tie': AMBER, 'confident': RED}
+# reference judgement of the quant's own answer: calm text, amber warning, red error
+JUDGE_STYLE = {'ok': None, 'unusual': f'{AMBER} underline on #3a2f14',
+               'implausible': CONFIDENT_STYLE}
+JUDGE_COLOR = {'ok': GREEN, 'unusual': AMBER, 'implausible': RED}
+JUDGE_LABEL = {'ok': 'ok', 'unusual': 'unusual', 'implausible': 'implausible'}
 CLASS_STYLE = {'regression': f'bold {RED}', 'improvement': GREEN, 'unchanged_fail': MUTED,
                'unchanged_pass': MUTED}
 CLASS_LABEL = {'regression': 'regression', 'improvement': 'improvement',
@@ -37,7 +42,8 @@ PROGRESS_WIDTH = 8
 METRIC_LABEL = {'kld': 'KLD', 'kld_above_floor': 'KLD above floor',
                 'confident_flip_rate': 'confident flip rate',
                 'confident_flip_rate_above_floor': 'confident flip rate above floor',
-                'outcome_regressions': 'regressions', 'chat_template_mismatch': 'chat template'}
+                'outcome_regressions': 'regressions', 'chat_template_mismatch': 'chat template',
+                'implausible_rate': 'implausible tokens'}
 
 
 # ------------------------------------------------------------------ numbers
@@ -156,9 +162,9 @@ def row_badge(row, state):
     if state.error is not None and row.passed is None:
         return badge('error')
     if row.passed is True:
-        return badge('pass')
+        return Text('PASS', style=f'bold {GREEN}')
     if row.passed is False:
-        return badge('fail')
+        return Text('FAIL', style=f'bold {RED}')
     if state.verdict is not None:
         return badge('nogate')
     return badge('queued' if row.stage == 'queued' else 'running')
@@ -177,7 +183,7 @@ def regress_cell(row, preset, limit):
     elif n:
         style = AMBER
     else:
-        style = GREEN
+        style = MUTED
     return Text(str(n), style=style)
 
 
@@ -185,24 +191,51 @@ def regress_cell(row, preset, limit):
 def grid_columns(state, wide=False):
     """[(key, label)] of the live grid. Narrow (< 130 columns) puts the per-preset
     regressions into one column (presets separated by ·), wide gives each its own."""
-    cols = [('quant', 'Quant'), ('dev', 'Dev'), ('progress', 'Progress'), ('top1', 'Top-1'),
-            ('kld', 'KLD (log scale, │ = max)' if wide else 'KLD (log)'), ('near', 'Near'),
-            ('conf', 'Conf')]
+    cols = [('quant', 'Quant'), ('dev', 'Device')]
+    if not state.finished:
+        cols.append(('progress', 'Progress' if wide else 'Done'))
+    cols += [('top1', 'Top-1'), ('kld', 'KLD (log)' if wide else 'KLD'),
+             ('near', 'Near tie' if wide else 'Near'), ('conf', 'Confident' if wide else 'Conf')]
+    if getattr(state, 'has_judgements', False):
+        cols.append(('judge', 'Implausible' if wide else 'Impl.'))
     if wide:
         cols += [(f'p:{p}', short_preset(p, 14)) for p in state.presets]
     elif state.presets:
-        cols.append(('regr', '·'.join(initial(p) for p in state.presets)))
+        cols.append(('regr', 'Regr.'))
     cols.append(('gate', 'Gate'))
     return cols
 
 
+def implausible_limit(state):
+    thr = state.thresholds or {}
+    return thr.get('maxImplausibleRate', thr.get('max_implausible_rate'))
+
+
+def judge_cell(row, state):
+    """Grid cell: percent of the quant's own answer tokens the reference finds
+    implausible (amber when any, red above the configured limit)."""
+    fn = getattr(state, 'judgement_summary', None)
+    summary = None
+    if fn is not None:
+        try:
+            summary = fn((row.quant, row.backend))
+        except Exception:
+            summary = None
+    rate = summary.get('implausibleRate') if isinstance(summary, dict) else None
+    if not isinstance(rate, (int, float)) or isinstance(rate, bool):
+        return Text('—', style=MUTED)
+    limit = implausible_limit(state)
+    if limit is not None and rate > limit:
+        style = f'bold {RED}'
+    elif rate > 0:
+        style = AMBER
+    else:
+        style = MUTED
+    return Text(f'{rate * 100:5.1f}%', style=style)
+
+
 def short_preset(name, limit=10):
     return name if len(name) <= limit else name[:limit - 1] + '…'
-
-
-def initial(name):
-    """Short preset label: the part before the first '-' ('qa-exact' -> 'qa')."""
-    return name.split('-')[0][:6] or name[:6]
 
 
 def row_cells(row, state, wide=False):
@@ -226,6 +259,11 @@ def row_cells(row, state, wide=False):
         'conf': Text(str(conf), style=f'bold {conf_color}' if conf else MUTED),
         'gate': row_badge(row, state),
     }
+    if getattr(state, 'has_judgements', False):
+        cells['judge'] = judge_cell(row, state)
+    if not wide:
+        cells['progress'] = Text(f'{done / total:.0%}' if total else '—', style=MUTED)
+        cells['kld'] = Text('—' if pending else fmt_kld(row.mean_kld))
     regs = [regress_cell(row, p, state.preset_limit(p)) for p in state.presets]
     if wide:
         for p, cell in zip(state.presets, regs):
@@ -244,7 +282,7 @@ def failure_text(f):
     name = METRIC_LABEL.get(f.get('metric'), f.get('metric'))
     preset = f' [{f["preset"]}]' if f.get('preset') else ''
     value, thr = f.get('value'), f.get('threshold')
-    if f.get('metric', '').startswith('confident_flip_rate'):
+    if f.get('metric', '').startswith(('confident_flip_rate', 'implausible_rate')):
         value, thr = fmt_pct(value, 2), fmt_pct(thr, 2)
     elif f.get('metric', '').startswith('kld'):
         value, thr = fmt_kld(value), fmt_num(thr)
@@ -253,7 +291,7 @@ def failure_text(f):
 
 
 # ------------------------------------------------------------- header etc.
-def header(state, mode):
+def header(state, mode, *, details=False):
     start = state.start
     t = Text()
     t.append(' QUANT CHECK ', style=f'bold {INK} on {BLUE}')
@@ -264,8 +302,10 @@ def header(state, mode):
     prov = state.provenance
     t.append(state.model_name(), style='bold')
     ref_bytes = state.model_bytes(start['reference'])
-    t.append(f"  reference {start['reference']} ({fmt_bytes(ref_bytes)})", style=MUTED)
-    t.append(f"  ·  {len(start['quants'])} quants", style=MUTED)
+    if details:
+        t.append(f"  reference {start['reference']} ({fmt_bytes(ref_bytes)})", style=MUTED)
+    n = len(start['quants'])
+    t.append(f"   {n} quant{'s' if n != 1 else ''}", style=MUTED)
     t.append('   ')
     t.append(mode, style=f'bold {AMBER}' if mode.startswith('REPLAY') else f'bold {GREEN}')
     t.append('\n')
@@ -274,17 +314,21 @@ def header(state, mode):
     for b in start['backends']:
         if b == 'cuda':
             name = gpu.get('name') or 'GPU unknown'
-            devs.append(f"cuda {name}" + (f" (driver {gpu['driver']})" if gpu.get('driver') else ''))
+            devs.append(f"CUDA {name}" + (f" (driver {gpu['driver']})" if details and gpu.get('driver') else ''))
         else:
-            devs.append(f"cpu {prov.get('threads', '?')} threads")
-    t.append('devices ', style=MUTED)
+            devs.append(f"CPU {prov.get('threads', '?')} threads")
     t.append(' · '.join(devs))
     commit = prov.get('llamaCommit')
-    t.append('   llama.cpp ', style=MUTED)
-    t.append(commit[:8] if commit else 'unknown')
-    t.append('\n')
-    t.append('gate ', style=MUTED)
-    t.append_text(thresholds_text(state))
+    if prov.get('runtimes'):
+        t.append('   ' + ' / '.join(prov['runtimes']), style=MUTED)
+    else:
+        t.append('   llama.cpp ', style=MUTED)
+        t.append(commit[:8] if commit else 'unknown')
+    if details:
+        t.append('\n\nThresholds   ', style=MUTED)
+        t.append_text(thresholds_text(state))
+    elif state.thresholds.get('maxKld') is not None:
+        t.append(f"   KLD ≤ {fmt_num(state.thresholds['maxKld'])}", style=MUTED)
     return t
 
 
@@ -303,10 +347,12 @@ def thresholds_text(state):
                           if (not state.presets or k in state.presets) and v != reg.get('default'))
         base = f"regressions ≤ {reg['default']}" if reg.get('default') is not None else 'regressions'
         parts.append(base + (f' ({extra})' if extra else ''))
+    if implausible_limit(state) is not None:
+        parts.append(f"implausible tokens ≤ {fmt_pct(implausible_limit(state), 2)}")
     if thr.get('requireTemplateMatch'):
         parts.append('template match')
     if not parts:
-        return Text('none (no --config / --max-*): nothing is gated', style=MUTED)
+        return Text('none configured', style=MUTED)
     margin = thr.get('marginThreshold')
     t = Text(' · '.join(parts))
     if margin is not None:
@@ -332,7 +378,8 @@ def activity(state, mode_note, finished):
     if ev is None:
         t.append('starting…', style=MUTED)
     else:
-        verb = {'refpack': 'reference pack', 'score': 'scoring', 'outcomes': 'generating'}[ev['stage']]
+        verb = {'refpack': 'reference pack', 'score': 'scoring', 'generation': 'generating outputs',
+                'outcomes': 'generating', 'judge': 'judging'}.get(ev['stage'], ev['stage'])
         t.append(verb, style='bold')
         who = ev['quant'] or ''
         if ev['preset']:
@@ -344,7 +391,8 @@ def activity(state, mode_note, finished):
             if ev['stage'] == 'score' and row is not None and ev['status'] != 'done':
                 done = row.positions                    # positions stream between stage events
             t.append(f"  {done}/{ev['total']}", style=MUTED)
-            unit = {'score': 'positions', 'refpack': 'prompt passes', 'outcomes': 'cases'}[ev['stage']]
+            unit = {'score': 'positions', 'refpack': 'prompt passes', 'generation': 'prompts',
+                    'outcomes': 'cases', 'judge': 'answers'}.get(ev['stage'], '')
             t.append(f' {unit}', style=MUTED)
     t.append(f'   t {state.t:.1f} s', style=MUTED)
     if mode_note:
@@ -352,7 +400,7 @@ def activity(state, mode_note, finished):
     return t
 
 
-def verdict_bar(state, finished, failure=None):
+def verdict_bar(state, finished, failure=None, *, compact=False):
     t = Text()
     v = state.verdict
     if state.error is not None or (finished and v is None):
@@ -363,7 +411,7 @@ def verdict_bar(state, finished, failure=None):
         return t
     if v is None:
         t.append(' RUNNING ', style=f'bold {INK} on {BLUE}')
-        t.append('  verdict and exit code when the run ends', style=MUTED)
+        t.append('  Waiting for results', style=MUTED)
         return t
     if not v['gated']:
         t.append(' NO GATE ', style=f'bold {INK} on {MUTED}')
@@ -376,11 +424,12 @@ def verdict_bar(state, finished, failure=None):
         t.append(f' ({fmt_bytes(state.smallest_bytes())})', style=MUTED)
         passing = [q for q, r in v['quants'].items() if r['passed']]
         where = ' on every backend' if v['backends'] else ''
-        t.append(f"  ·  passing{where} {', '.join(passing)}", style=MUTED)
+        if not compact:
+            t.append(f"  ·  passing{where} {', '.join(passing)}", style=MUTED)
     else:
         t.append(' FAIL ', style='bold #ffffff on #da3633')
         t.append('  no quant meets every threshold', style=RED)
-    if v['backends']:
+    if v['backends'] and not compact:
         # each backend's own verdict and smallest passing quant: why the combined pick can differ
         per = ', '.join(f"{b} {'PASS' if x['passed'] else ('FAIL' if x['passed'] is False else '—')}"
                         + (f" ({x['smallestQuant']})" if x.get('smallestQuant') else '')
@@ -430,7 +479,7 @@ def strip_title(row, label, index, count, positions):
         return t
     t.append('prompt ', style=MUTED)
     t.append(label, style='bold')
-    t.append(f' ({index + 1}/{count}, ←/→) · {len(positions)} tokens   ', style=MUTED)
+    t.append(f'   {index + 1}/{count}    {len(positions)} tokens     ', style=MUTED)
     t.append('agree', style=AGREE_STYLE)
     t.append(' ')
     t.append(' near-tie ', style=NEAR_STYLE)
@@ -610,13 +659,14 @@ def divergence_line(c):
     return div
 
 
-def case_detail(c, check=None, reasons=None, check_note=None, recomputed=()):
-    """Outcome case drill-down. `reasons` {'ref', 'quant'}; a side in `recomputed`
-    gets its source on a line of its own (keeps the reason line short)."""
+def case_facts(c, check=None, reasons=None, check_note=None, recomputed=()):
+    """Outcome case header: class badge, check spec, pass/fail reasons and the
+    divergence line. `reasons` {'ref', 'quant'}; a side in `recomputed` gets its
+    source on a line of its own (keeps the reason line short)."""
     title = Text()
     title.append(f" {CLASS_LABEL[c['class']].upper()} ", style=('bold #ffffff on #da3633'
                                                                if c['class'] == 'regression'
-                                                               else f'bold {INK} on {MUTED}'))
+                                                                else f'bold {INK} on {MUTED}'))
     title.append(f"  {c['quant']} on {c['backend']} · {c['preset']} / {c['id']}", style='bold')
     lines = [title, Text('')]
     spec = Text('check     ', style=MUTED)
@@ -636,6 +686,13 @@ def case_detail(c, check=None, reasons=None, check_note=None, recomputed=()):
         if reason and key in recomputed:
             lines.append(Text(' ' * 16 + '(recomputed from the event text)', style=MUTED))
     lines.append(divergence_line(c))
+    return lines
+
+
+def case_detail(c, check=None, reasons=None, check_note=None, recomputed=()):
+    """Outcome case drill-down (facts, then the reference and quant texts with
+    everything from the first difference highlighted)."""
+    lines = case_facts(c, check, reasons, check_note, recomputed)
     lines.append(Text(''))
     (ref_t, q_t), i = divergence_texts(c['refText'], c['quantText'])
     head = Text('reference text', style=f'bold {GREEN}')
@@ -645,18 +702,143 @@ def case_detail(c, check=None, reasons=None, check_note=None, recomputed=()):
     return Group(*lines)
 
 
+def prompt_line(text):
+    """First line of a prompt text for the token strip, muted (None when empty)."""
+    lines = (text or '').strip().splitlines()
+    first = lines[0].strip() if lines else ''
+    if not first:
+        return None
+    t = Text(no_wrap=True, overflow='ellipsis')
+    t.append('› ', style=MUTED)
+    t.append(first, style=MUTED)
+    return t
+
+
+# -------------------------------------------------------------------- judged
+def judge_summary(summary, truncated=False):
+    """One-line summary of a reference judgement: implausible/unusual counts,
+    tokens, acceptance and reference perplexity of the quant's answer."""
+    s = summary if isinstance(summary, dict) else {}
+    impl, unusual, tokens = s.get('implausible'), s.get('unusual'), s.get('tokens')
+    if impl is None and unusual is None and tokens is None:
+        return Text('no reference judgement recorded', style=MUTED)
+    impl, unusual = int(impl or 0), int(unusual or 0)
+    t = Text()
+    t.append(f'{impl} implausible', style=f'bold {RED}' if impl else MUTED)
+    t.append(' · ', style=MUTED)
+    t.append(f'{unusual} unusual', style=f'bold {AMBER}' if unusual else MUTED)
+    t.append(f' of {int(tokens or 0)} tokens', style=MUTED)
+    acc = s.get('acceptance')
+    if isinstance(acc, (int, float)) and not isinstance(acc, bool):
+        t.append(' · ', style=MUTED)
+        t.append(f'{acc * 100:.0f}% accepted by the reference',
+                 style=GREEN if acc >= 0.9 else AMBER)
+    nll = s.get('refNll')
+    if isinstance(nll, (int, float)) and not isinstance(nll, bool):
+        try:
+            ppl = math.exp(nll)
+        except OverflowError:
+            ppl = float('inf')
+        t.append(' · ', style=MUTED)
+        t.append(f"reference perplexity {'inf' if ppl == float('inf') else format(ppl, '.3g')}",
+                 style=MUTED)
+    if truncated:
+        t.append('  (answer truncated)', style=MUTED)
+    return t
+
+
+def judge_legend():
+    """One-line key for the judged answer colours."""
+    t = Text()
+    t.append('legend  ', style=MUTED)
+    t.append('ok')
+    t.append('   ')
+    t.append(' unusual ', style=JUDGE_STYLE['unusual'])
+    t.append('   ')
+    t.append(' implausible ', style=JUDGE_STYLE['implausible'])
+    t.append('   tokens judged by how plausible the reference finds them, not ground truth',
+             style=MUTED)
+    return t
+
+
+def _prob(logprob):
+    try:
+        return math.exp(float(logprob))
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _fmt_prob(p):
+    if p is None:
+        return '—'
+    if p >= 0.9995:
+        return '100%'
+    if p >= 0.001:
+        return f'{p * 100:.1f}%'
+    return f'{p * 100:.2g}%'
+
+
+def _judge_context(texts, classes, idx, before=8, after=6):
+    if not isinstance(idx, int) or not (0 <= idx < len(texts)):
+        return None
+    lo, hi = max(0, idx - before), min(len(texts), idx + after + 1)
+    t = Text()
+    if lo:
+        t.append('…', style=MUTED)
+    for i in range(lo, hi):
+        text = visible(texts[i]) or ''
+        if i == idx:
+            cls = classes[i] if i < len(classes) else 'ok'
+            t.append(text, style=JUDGE_STYLE.get(cls) or f'bold {AMBER}')
+        else:
+            t.append(text, style=MUTED)
+    if hi < len(texts):
+        t.append('…', style=MUTED)
+    return t
+
+
+def judge_flag_line(flag, pos, total, texts, classes):
+    """Compact detail line of one flagged token: the token and its class, its
+    ratio against the reference's top pick, the reference's top alternatives
+    with probabilities and a few words of context."""
+    idx = flag.get('index') if isinstance(flag, dict) else None
+    cls = classes[idx] if isinstance(idx, int) and 0 <= idx < len(classes) else 'unusual'
+    tok = texts[idx] if isinstance(idx, int) and 0 <= idx < len(texts) else ''
+    t = Text()
+    t.append(f'flag {pos + 1}/{total}  ', style=f'bold {BLUE}')
+    t.append(repr_token(tok), style=JUDGE_STYLE.get(cls) or f'bold {JUDGE_COLOR.get(cls, AMBER)}')
+    t.append('  ')
+    t.append(f' {JUDGE_LABEL.get(cls, cls)} ', style=JUDGE_STYLE.get(cls) or JUDGE_COLOR.get(cls, AMBER))
+    ratio = flag.get('ratio') if isinstance(flag, dict) else None
+    if isinstance(ratio, (int, float)) and not isinstance(ratio, bool):
+        t.append(f'  ratio {ratio:.3g} vs the reference top pick', style=MUTED)
+    alts = [a for a in ((flag or {}).get('alternatives') or []) if isinstance(a, dict)]
+    if alts:
+        t.append('  ·  reference top: ', style=MUTED)
+        for i, a in enumerate(alts[:3]):
+            if i:
+                t.append('   ', style=MUTED)
+            t.append(repr_token(a.get('text')))
+            t.append(' ' + _fmt_prob(_prob(a.get('logprob'))), style=MUTED)
+    ctx = _judge_context(texts, classes, idx)
+    if ctx is not None:
+        t.append('  ·  context: ', style=MUTED)
+        t.append_text(ctx)
+    return t
+
+
 # ------------------------------------------------------------------ devices
 def devices_summary(dev, floor_note):
     t = Text()
     for b, ref in dev['reference'].items():
-        t.append(f"BF16 reference tokens {b} vs {dev['primary']}: ", style=MUTED)
+        t.append(f"Reference tokens {b} vs {dev['primary']}: ", style=MUTED)
         same = ref['common'] == ref['positions']
         t.append(f"{ref['common']}/{ref['positions']}", style=f'bold {GREEN if same else AMBER}')
         t.append(f" in the common prefix · {ref['identical']}/{ref['prompts']} prompts identical\n")
     floor = dev['floor']
     t.append('noise floor: ', style=MUTED)
     if floor is None:
-        t.append('not measured (start with --noise-floor PATH to judge disagreements against it)',
+        t.append('not measured (add a noise floor in Run options)',
                  style=MUTED)
     else:
         t.append(f"flip margin ≤ {floor['flipMaxMargin']:.4g} nats, mean KLD ≤ {floor['kldMeanMax']:.3g}")

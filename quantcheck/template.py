@@ -8,6 +8,7 @@ exact prompt its authors designed (for LFM3: <tools> in the system prompt and
 <tool_call>/<function=>/<parameter=> syntax). Everything fails closed.
 """
 import hashlib
+from pathlib import Path
 
 import jinja2
 import jinja2.ext
@@ -27,7 +28,10 @@ class TemplateError(RuntimeError):
 
 
 def load_chat_template(model_path):
-    """Read the chat template and BOS/EOS token strings from a GGUF model."""
+    """Read the default template and special tokens without importing repository code."""
+    if Path(model_path).is_dir():
+        from .checkpoints import template_info, tokenizer_for
+        return template_info(model_path, tokenizer_for(model_path))
     try:
         meta = gguf_meta.read_metadata(model_path, _TEMPLATE_KEYS)
     except gguf_meta.GgufError as exc:

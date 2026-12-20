@@ -154,8 +154,14 @@ def generate(model_path, prepared, workdir, *, binary=engine.DEFAULT_BIN, k=8, t
             if j not in parsed['texts']:
                 raise OutcomesError(f"case {p['id']}: gen_text line missing (stale binary?)")
             margins = [float(pos['margin']) for pos in parsed['positions'] if pos['prompt'] == j]
+            logprobs = [float(pos['topkLogprobs'][0]) for pos in parsed['positions']
+                        if pos['prompt'] == j]
+            if len(logprobs) != len(tokens):
+                raise OutcomesError(f"case {p['id']}: {len(logprobs)} log-probabilities for "
+                                    f'{len(tokens)} tokens')
             results[i] = {'id': p['id'], 'kind': kind, 'promptIds': p['promptIds'],
                           'tokens': tokens, 'text': parsed['texts'][j], 'margins': margins,
+                          'logprobs': logprobs,
                           'nPositions': p['nPositions'], 'steps': p['steps']}
         raw_files.append(str(raw_path).replace('\\', '/'))
     if len(results) != len(prepared):
@@ -215,6 +221,7 @@ def compare(prepared, ref_gen, quant_gen, *, run_command=None, emitter=None, bac
                      'refReason': ref_res['reason'], 'quantReason': q_res['reason'],
                      'firstDivergence': div, 'refMargin': ref_margin,
                      'refTokens': r['tokens'], 'quantTokens': q['tokens'],
+                     'promptIds': q['promptIds'], 'quantLogprobs': q.get('logprobs'),
                      'refText': r['text'], 'quantText': q['text']})
         if emitter is not None:
             emitter.emit('case', backend=backend, quant=label, preset=preset, id=prep['id'],

@@ -4,7 +4,7 @@
     python -m quantcheck run --models models.json --workloads a.jsonl ... --out DIR
     python -m quantcheck report --run DIR --config quantcheck.toml
     python -m quantcheck verify-receipt --receipt receipt.json
-    python -m quantcheck tui <run arguments> | --replay DIR   (needs Textual)
+    python -m quantcheck tui [<run arguments> | --replay DIR]   (interactive setup by default)
 
 Exit codes: 0 pass, 1 thresholds failed (report), 2 usage or validation error.
 Everything is fail closed: a missing model, a corrupted reference pack, a bad
@@ -23,8 +23,9 @@ import sys
 import time
 from pathlib import Path
 
+from . import checkpoints, model_files
 from . import config as qconfig
-from . import detok, engine, events, metrics, noise, outcomes, receipt, refpack, report, scorer, template, workloads
+from . import detok, engine, events, judge, metrics, noise, outcomes, outputs, receipt, refpack, report, scorer, template, workloads
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -50,6 +51,8 @@ def _clip(text, limit=TEXT_LIMIT):
 
 def _bin_argv(args):
     tokens = list(getattr(args, 'bin', None) or [])
+    if not tokens and getattr(args, 'model', None) and Path(args.model).is_dir():
+        return checkpoints.command()
     return tokens or [engine.DEFAULT_BIN]
 
 
@@ -107,6 +110,8 @@ def _add_threshold_flags(p):
                    help='max outcome regressions per quant and preset (default for all presets)')
     p.add_argument('--preset-regressions', action='append', default=[], metavar='NAME=N',
                    help='max outcome regressions for one preset (repeatable)')
+    p.add_argument('--max-implausible-rate', type=float, default=None,
+                   help='max implausible judged answer tokens / judged tokens per quant (0..1)')
 
 
 def _resolve_thresholds(args):
@@ -121,7 +126,8 @@ def _resolve_thresholds(args):
         cfg = qconfig.merge_config(
             cfg, max_kld=args.max_kld, max_confident_flip_rate=args.max_confident_flip_rate,
             max_outcome_regressions=args.max_outcome_regressions, preset_regressions=presets,
-            margin_threshold=args.margin_threshold)
+            margin_threshold=args.margin_threshold,
+            max_implausible_rate=getattr(args, 'max_implausible_rate', None))
     except qconfig.ConfigError as exc:
         raise CliError(str(exc)) from None
     if args.config and not qconfig.has_thresholds(cfg):
@@ -142,7 +148,7 @@ def _load_noise_floor(path):
 
 def cmd_refpack(args):
     model = Path(args.model)
-    if not model.is_file():
+    if not model.is_file() and not model.is_dir():
         raise CliError(f'model not found: {model}')
     if not Path(args.prompts).is_file():
         raise CliError(f'prompts file not found: {args.prompts}')
@@ -204,8 +210,10 @@ def _resolve_models(args):
     if not quants:
         raise CliError('no quant models given')
     for label, path in [('reference', ref_path)] + list(quants.items()):
-        if not Path(path).is_file():
+        if not isinstance(path, str) or not (Path(path).is_file() or Path(path).is_dir()):
             raise CliError(f'{label} model not found: {path}')
+        if Path(path).suffix.lower() == '.safetensors' and Path(path).is_file():
+            raise CliError(f'{label}: select the checkpoint folder, not a single safetensors shard')
     return manifest, str(ref_path), quants
 
 
@@ -271,11 +279,21 @@ def prepare_run(args, argv):
             raise CliError(str(exc)) from None
     backends = _resolve_backends(args, argv)
     threads = _threads(args.threads)
-    binary = _bin_argv(args)
+    needs_chat = args.chat or any('messages' in case for wl in loaded for case in wl['cases'])
+    runtimes = checkpoints.validate_group(ref_path, quants, backends, needs_chat=needs_chat)
+    reference = 'Reference' if runtimes else 'BF16'
+    if any(name.casefold() == reference.casefold() for name in quants):
+        raise CliError(f'{reference} is reserved for the reference model')
+    if runtimes and args.bin:
+        raise CliError('Checkpoint folders use the Python engine; omit the GGUF executable override.')
+    binary = checkpoints.command() if runtimes else _bin_argv(args)
     out_dir = Path(args.out)
+    if runtimes and any(out_dir.resolve().is_relative_to(Path(path).resolve()) for path in runtimes):
+        raise CliError('Save results outside checkpoint folders so their fingerprints remain stable.')
     out_dir.mkdir(parents=True, exist_ok=True)
     gpu = engine.gpu_info()
     return {'args': args, 'argv': argv, 'manifest': manifest, 'refPath': ref_path, 'quants': quants,
+            'reference': reference, 'runtimes': runtimes,
             'thresholds': thresholds, 'loaded': loaded, 'noiseFloor': noise_floor,
             'noiseFloorPath': noise_floor_path, 'threads': threads, 'binary': binary, 'gpu': gpu,
             'backends': backends, 'outDir': out_dir,
@@ -342,12 +360,12 @@ def _run_start_fields(ctx, out_dir):
 
     def model(path):
         p = Path(path)
-        return {'path': p.as_posix(), 'bytes': p.stat().st_size}
+        return {'path': p.as_posix(), 'bytes': model_files.model_size(p)}
 
-    models = {'BF16': model(ctx['refPath'])}
+    models = {ctx['reference']: model(ctx['refPath'])}
     models.update({name: model(path) for name, path in ctx['quants'].items()})
     try:
-        commit = engine.llama_commit(args.llama_repo)
+        commit = None if ctx['runtimes'] else engine.llama_commit(args.llama_repo)
     except engine.EngineError:
         commit = None
     provenance = {
@@ -361,7 +379,9 @@ def _run_start_fields(ctx, out_dir):
         'noiseFloor': ctx['noiseFloorPath'], 'python': platform.python_version(),
         'os': platform.platform(),
     }
-    return {'format': events.EVENTS_FORMAT, 'models': models, 'reference': 'BF16',
+    if ctx['runtimes']:
+        provenance['runtimes'] = list(dict.fromkeys(ctx['runtimes'].values()))
+    return {'format': events.EVENTS_FORMAT, 'models': models, 'reference': ctx['reference'],
             'quants': list(ctx['quants']), 'backends': list(ctx['backends']),
             'thresholds': events.json_safe(ctx['thresholds']), 'provenance': provenance,
             'out': out_dir.as_posix()}
@@ -492,6 +512,7 @@ def _run_backend(ctx, backend, out_dir, emitter):
     """Reference pack, scoring, outcomes and (with thresholds) the report on one backend."""
     args = ctx['args']
     manifest, ref_path, quants = ctx['manifest'], ctx['refPath'], ctx['quants']
+    reference = ctx['reference']
     thresholds, loaded = ctx['thresholds'], ctx['loaded']
     noise_floor, noise_floor_path = ctx['noiseFloor'], ctx['noiseFloorPath']
     threads, binary, gpu = ctx['threads'], ctx['binary'], ctx['gpu']
@@ -508,7 +529,7 @@ def _run_backend(ctx, backend, out_dir, emitter):
     pack_dir = out_dir / 'refpack'
     t0 = time.monotonic()
     pack = refpack.build_refpack(ref_path, args.prompts, pack_dir, k=args.k, steps=args.steps,
-                                 chat=args.chat, emitter=emitter, label='BF16', **common)
+                                 chat=args.chat, emitter=emitter, label=reference, **common)
     tool_cmds.append({'label': 'refpack gen', 'env': env,
                       'argv': _qc_argv(binary, 'gen', ref_path, pack_dir / refpack.GEN_PROMPTS_FILE,
                                        pack_dir / refpack.GEN_RAW_FILE, k=args.k,
@@ -523,8 +544,27 @@ def _run_backend(ctx, backend, out_dir, emitter):
         vocab = None
     labels = list(pack['workload'].get('promptLabels') or [])
     tinfo = template.load_chat_template(ref_path)
+    try:
+        gen_entries, ref_gen = refpack.load_gen_output(pack_dir, k=args.k)
+    except refpack.RefpackError as exc:
+        raise CliError(f'reference pack gen output: {exc}') from None
+    ref_tokens = [[int(p['token']) for p in ref_gen['positions'] if p['prompt'] == pi]
+                  for pi in range(len(gen_entries))]
+    fidelity_prompts = []
+    for pi, entry in enumerate(gen_entries):
+        rp = ref_gen['prompts'][pi]
+        rtext = ref_gen['texts'].get(pi)
+        if not isinstance(rtext, str):
+            raise CliError(f'reference pack gen output: gen_text line missing for prompt {pi}')
+        rendered = rp.get('text')
+        prompt_text = rendered if (args.chat and isinstance(rendered, str) and rendered) \
+            else str(entry.get('prompt', ''))
+        fidelity_prompts.append({
+            'index': pi, 'id': str(rp['id']), 'prompt': prompt_text,
+            'reference': {'text': rtext, 'tokens': ref_tokens[pi]}, 'quants': {}})
 
     quant_results, kld_by_quant = {}, {}
+    judge_k = args.gen_k or 8
     for name in quant_names:
         t0 = time.monotonic()
         work = out_dir / 'work' / f'score-{name}'
@@ -549,8 +589,89 @@ def _run_backend(ctx, backend, out_dir, emitter):
               f"top1={m['top1Agreement']['agree']}/{m['top1Agreement']['total']} "
               f"flips={m['flips']['total']} (near {m['flips']['nearTie']}, "
               f"confident {m['flips']['confident']}) ({time.monotonic() - t0:.1f}s)", flush=True)
+        # the quant's own greedy answer to the same fidelity prompts (no stop_eog,
+        # so the lengths compare with the reference generation)
+        work_g = out_dir / 'work' / f'gen-fidelity-{name}'
+        work_g.mkdir(parents=True, exist_ok=True)
+        gen_out = work_g / refpack.GEN_RAW_FILE
+        where = {'stage': 'generation', 'backend': backend, 'quant': name}
+        progress = cancel = None
+        if emitter is not None:
+            emitter.emit('stage', status='start', done=0, total=len(gen_entries), **where)
+            progress = events.PromptProgress(emitter, total=len(gen_entries), **where)
+            cancel = emitter.cancel
+        t0 = time.monotonic()
+        try:
+            q_gen = engine.run(binary, 'gen', quants[name], pack_dir / refpack.GEN_PROMPTS_FILE,
+                               gen_out, k=args.gen_k, steps=args.steps, chat=args.chat,
+                               threads=threads, ngl=ngl, on_record=progress, cancel=cancel)
+        except engine.EngineError as exc:
+            raise CliError(f'{name}: fidelity generation: {exc}') from None
+        tool_cmds.append({'label': f'gen fidelity {name}', 'env': env,
+                          'argv': _qc_argv(binary, 'gen', quants[name],
+                                           pack_dir / refpack.GEN_PROMPTS_FILE, gen_out,
+                                           k=args.gen_k, steps=args.steps, chat=args.chat)})
+        if len(q_gen['prompts']) != len(gen_entries):
+            raise CliError(f"{name}: {len(q_gen['prompts'])} fidelity prompts generated, "
+                           f'{len(gen_entries)} requested')
+        fid_items = []
+        for pi, entry in enumerate(fidelity_prompts):
+            qtoks = [int(p['token']) for p in q_gen['positions'] if p['prompt'] == pi]
+            qlps = [float(p['topkLogprobs'][0]) for p in q_gen['positions'] if p['prompt'] == pi]
+            if len(qlps) != len(qtoks):
+                raise CliError(f'{name}: prompt {pi}: {len(qlps)} log-probabilities for '
+                               f'{len(qtoks)} generated tokens')
+            if q_gen['prompts'][pi]['promptIds'] != ref_gen['prompts'][pi]['promptIds']:
+                raise CliError(f'{name}: prompt {pi}: quant tokenized the prompt differently '
+                               f'from the reference')
+            qtext = q_gen['texts'].get(pi)
+            if not isinstance(qtext, str):
+                raise CliError(f'{name}: prompt {pi}: gen_text line missing (stale binary?)')
+            div = outcomes.first_divergence(ref_tokens[pi], qtoks)
+            entry['quants'][name] = {'text': qtext, 'tokens': qtoks,
+                                     'firstDivergence': div['position']}
+            fid_items.append({'prompt': pi, 'id': entry['id'],
+                              'promptIds': ref_gen['prompts'][pi]['promptIds'],
+                              'tokens': qtoks, 'quantLogprobs': qlps})
+            if emitter is not None:
+                ptext, rtext = entry['prompt'], entry['reference']['text']
+                truncated = max(len(ptext), len(rtext), len(qtext)) > events.OUTPUT_CLIP
+                emitter.emit('generation', backend=backend, quant=name, prompt=pi,
+                             label=entry['id'],
+                             promptText=events.clip(ptext, events.OUTPUT_CLIP),
+                             refText=events.clip(rtext, events.OUTPUT_CLIP),
+                             quantText=events.clip(qtext, events.OUTPUT_CLIP),
+                             firstDivergence=div['position'], truncated=truncated)
+        if emitter is not None:
+            emitter.emit('stage', status='done', done=progress.done, total=progress.total,
+                         elapsed=round(time.monotonic() - t0, 3), **where)
+        print(f'[{name}] fidelity generation: {len(gen_entries)} prompts '
+              f'({time.monotonic() - t0:.1f}s)', flush=True)
+        # judge the quant's own answers with the reference model (force mode)
+        work_j = out_dir / 'work' / f'judge-fidelity-{name}'
+        try:
+            judgements = judge.judge(
+                ref_path, fid_items, work_j, binary=binary, k=judge_k, threads=threads,
+                ngl=ngl, emitter=emitter, backend=backend, quant=name, kind='prompt', vocab=vocab,
+                unusual_ratio=thresholds['judgeUnusualRatio'],
+                implausible_ratio=thresholds['judgeImplausibleRatio'])
+        except judge.JudgeError as exc:
+            raise CliError(f'{name}: fidelity judgement: {exc}') from None
+        tool_cmds.append({'label': f'judge fidelity {name}', 'env': env,
+                          'argv': _qc_argv(binary, 'force', ref_path,
+                                           work_j / judge.JUDGE_PROMPTS_FILE,
+                                           work_j / judge.JUDGE_RAW_FILE, k=judge_k)})
+        for item, judgement in zip(fid_items, judgements):
+            fidelity_prompts[item['prompt']]['quants'][name]['judgement'] = judgement
+        quant_results[name]['judgement'] = judge.aggregate(judgements)
+        agg = quant_results[name]['judgement']
+        print(f"[{name}] fidelity judgement: {agg['tokens']} tokens, "
+              f"{agg['implausible']} implausible, {agg['unusual']} unusual, "
+              f"acceptance {agg['acceptance']:.3f} ({time.monotonic() - t0:.1f}s)", flush=True)
     ranking = metrics.check_ranking(kld_by_quant, quant_names)
     meta = manifest or {}
+    if ctx['runtimes']:
+        meta = {**meta, 'llamaCommit': None, 'model': meta.get('model') or Path(ref_path).name}
     fidelity = {
         'format': 'quantcheck-fidelity/1',
         'createdUtc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
@@ -577,12 +698,14 @@ def _run_backend(ctx, backend, out_dir, emitter):
     }
     _write_json(out_dir / 'fidelity.json', fidelity)
 
-    weights = {'BF16': {'path': pack['model']['path'], 'sha256': pack['model']['sha256'],
+    weights = {reference: {'path': pack['model']['path'], 'sha256': pack['model']['sha256'],
                         'bytes': pack['model']['bytes']}}
     for name in quant_names:
         q = quant_results[name]['quant']
         weights[name] = {'path': q['path'], 'sha256': q['sha256'], 'bytes': q['bytes']}
     presets_out = []
+    gen_cases = {}
+    case_items = {}
     for wl in loaded:
         tag = Path(wl['path']).stem
         prepared = outcomes.prepare_cases(tinfo, wl['cases'])
@@ -591,23 +714,23 @@ def _run_backend(ctx, backend, out_dir, emitter):
         print(f"\n== {wl['path']}: {wl['caseCount']} cases, sha256={wl['sha256'][:16]}, "
               f'promptsSha256={psha[:16]}', flush=True)
         t0 = time.monotonic()
-        ref_gen = outcomes.generate(ref_path, prepared, out_dir / 'work' / f'gen-{tag}-BF16',
+        ref_gen = outcomes.generate(ref_path, prepared, out_dir / 'work' / f'gen-{tag}-{reference}',
                                     binary=binary, k=args.gen_k, threads=threads, ngl=ngl,
-                                    emitter=emitter, label='BF16', preset=tag)
+                                    emitter=emitter, label=reference, preset=tag)
         for kind in kinds:
-            work = out_dir / 'work' / f'gen-{tag}-BF16'
-            tool_cmds.append({'label': f'gen {tag} BF16 {kind}', 'env': env,
+            work = out_dir / 'work' / f'gen-{tag}-{reference}'
+            tool_cmds.append({'label': f'gen {tag} {reference} {kind}', 'env': env,
                               'argv': _qc_argv(binary, 'gen', ref_path,
                                                work / f'prompts.{kind}.json',
                                                work / f'gen.{kind}.jsonl', k=args.gen_k,
                                                no_bos=(kind == 'chat'), stop_eog=True)})
         ref_rows = outcomes.evaluate_cases(prepared, ref_gen)
         ref_pass = sum(1 for r in ref_rows if r['passed'])
-        print(f'[BF16] {ref_pass}/{len(ref_rows)} pass ({time.monotonic() - t0:.1f}s)', flush=True)
+        print(f'[{reference}] {ref_pass}/{len(ref_rows)} pass ({time.monotonic() - t0:.1f}s)', flush=True)
         preset = {
             'file': wl['path'], 'sha256': wl['sha256'], 'caseCount': wl['caseCount'],
             'promptsSha256': psha,
-            'reference': {'quant': 'BF16', 'sha256': pack['model']['sha256'],
+            'reference': {'quant': reference, 'sha256': pack['model']['sha256'],
                           'passed': ref_pass, 'failed': len(ref_rows) - ref_pass,
                           'cases': [{'id': r['id'], 'passed': r['passed'], 'reason': r['reason']}
                                     for r in ref_rows]},
@@ -634,6 +757,14 @@ def _run_backend(ctx, backend, out_dir, emitter):
             rows, regressions, improvements = [], [], []
             for r in cmp['cases']:
                 div = r['firstDivergence']
+                entry = gen_cases.setdefault((tag, r['id']), {
+                    'preset': tag, 'id': r['id'],
+                    'reference': {'text': r['refText'], 'tokens': r['refTokens']}, 'quants': {}})
+                entry['quants'][name] = {'text': r['quantText'], 'tokens': r['quantTokens'],
+                                         'firstDivergence': div['position']}
+                case_items.setdefault(name, []).append({
+                    'preset': tag, 'id': r['id'], 'promptIds': r.get('promptIds'),
+                    'tokens': r['quantTokens'], 'quantLogprobs': r.get('quantLogprobs')})
                 rows.append({'id': r['id'], 'class': r['class'],
                              'firstDivergence': div['position'], 'kind': div['kind'],
                              'refMargin': r.get('refMargin')})
@@ -660,24 +791,63 @@ def _run_backend(ctx, backend, out_dir, emitter):
                   f"({time.monotonic() - t0:.1f}s)", flush=True)
         presets_out.append(preset)
 
+    # judge every quant's workload answers with the reference model (one force run per quant)
+    for name in quant_names:
+        items = case_items.get(name) or []
+        if not items:
+            continue
+        t0 = time.monotonic()
+        work_j = out_dir / 'work' / f'judge-cases-{name}'
+        try:
+            judgements = judge.judge(
+                ref_path, items, work_j, binary=binary, k=judge_k, threads=threads,
+                ngl=ngl, emitter=emitter, backend=backend, quant=name, kind='case', vocab=vocab,
+                unusual_ratio=thresholds['judgeUnusualRatio'],
+                implausible_ratio=thresholds['judgeImplausibleRatio'])
+        except judge.JudgeError as exc:
+            raise CliError(f'{name}: case judgement: {exc}') from None
+        tool_cmds.append({'label': f'judge cases {name}', 'env': env,
+                          'argv': _qc_argv(binary, 'force', ref_path,
+                                           work_j / judge.JUDGE_PROMPTS_FILE,
+                                           work_j / judge.JUDGE_RAW_FILE, k=judge_k)})
+        by_preset = {}
+        for item, judgement in zip(items, judgements):
+            gen_cases[(item['preset'], item['id'])]['quants'][name]['judgement'] = judgement
+            by_preset.setdefault(item['preset'], []).append(judgement)
+        for preset_doc in presets_out:
+            tag = Path(preset_doc['file']).stem
+            if name in preset_doc['quants']:
+                preset_doc['quants'][name]['judgement'] = judge.aggregate(by_preset.get(tag) or [])
+        agg = judge.aggregate(judgements)
+        print(f"[{name}] case judgement: {agg['tokens']} tokens, {agg['implausible']} implausible, "
+              f"{agg['unusual']} unusual, acceptance {agg['acceptance']:.3f} "
+              f"({time.monotonic() - t0:.1f}s)", flush=True)
+
     outcomes_doc = {
         'format': 'quantcheck-outcomes/1',
         'createdUtc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
         'model': meta.get('model'), 'repo': meta.get('repo'), 'revision': meta.get('revision'),
         'llamaCommit': meta.get('llamaCommit') or pack['engine']['llamaCommit'],
-        'engine': engine.provenance(_header_of(out_dir / 'work' / f'gen-{Path(loaded[0]["path"]).stem}-BF16'),
+        'engine': engine.provenance(_header_of(out_dir / 'work' / f'gen-{Path(loaded[0]["path"]).stem}-{reference}'),
                                     threads, ngl, llama_repo=args.llama_repo,
                                     build_dir=args.build_dir, gpu=gpu),
         'chatTemplate': {'sha256': tinfo['templateSha256'], 'model': tinfo['modelPath'],
                          'bosToken': tinfo['bosToken'], 'eosToken': tinfo['eosToken'],
                          'enableThinkingDefault': template.DEFAULT_ENABLE_THINKING},
-        'generation': {'tool': 'qc_logits gen', 'k': args.gen_k, 'stopEog': True, 'greedy': True,
+        'generation': {'tool': 'hf_logits gen' if ctx['runtimes'] else 'qc_logits gen', 'k': args.gen_k, 'stopEog': True, 'greedy': True,
                        'answerText': 'text after the last </think>'},
         'weights': weights,
         'expectedOrder': quant_names,
         'presets': presets_out,
     }
     _write_json(out_dir / 'outcomes.json', outcomes_doc)
+    outputs_doc = {
+        'format': outputs.OUTPUTS_FORMAT,
+        'createdUtc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+        'model': meta.get('model'), 'reference': reference,
+        'prompts': fidelity_prompts, 'cases': list(gen_cases.values()),
+    }
+    _write_json(out_dir / outputs.OUTPUTS_FILE, outputs_doc)
 
     run_cmd = ctx['runCmd']
     run_doc = {
@@ -688,6 +858,7 @@ def _run_backend(ctx, backend, out_dir, emitter):
         'env': env,
         'backend': backend, 'threads': threads, 'ngl': ngl,
         'fidelity': 'fidelity.json', 'outcomes': 'outcomes.json', 'refpack': 'refpack',
+        'outputs': outputs.OUTPUTS_FILE,
         'workloads': [w['path'] for w in loaded], 'quants': quant_names,
         'noiseFloor': noise_floor_path,
         'toolCommands': tool_cmds,
@@ -728,7 +899,7 @@ def _run_backend(ctx, backend, out_dir, emitter):
 
 def cmd_noise(args):
     model = Path(args.model)
-    if not model.is_file():
+    if not model.is_file() and not model.is_dir():
         raise CliError(f'model not found: {model}')
     if not Path(args.prompts).is_file():
         raise CliError(f'prompts file not found: {args.prompts}')
@@ -871,8 +1042,10 @@ def cmd_report(args, argv):
     commands.append({'label': 'verify-receipt',
                      'command': f'python -m quantcheck verify-receipt --receipt '
                                 f'{out_receipt.as_posix()}'})
+    flags = (outcomes_doc.get('engine') or {}).get('buildFlags') or {}
+    binary = checkpoints.command() if flags.get('runtime') and not args.bin else _bin_argv(args)
     return _produce_report(fidelity, outcomes_doc, thresholds, out_json=out_json,
-                           out_html=out_html, out_receipt=out_receipt, binary=_bin_argv(args),
+                           out_html=out_html, out_receipt=out_receipt, binary=binary,
                            commands=commands, root=args.root, noise_floor=noise_floor,
                            noise_floor_path=args.noise_floor)
 
@@ -898,7 +1071,7 @@ def cmd_verify_receipt(args):
 
 def build_parser():
     ap = argparse.ArgumentParser(prog='python -m quantcheck',
-                                 description='Quant check: does this GGUF still behave like the original?')
+                                 description='Quant check: does this quant still behave like the original?')
     sub = ap.add_subparsers(dest='cmd', required=True)
 
     def common(p, *, with_bin=True):
@@ -922,7 +1095,7 @@ def build_parser():
     common(p)
 
     def run_args(p):
-        p.add_argument('--reference', default=None, help='reference GGUF (BF16)')
+        p.add_argument('--reference', default=None, help='reference GGUF file or local safetensors checkpoint folder')
         p.add_argument('--models', default=None, help='models manifest JSON (docs/results/quant-check/models.json)')
         p.add_argument('--quants', default=None, help='comma list of quant names from --models')
         p.add_argument('--quant', action='append', default=[], metavar='NAME=PATH',
@@ -948,7 +1121,7 @@ def build_parser():
     run_args(p)
 
     p = sub.add_parser('tui', allow_abbrev=False,
-                       help='interactive terminal UI: watch a run live (same arguments as run) or --replay one')
+                       help='interactive setup, live dashboard (run arguments), or --replay a recording')
     run_args(p)
     p.add_argument('--replay', default=None, metavar='PATH',
                    help='replay a recorded run (run directory or events.jsonl) instead of running; no GPU')
@@ -1020,7 +1193,7 @@ def main(argv=None):
             from .tui import cmd_tui   # Textual is imported only inside the tui command
             return cmd_tui(args, argv)
         raise CliError(f'unknown command {args.cmd!r}')
-    except CliError as exc:
+    except (CliError, model_files.ModelFilesError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return EXIT_USAGE
     except (refpack.RefpackError, scorer.ScorerError, outcomes.OutcomesError,

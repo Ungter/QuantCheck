@@ -33,12 +33,17 @@ Work carried over from the CertHead repo (`fireworkswaves`, commit `8e5daf8` plu
 
 ## Quick start
 
-**1. TUI demo, no GPU or models** (replays a recorded LFM3 BF16-vs-quants run on CUDA and CPU):
+**1. Interactive setup** — from the repo root, run:
 
 ```
-pip install -r requirements.txt
-python -m quantcheck tui --replay docs/results/quant-check/tui/run-lfm3
+python -m quantcheck tui
 ```
+
+Choose **Replay** for the included demo (no GPU or models). For a live benchmark,
+use **Dependencies** to prepare the engine, **Hugging Face** to paste a model link,
+**Models** to pick GGUF files or safetensors checkpoints (Transformers or EXL3),
+**Datasets** for sample or custom prompts and problems, then **Run** to choose CPU,
+CUDA or both. See [the TUI guide](docs/quant-check/tui.md) for input formats.
 
 ![quant check TUI: grid mid-run and final verdict](docs/results/quant-check/tui/tui-grid.png)
 

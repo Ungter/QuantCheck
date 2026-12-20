@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import engine, events
+from . import engine, events, model_files
 
 REFPACK_FORMAT = 'quantcheck-refpack/1'
 MANIFEST_FILE = 'manifest.json'
@@ -109,8 +109,10 @@ def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BI
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     model_path = Path(model_path)
-    if not model_path.exists():
-        raise RefpackError(f'model not found: {model_path}')
+    try:
+        model = model_files.model_manifest(model_path)
+    except model_files.ModelFilesError as exc:
+        raise RefpackError(str(exc)) from None
     t0 = time.monotonic()
     progress = cancel = None
     if emitter is not None:
@@ -120,7 +122,6 @@ def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BI
         emitter.emit('stage', status='start', done=0, total=total, **where)
         progress = events.PromptProgress(emitter, total=total, **where)
         cancel = emitter.cancel
-    model_sha = sha256_file(model_path)
 
     gen_prompts = out_dir / GEN_PROMPTS_FILE
     gen_prompts.write_text(json.dumps({'prompts': entries}, ensure_ascii=False, indent=1), encoding='utf-8')
@@ -206,8 +207,9 @@ def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BI
         'format': REFPACK_FORMAT,
         'tool': {'name': 'qc_logits', 'version': hdr['tool']},
         'createdUtc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-        'model': {'path': str(model_path).replace('\\', '/'), 'sha256': model_sha,
-                  'bytes': model_path.stat().st_size, 'role': 'reference'},
+        'model': {'path': str(model_path).replace('\\', '/'), 'sha256': model['sha256'],
+                  'bytes': model['bytes'], 'role': 'reference', 'kind': model['kind'],
+                  **({'assets': model['assets']} if model.get('assets') else {})},
         'workload': {
             'promptsFile': str(prompts_path).replace('\\', '/'),
             'promptsSha256': prompts_hash(entries, chat, k, steps),
@@ -229,6 +231,29 @@ def build_refpack(model_path, prompts_path, out_dir, *, binary=engine.DEFAULT_BI
         emitter.emit('stage', status='done', done=progress.done, total=progress.total,
                      elapsed=round(time.monotonic() - t0, 3), **where)
     return manifest
+
+
+def load_gen_output(pack_dir, *, k=None):
+    """Read a pack's gen request and raw output -> (prompt entries, parsed gen output)."""
+    pack_dir = Path(pack_dir)
+    ppath = pack_dir / GEN_PROMPTS_FILE
+    rpath = pack_dir / GEN_RAW_FILE
+    try:
+        spec = json.loads(ppath.read_text(encoding='utf-8'))
+        text = rpath.read_text(encoding='utf-8')
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise RefpackError(f'cannot read gen output in {pack_dir}: {exc}') from None
+    entries = spec.get('prompts') if isinstance(spec, dict) else None
+    if not isinstance(entries, list) or not entries:
+        raise RefpackError(f'{ppath}: expected a non-empty "prompts" list')
+    try:
+        parsed = engine.parse_jsonl(text, expect_mode='gen', k=k)
+    except engine.EngineError as exc:
+        raise RefpackError(f'{rpath}: {exc}') from None
+    if len(parsed['prompts']) != len(entries):
+        raise RefpackError(f"{len(parsed['prompts'])} prompts in gen output, "
+                           f'{len(entries)} in {GEN_PROMPTS_FILE}')
+    return entries, parsed
 
 
 def load_refpack(pack_dir):

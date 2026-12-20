@@ -120,6 +120,8 @@ class RunState:
         self.last_prompt = {}     # row key -> prompt of its latest position
         self.flips = {}           # row key -> [position events with a flip]
         self.cases = {}           # row key -> [case events]
+        self.generations = {}     # row key -> [generation events]
+        self.judgements = {}      # row key -> {(kind, ident): judgement event}
         self.stage = None         # latest stage event
         self.verdict = None
         self.error = None
@@ -150,10 +152,23 @@ class RunState:
     def gated(self):
         return bool(self.verdict and self.verdict['gated'])
 
+    @property
+    def has_generations(self):
+        """True once any generation event arrived."""
+        return any(self.generations.values())
+
+    @property
+    def has_judgements(self):
+        """True once any judgement event arrived."""
+        return any(self.judgements.values())
+
     def model_name(self):
         models = (self.start or {}).get('models') or {}
         ref = models.get((self.start or {}).get('reference') or 'BF16') or {}
-        stem = Path(str(ref.get('path') or 'model')).stem
+        path = Path(str(ref.get('path') or 'model'))
+        if path.parent.name == 'snapshots' and path.parent.parent.name.startswith('models--'):
+            return path.parent.parent.name.split('--')[-1]
+        stem = path.stem if path.suffix.lower() == '.gguf' else path.name
         for suffix in ('-BF16', '-bf16', '.BF16', '_BF16'):
             if stem.endswith(suffix):
                 return stem[:-len(suffix)]
@@ -231,8 +246,8 @@ class RunState:
                 row.stage = 'scoring'
             elif ev['status'] == 'done':
                 row.stage = 'scored'
-        elif ev['stage'] == 'outcomes':
-            row.stage = 'outcomes'
+        elif ev['stage'] in ('generation', 'outcomes', 'judge'):
+            row.stage = ev['stage']
         return key
 
     def _on_position(self, ev):
@@ -264,6 +279,27 @@ class RunState:
     def _on_quant_summary(self, ev):
         key = (ev['quant'], ev['backend'])
         self._row(*key).summary = ev
+        return key
+
+    def _on_generation(self, ev):
+        key = (ev['quant'], ev['backend'])
+        self._row(*key)
+        self.labels[ev['prompt']] = ev['label']
+        self.generations.setdefault(key, []).append(ev)
+        return key
+
+    def _on_judgement(self, ev):
+        key = (ev['quant'], ev['backend'])
+        self._row(*key)
+        if ev['kind'] == 'prompt':
+            ident = ev['prompt']
+            if ev['id'] is not None:
+                self.labels.setdefault(ev['prompt'], ev['id'])
+        else:
+            ident = (ev['preset'], ev['id'])
+            if ev['preset'] is not None:
+                self._preset(ev['preset'])
+        self.judgements.setdefault(key, {})[(ev['kind'], ident)] = ev
         return key
 
     def _on_case(self, ev):
@@ -317,6 +353,14 @@ class RunState:
         return sorted(items, key=lambda f: (f['flip'] != 'confident', -f['refMargin'],
                                             f['prompt'], f['index']))
 
+    def generations_for(self, key):
+        """Generation events of one row ordered by prompt -> list of dicts with
+        prompt, label, promptText, refText, quantText, firstDivergence, truncated."""
+        return [{'prompt': g['prompt'], 'label': g['label'], 'promptText': g['promptText'],
+                 'refText': g['refText'], 'quantText': g['quantText'],
+                 'firstDivergence': g['firstDivergence'], 'truncated': g['truncated']}
+                for g in sorted(self.generations.get(key, []), key=lambda g: g['prompt'])]
+
     def cases_for(self, key, kind='all'):
         """Outcome cases of a row, regressions first; within a class, cases whose
         generation diverged from the reference come before identical ones."""
@@ -326,6 +370,38 @@ class RunState:
         presets = {p: i for i, p in enumerate(self.presets)}
         return sorted(items, key=lambda c: (CLASS_ORDER[c['class']], c['firstDivergence'] is None,
                                             presets.get(c['preset'], 99)))
+
+    def judgement_for(self, key, kind, ident):
+        """Judgement of one quant answer -> {texts, classes, flags, summary, truncated}
+        or None. kind 'prompt': ident is the prompt index; kind 'case': ident is
+        (preset, id)."""
+        if kind == 'prompt':
+            ident = ident
+        elif kind == 'case':
+            ident = tuple(ident) if isinstance(ident, (tuple, list)) else ident
+        else:
+            raise ValueError(f'unknown judgement kind {kind!r}')
+        ev = self.judgements.get(key, {}).get((kind, ident))
+        if ev is None:
+            return None
+        return {'texts': ev['texts'], 'classes': ev['classes'], 'flags': ev['flags'],
+                'summary': ev['summary'], 'truncated': ev['truncated']}
+
+    def judgement_summary(self, key):
+        """Aggregate of every judgement event of a row (prompts + cases) ->
+        {tokens, implausible, unusual, implausibleRate, acceptance} or None."""
+        items = list(self.judgements.get(key, {}).values())
+        if not items:
+            return None
+        tokens = sum(e['summary']['tokens'] for e in items)
+        if tokens <= 0:
+            return None
+        implausible = sum(e['summary']['implausible'] for e in items)
+        unusual = sum(e['summary']['unusual'] for e in items)
+        acceptance = sum(e['summary']['acceptance'] * e['summary']['tokens']
+                         for e in items) / tokens
+        return {'tokens': tokens, 'implausible': implausible, 'unusual': unusual,
+                'implausibleRate': implausible / tokens, 'acceptance': acceptance}
 
     def context_of(self, pos, limit=240):
         """Reference continuation before a position (same row and prompt)."""

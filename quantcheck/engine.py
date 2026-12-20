@@ -136,6 +136,10 @@ def _check_header(header, expect_mode=None, k=None):
             raise EngineError(f'header: missing field {key!r}')
     if header['tool'] != TOOL_VERSION:
         raise EngineError(f"header: tool {header['tool']!r} != {TOOL_VERSION!r}")
+    if 'runtime' in header:
+        if header['runtime'] not in ('transformers', 'exllamav3') or not all(
+                isinstance(header.get(key), str) and header[key] for key in ('runtime_version', 'torch_version')):
+            raise EngineError('invalid checkpoint runtime metadata')
     if header['mode'] not in MODES:
         raise EngineError(f"header: unknown mode {header['mode']!r}")
     if expect_mode is not None and header['mode'] != expect_mode:
@@ -642,9 +646,14 @@ def provenance(header, threads, ngl, *, llama_repo='third_party/llama.cpp', buil
         info = {'name': header.get('device') or None, 'driver': None}
     if ngl > 0 and not (info.get('name') and info.get('driver')):
         raise EngineError('CUDA run without GPU name/driver provenance')
+    runtime = header.get('runtime')
+    if runtime is not None and runtime not in ('transformers', 'exllamav3'):
+        raise EngineError(f'unknown inference runtime {runtime!r}')
+    flags = ({'runtime': runtime, 'version': header['runtime_version'], 'torch': header['torch_version']}
+             if runtime else read_build_flags(build_dir))
     return {
-        'llamaCommit': llama_commit(llama_repo),
-        'buildFlags': read_build_flags(build_dir),
+        'llamaCommit': None if runtime else llama_commit(llama_repo),
+        'buildFlags': flags,
         'tool': {'name': header['tool'], 'mode': header['mode']},
         'backend': backend,
         'n_gpu_layers': ngl,

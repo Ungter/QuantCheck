@@ -150,9 +150,13 @@ from the repo root (models in `cache/`, refpack in `runs/`, binary in `build/bin
 ### `tui` — interactive terminal UI
 
 ```
+python -m quantcheck tui                            # interactive benchmark setup
 python -m quantcheck tui <run arguments>            # live
 python -m quantcheck tui --replay <run dir> [--speed N]   # recorded run, no GPU
 ```
+
+`--reference` and `--quant NAME=PATH` take GGUF files or local safetensors
+checkpoint folders (see [Formats](tui.md#formats)); do not mix the two.
 
 Same arguments and exit code as `run`; needs Textual and a terminal (exit 2
 otherwise). See [tui.md](tui.md).

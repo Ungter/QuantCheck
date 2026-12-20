@@ -247,6 +247,8 @@ def sample_events():
                              meanKld=0.1, nearTie=0, confident=1)),
         ('quant_summary', dict(backend='cuda', quant='Q8_0', positions=6, agree=5, agreement=5 / 6,
                                meanKld=0.05, nearTie=0, confident=1, confidentRate=1 / 6)),
+        ('generation', dict(backend='cuda', quant='Q8_0', prompt=0, label='p0', promptText='Q?',
+                            refText='7', quantText='70', firstDivergence=1, truncated=False)),
         ('case', dict(backend='cuda', quant='Q8_0', preset='qa', id='c1', refPass=True, quantPass=False,
                       **{'class': 'regression'}, firstDivergence=0, divergenceKind='token',
                       refMargin=1.5, refText='7', quantText='70')),
@@ -266,7 +268,7 @@ class TestEventModel(unittest.TestCase):
             em.emit(kind, **fields)
         em.close()
         self.assertEqual([e['seq'] for e in got], list(range(len(got))))
-        self.assertEqual([e['t'] for e in got], [0.5, 1.25, 2.0, 2.0, 3.0, 4.0, 5.0])
+        self.assertEqual([e['t'] for e in got], [0.5, 1.25, 2.0, 2.0, 3.0, 4.0, 5.0, 6.0])
         self.assertEqual([e['type'] for e in got], [k for k, _ in sample_events()])
         # optional fields left out are filled with None; queue ends with None
         stage = got[1]
@@ -297,8 +299,12 @@ class TestEventModel(unittest.TestCase):
             ('position', dict(sample_events()[2][1], index=True)),
             ('prompt_done', dict(sample_events()[3][1], agree=9)),
             ('quant_summary', dict(sample_events()[4][1], agreement=1.5)),
-            ('case', dict(sample_events()[5][1], **{'class': 'better'})),
-            ('verdict', dict(sample_events()[6][1], quants={'Q8_0': {'passed': 'no', 'failures': []}})),
+            ('generation', dict(sample_events()[5][1], firstDivergence=-1)),
+            ('generation', dict(sample_events()[5][1], truncated='no')),
+            ('generation', dict(sample_events()[5][1], extra=1)),
+            ('generation', dict(sample_events()[5][1], prompt=True)),
+            ('case', dict(sample_events()[6][1], **{'class': 'better'})),
+            ('verdict', dict(sample_events()[7][1], quants={'Q8_0': {'passed': 'no', 'failures': []}})),
             ('run_start', dict(sample_events()[0][1], format='quantcheck-events/0')),
             ('run_start', dict(sample_events()[0][1], backends=[])),
             ('error', dict(message='x')),
@@ -354,6 +360,9 @@ class TestEventModel(unittest.TestCase):
         self.assertEqual(events.backend_name(0), 'cpu')
         self.assertEqual(events.clip('x' * 300)[-3:], '...')
         self.assertEqual(len(events.clip('x' * 300)), events.TEXT_CLIP + 3)
+        self.assertEqual(events.clip('x' * 9000, events.OUTPUT_CLIP)[-3:], '...')
+        self.assertEqual(len(events.clip('x' * 9000, events.OUTPUT_CLIP)), events.OUTPUT_CLIP + 3)
+        self.assertIn('generation', events.STAGES)
         self.assertIsNone(events.finite_or_none(float('inf')))
         self.assertEqual(events.OUTCOME_CLASSES, outcomes.OUTCOME_CLASSES)
         self.assertEqual(events.FLIP_CLASSES, (metrics.NEAR_TIE, metrics.CONFIDENT))
@@ -594,6 +603,14 @@ class TestReplay(TmpDir):
         path, emitted = self.record(kinds=('run_start', 'stage', 'position'))
         self.assertEqual([e['type'] for e in replay.load_events(path)], ['run_start', 'stage', 'position'])
 
+    def test_old_recording_without_generations_still_replays(self):
+        path, emitted = self.record(kinds=('run_start', 'stage', 'position', 'prompt_done',
+                                           'quant_summary', 'case', 'verdict'))
+        self.assertNotIn('generation', [e['type'] for e in emitted])
+        loaded = replay.load_events(path)
+        self.assertEqual(loaded, emitted)
+        self.assertEqual(list(replay.replay(path, speed=None)), emitted)
+
 
 # ---------------------------------------------------------------------- CLI
 
@@ -664,8 +681,33 @@ class TestCliEvents(TmpDir):
         self.assertEqual(kinds.count('quant_summary'), 2)
         self.assertEqual(kinds.count('case'), 2 * 2)
         stages = [(e['stage'], e['quant']) for e in evs if e['type'] == 'stage' and e['status'] == 'start']
-        self.assertEqual(stages, [('refpack', 'BF16'), ('score', 'Q8_0'), ('score', 'Q4_K_M'),
-                                  ('outcomes', 'BF16'), ('outcomes', 'Q8_0'), ('outcomes', 'Q4_K_M')])
+        self.assertEqual(stages, [('refpack', 'BF16'), ('score', 'Q8_0'), ('generation', 'Q8_0'),
+                                  ('judge', 'Q8_0'), ('score', 'Q4_K_M'), ('generation', 'Q4_K_M'),
+                                  ('judge', 'Q4_K_M'),
+                                  ('outcomes', 'BF16'), ('outcomes', 'Q8_0'), ('outcomes', 'Q4_K_M'),
+                                  ('judge', 'Q8_0'), ('judge', 'Q4_K_M')])
+        judgements = [e for e in evs if e['type'] == 'judgement']
+        self.assertEqual([(j['quant'], j['kind'], j['prompt'], j['id']) for j in judgements[:4]],
+                         [('Q8_0', 'prompt', 0, 'p0'), ('Q8_0', 'prompt', 1, 'p1'),
+                          ('Q4_K_M', 'prompt', 0, 'p0'), ('Q4_K_M', 'prompt', 1, 'p1')])
+        self.assertEqual(len(judgements), 4 + 2 * 2)
+        for j in judgements:
+            self.assertEqual(len(j['texts']), len(j['classes']))
+            self.assertEqual(j['summary']['tokens'], len(j['texts']))
+            self.assertEqual(j['summary']['tokens'],
+                             j['summary']['ok'] + j['summary']['unusual'] + j['summary']['implausible'])
+            self.assertTrue(all(j['classes'][f['index']] != 'ok' for f in j['flags']))
+        out_doc = json.loads((out / 'outputs.json').read_text(encoding='utf-8'))
+        self.assertIn('judgement', out_doc['prompts'][0]['quants']['Q8_0'])
+        self.assertIn('judgement', out_doc['cases'][0]['quants']['Q8_0'])
+        gens = [e for e in evs if e['type'] == 'generation']
+        self.assertEqual([(g['quant'], g['prompt'], g['label']) for g in gens],
+                         [('Q8_0', 0, 'p0'), ('Q8_0', 1, 'p1'), ('Q4_K_M', 0, 'p0'), ('Q4_K_M', 1, 'p1')])
+        self.assertTrue(all(not g['truncated'] for g in gens))
+        out_doc = json.loads((out / 'outputs.json').read_text(encoding='utf-8'))
+        self.assertEqual(out_doc['format'], 'quantcheck-outputs/1')
+        self.assertEqual([p['id'] for p in out_doc['prompts']], ['p0', 'p1'])
+        self.assertEqual(out_doc['prompts'][0]['quants']['Q8_0']['text'], gens[0]['quantText'])
         # ungated run: verdict without thresholds, exit 0
         out2 = self.dir / 'run2'
         code, stdout, stderr = self.run_cli(self.run_args(out2))

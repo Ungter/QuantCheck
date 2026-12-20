@@ -38,11 +38,15 @@ def checked_thresholds(thr):
             qconfig.default_config(), max_kld=thr['maxKld'],
             max_confident_flip_rate=thr['maxConfidentFlipRate'],
             max_outcome_regressions=reg['default'], preset_regressions=presets,
-            margin_threshold=margin)
+            margin_threshold=margin, max_implausible_rate=thr.get('maxImplausibleRate'))
         cfg['source'] = thr.get('source')
         if not isinstance(thr.get('requireTemplateMatch', False), bool):
             raise ExportError('recorded require_template_match is not a boolean')
         cfg['requireTemplateMatch'] = bool(thr.get('requireTemplateMatch', False))
+        for key in ('judgeUnusualRatio', 'judgeImplausibleRatio'):
+            if key in thr:
+                cfg[key] = thr[key]
+        qconfig._check_judge_ratios(cfg, 'recorded thresholds')
     except (KeyError, TypeError, ValueError, qconfig.ConfigError) as exc:
         raise ExportError(f'recorded thresholds are invalid: {exc}') from None
     if not qconfig.has_thresholds(cfg):
@@ -65,6 +69,8 @@ def _report_command(run_dir, out_json, out_html, out_receipt, thresholds, noise_
             parts += ['--max-kld', repr(thresholds['maxKld'])]
         if thresholds.get('maxConfidentFlipRate') is not None:
             parts += ['--max-confident-flip-rate', repr(thresholds['maxConfidentFlipRate'])]
+        if thresholds.get('maxImplausibleRate') is not None:
+            parts += ['--max-implausible-rate', repr(thresholds['maxImplausibleRate'])]
         reg = thresholds['maxOutcomeRegressions']
         if reg['default'] is not None:
             parts += ['--max-outcome-regressions', str(reg['default'])]

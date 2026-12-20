@@ -1,5 +1,6 @@
 # quantcheck (python -m quantcheck); Python 3.12
 numpy
 huggingface_hub
+jinja2
 # optional: only `python -m quantcheck tui` needs it (every other command runs without it)
 textual

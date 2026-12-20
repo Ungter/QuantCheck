@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import detok, engine, events, metrics, refpack
+from . import detok, engine, events, metrics, model_files, refpack
 
 FORCE_PROMPTS_FILE = 'prompts.force.json'
 FORCE_RAW_FILE = 'force.jsonl'
@@ -174,6 +174,10 @@ def score(refpack_dir, quant_path, *, binary=engine.DEFAULT_BIN, threads=8, ngl=
     quant_path = Path(quant_path)
     if not quant_path.exists():
         raise ScorerError(f'quant not found: {quant_path}')
+    try:
+        quant = model_files.model_manifest(quant_path)
+    except model_files.ModelFilesError as exc:
+        raise ScorerError(str(exc)) from None
     total = int(data['token'].size)
     t0 = time.monotonic()
     on_record = cancel = None
@@ -185,7 +189,7 @@ def score(refpack_dir, quant_path, *, binary=engine.DEFAULT_BIN, threads=8, ngl=
         on_record = PositionEvents(emitter, data, backend=backend, quant=label,
                                    margin_threshold=margin_threshold, vocab=vocab)
         cancel = emitter.cancel
-    quant_sha = refpack.sha256_file(quant_path)
+
     workdir = Path(workdir) if workdir is not None else Path(tempfile.mkdtemp(prefix='qc-score-'))
     workdir.mkdir(parents=True, exist_ok=True)
     force_prompts = workdir / FORCE_PROMPTS_FILE
@@ -220,8 +224,9 @@ def score(refpack_dir, quant_path, *, binary=engine.DEFAULT_BIN, threads=8, ngl=
         emitter.emit('stage', stage='score', status='done', backend=backend, quant=label,
                      done=total, total=total, elapsed=round(time.monotonic() - t0, 3))
     return {
-        'quant': {'path': str(quant_path).replace('\\', '/'), 'sha256': quant_sha,
-                  'bytes': quant_path.stat().st_size},
+        'quant': {'path': str(quant_path).replace('\\', '/'), 'sha256': quant['sha256'],
+                  'bytes': quant['bytes'], 'kind': quant['kind'],
+                  **({'assets': quant['assets']} if quant.get('assets') else {})},
         'reference': {'path': manifest['model']['path'], 'sha256': manifest['model']['sha256'],
                       'workload': manifest['workload'], 'engine': manifest['engine']},
         'engine': prov,

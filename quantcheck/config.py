@@ -9,11 +9,17 @@ Flat keys (TOML top level, JSON top level):
   preset_regressions       table preset-name -> int (overrides the default per preset)
   require_template_match   bool (default false): fail a quant whose GGUF chat
                            template differs from the reference's (wrong-template gate)
+   judge_unusual_ratio      float in (0, 1], token ratio below which a quant answer
+                            token is 'unusual' (default 0.1)
+   judge_implausible_ratio  float in (0, judge_unusual_ratio], token ratio below
+                            which a quant answer token is 'implausible' (default 0.01)
+   max_implausible_rate     float in [0, 1], max implausible tokens / judged tokens
+                            per quant (default unset: not gated)
 
 Unknown keys, wrong types and out-of-range values raise ConfigError. The CLI
 flags --max-kld, --max-confident-flip-rate, --max-outcome-regressions,
---preset-regressions NAME=N and --margin-threshold override the config file.
-A report needs at least one of the three max_* thresholds (fail closed).
+--preset-regressions NAME=N, --max-implausible-rate and --margin-threshold
+override the config file. A report needs at least one max_* gate (fail closed).
 """
 import json
 import math
@@ -23,7 +29,8 @@ from pathlib import Path
 from . import metrics
 
 CONFIG_KEYS = ('margin_threshold', 'max_kld', 'max_confident_flip_rate',
-               'max_outcome_regressions', 'preset_regressions', 'require_template_match')
+               'max_outcome_regressions', 'preset_regressions', 'require_template_match',
+               'judge_unusual_ratio', 'judge_implausible_ratio', 'max_implausible_rate')
 
 
 class ConfigError(RuntimeError):
@@ -49,7 +56,9 @@ def default_config():
     return {'source': None, 'marginThreshold': metrics.DEFAULT_MARGIN_THRESHOLD,
             'maxKld': None, 'maxConfidentFlipRate': None,
             'maxOutcomeRegressions': {'default': None, 'presets': {}},
-            'requireTemplateMatch': False}
+            'requireTemplateMatch': False,
+            'judgeUnusualRatio': 0.1, 'judgeImplausibleRatio': 0.01,
+            'maxImplausibleRate': None}
 
 
 def parse_config(obj, source='<config>'):
@@ -87,7 +96,26 @@ def parse_config(obj, source='<config>'):
             raise ConfigError(f"{source}: require_template_match must be true or false, "
                               f"got {obj['require_template_match']!r}")
         cfg['requireTemplateMatch'] = obj['require_template_match']
+    if 'judge_unusual_ratio' in obj:
+        cfg['judgeUnusualRatio'] = _check_number(obj['judge_unusual_ratio'], 'judge_unusual_ratio',
+                                                 source, lo=0.0, hi=1.0)
+    if 'judge_implausible_ratio' in obj:
+        cfg['judgeImplausibleRatio'] = _check_number(obj['judge_implausible_ratio'],
+                                                     'judge_implausible_ratio', source, lo=0.0, hi=1.0)
+    _check_judge_ratios(cfg, source)
+    if 'max_implausible_rate' in obj:
+        cfg['maxImplausibleRate'] = _check_number(obj['max_implausible_rate'], 'max_implausible_rate',
+                                                  source, lo=0.0, hi=1.0)
     return cfg
+
+
+def _check_judge_ratios(cfg, where):
+    for key, snake in (('judgeUnusualRatio', 'judge_unusual_ratio'),
+                       ('judgeImplausibleRatio', 'judge_implausible_ratio')):
+        if not 0.0 < cfg[key] <= 1.0:
+            raise ConfigError(f'{where}: {snake} must be in (0, 1], got {cfg[key]!r}')
+    if cfg['judgeImplausibleRatio'] > cfg['judgeUnusualRatio']:
+        raise ConfigError(f'{where}: judge_implausible_ratio must be <= judge_unusual_ratio')
 
 
 def load_config(path):
@@ -130,13 +158,17 @@ def parse_preset_regressions(items):
 
 
 def merge_config(base, *, max_kld=None, max_confident_flip_rate=None, max_outcome_regressions=None,
-                 preset_regressions=None, margin_threshold=None, source_note=None):
+                 preset_regressions=None, margin_threshold=None, max_implausible_rate=None,
+                 source_note=None):
     """Return a copy of `base` with the given flag values applied."""
     cfg = {'source': base.get('source'), 'marginThreshold': base['marginThreshold'],
            'maxKld': base['maxKld'], 'maxConfidentFlipRate': base['maxConfidentFlipRate'],
            'maxOutcomeRegressions': {'default': base['maxOutcomeRegressions']['default'],
                                      'presets': dict(base['maxOutcomeRegressions']['presets'])},
-           'requireTemplateMatch': bool(base.get('requireTemplateMatch'))}
+           'requireTemplateMatch': bool(base.get('requireTemplateMatch')),
+           'judgeUnusualRatio': base.get('judgeUnusualRatio', 0.1),
+           'judgeImplausibleRatio': base.get('judgeImplausibleRatio', 0.01),
+           'maxImplausibleRate': base.get('maxImplausibleRate')}
     where = 'flag'
     if max_kld is not None:
         cfg['maxKld'] = _check_number(max_kld, '--max-kld', where, lo=0.0)
@@ -150,6 +182,10 @@ def merge_config(base, *, max_kld=None, max_confident_flip_rate=None, max_outcom
         cfg['maxOutcomeRegressions']['presets'].update(preset_regressions)
     if margin_threshold is not None:
         cfg['marginThreshold'] = _check_number(margin_threshold, '--margin-threshold', where, lo=0.0)
+    if max_implausible_rate is not None:
+        cfg['maxImplausibleRate'] = _check_number(max_implausible_rate, '--max-implausible-rate',
+                                                  where, lo=0.0, hi=1.0)
+    _check_judge_ratios(cfg, where)
     if source_note:
         cfg['source'] = source_note
     return cfg
@@ -160,4 +196,5 @@ def has_thresholds(cfg):
     return (cfg.get('maxKld') is not None or cfg.get('maxConfidentFlipRate') is not None
             or cfg['maxOutcomeRegressions']['default'] is not None
             or bool(cfg['maxOutcomeRegressions']['presets'])
-            or bool(cfg.get('requireTemplateMatch')))
+            or bool(cfg.get('requireTemplateMatch'))
+            or cfg.get('maxImplausibleRate') is not None)

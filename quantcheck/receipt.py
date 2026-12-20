@@ -20,7 +20,7 @@ import re
 import time
 from pathlib import Path
 
-from . import engine, noise, refpack, workloads
+from . import engine, model_files, noise, refpack, workloads
 
 RECEIPT_FORMAT = 'quantcheck-receipt/1'
 _NVCC_RELEASE = re.compile(r'release\s+(\d+\.\d+)')
@@ -80,14 +80,32 @@ def _model_entries(fidelity, outcomes):
         if key in seen:
             return
         seen.add(key)
-        entries.append({'role': role, 'name': name, 'path': path, 'sha256': sha,
-                        'bytes': info.get('bytes')})
+        entry = {'role': role, 'name': name, 'path': path, 'sha256': sha,
+                 'bytes': info.get('bytes')}
+        assets = info.get('assets')
+        if info.get('kind') == 'directory' or assets:
+            if not isinstance(assets, list) or not assets:
+                raise ReceiptError(f'{where}: directory model {name} has no asset list')
+            clean = []
+            for a in assets:
+                if (not isinstance(a, dict) or not isinstance(a.get('path'), str)
+                        or not re.fullmatch(r'[0-9a-f]{64}', str(a.get('sha256') or ''))
+                        or not isinstance(a.get('bytes'), int) or isinstance(a.get('bytes'), bool)):
+                    raise ReceiptError(f'{where}: malformed asset entry for model {name}')
+                clean.append({'path': a['path'], 'sha256': a['sha256'], 'bytes': a['bytes']})
+            clean.sort(key=lambda a: a['path'])
+            entry['kind'] = 'directory'
+            entry['assets'] = clean
+        elif info.get('kind'):
+            entry['kind'] = info['kind']
+        entries.append(entry)
 
     variants = fidelity.get('variants') or []
     if not variants:
         raise ReceiptError('fidelity result has no variants')
     ref = variants[0].get('referencePack') or {}
-    add('reference', 'BF16', ref.get('model') or {}, 'fidelity.referencePack.model')
+    label = 'Reference' if 'Reference' in (outcomes.get('weights') or {}) and 'BF16' not in outcomes['weights'] else 'BF16'
+    add('reference', label, ref.get('model') or {}, 'fidelity.referencePack.model')
     for v in variants:
         for name, q in (v.get('quants') or {}).items():
             add('quant', name, q.get('quant') or {}, f'fidelity.quants.{name}')
@@ -159,6 +177,8 @@ def _refpack_entry(fidelity, root):
 
 def _binary_entries(binary):
     tokens = [binary] if isinstance(binary, str) else list(binary or [])
+    if tokens[1:] == ['-m', 'quantcheck.hf_logits']:
+        tokens += [Path(__file__).with_name(f'{module}.py') for module in ('hf_logits', 'checkpoints', 'exl3')]
     entries = []
     for token in tokens:
         p = Path(str(token))
@@ -180,9 +200,11 @@ def _engine_block(fidelity, outcomes):
         if out_engine and key in out_engine and key in ref_engine and out_engine[key] != ref_engine[key]:
             raise ReceiptError(f'engine provenance differs between fidelity and outcomes on {key}: '
                                f'{ref_engine[key]!r} != {out_engine[key]!r}')
+    flags = ref_engine.get('buildFlags') or {}
     return {
         'llamaCommit': ref_engine.get('llamaCommit'),
-        'buildFlags': ref_engine.get('buildFlags') or {},
+        'buildFlags': flags,
+        'runtime': ref_engine.get('runtime') or flags.get('runtime'),
         'backend': ref_engine.get('backend'),
         'n_gpu_layers': ref_engine.get('n_gpu_layers'),
         'threads': ref_engine.get('threads'),
@@ -294,10 +316,76 @@ def verify_receipt(receipt_path, root='.'):
             failures.append({'what': label, 'path': str(rel), 'reason': 'size mismatch',
                              'expected': size, 'actual': f.stat().st_size})
 
+    def check_model(label, rel, m):
+        nonlocal checked
+        checked += 1
+        f = resolve(rel)
+        if not f.exists():
+            failures.append({'what': label, 'path': str(rel), 'reason': 'missing'})
+            return
+        try:
+            man = model_files.model_manifest(f)
+        except model_files.ModelFilesError as exc:
+            failures.append({'what': label, 'path': str(rel), 'reason': f'invalid model: {exc}'})
+            return
+        stored = m.get('assets')
+        asset_failures = []
+        if stored is not None:
+            if not isinstance(stored, list):
+                raise ReceiptError(f'{receipt_path}: malformed assets for {label}')
+            old = {}
+            for a in stored:
+                if not isinstance(a, dict) or not isinstance(a.get('path'), str) \
+                        or not isinstance(a.get('sha256'), str):
+                    raise ReceiptError(f'{receipt_path}: malformed assets entry for {label}')
+                old[a['path']] = a
+            if man.get('kind') != 'directory':
+                asset_failures.append({'what': label, 'path': str(rel), 'reason': 'not a directory'})
+                failures.extend(asset_failures)
+                return
+            cur = {a['path']: a for a in man.get('assets') or []}
+            missing = sorted(p for p in old if p not in cur)
+            added = sorted(p for p in cur if p not in old)
+            renames = {}
+            for p in list(missing):
+                match = next((q for q in added if cur[q]['sha256'] == old[p].get('sha256')), None)
+                if match is not None:
+                    renames[p] = match
+                    added.remove(match)
+                    missing.remove(p)
+            for p in missing:
+                asset_failures.append({'what': label, 'path': str(rel), 'asset': p,
+                                       'reason': 'missing'})
+            for p in added:
+                asset_failures.append({'what': label, 'path': str(rel), 'asset': p,
+                                       'reason': 'added'})
+            for p, q in sorted(renames.items()):
+                asset_failures.append({'what': label, 'path': str(rel), 'asset': p,
+                                       'reason': 'renamed', 'renamedTo': q})
+            for p in sorted(set(old) & set(cur)):
+                if old[p].get('sha256') != cur[p]['sha256']:
+                    asset_failures.append({'what': label, 'path': str(rel), 'asset': p,
+                                           'reason': 'sha256 mismatch',
+                                           'expected': old[p].get('sha256'),
+                                           'actual': cur[p]['sha256']})
+                elif old[p].get('bytes') is not None and old[p]['bytes'] != cur[p]['bytes']:
+                    asset_failures.append({'what': label, 'path': str(rel), 'asset': p,
+                                           'reason': 'size mismatch',
+                                           'expected': old[p]['bytes'], 'actual': cur[p]['bytes']})
+        failures.extend(asset_failures)
+        if asset_failures:
+            return
+        if man['sha256'] != m['sha256']:
+            failures.append({'what': label, 'path': str(rel), 'reason': 'sha256 mismatch',
+                             'expected': m['sha256'], 'actual': man['sha256']})
+        elif m.get('bytes') is not None and man['bytes'] != m.get('bytes'):
+            failures.append({'what': label, 'path': str(rel), 'reason': 'size mismatch',
+                             'expected': m.get('bytes'), 'actual': man['bytes']})
+
     for m in doc['models']:
         if not isinstance(m, dict) or 'path' not in m or 'sha256' not in m:
             raise ReceiptError(f'{receipt_path}: malformed models entry')
-        check_file(f"model {m.get('name')}", m['path'], m['sha256'], m.get('bytes'))
+        check_model(f"model {m.get('name')}", m['path'], m)
     for w in doc['workloads']:
         if not isinstance(w, dict) or 'path' not in w:
             raise ReceiptError(f'{receipt_path}: malformed workloads entry')

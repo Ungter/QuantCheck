@@ -547,8 +547,10 @@ class TestApp(Cwd, unittest.IsolatedAsyncioTestCase):
             self.assertEqual([str(s.style) for s in strip.spans],
                              [R.FLIP_STYLE[p['flip']] for p in positions])   # agree / near-tie / confident
             self.assertIn('fails:', text)
-            # every prompt of the row on one line: marker, label, confident and near-tie counts
-            lines = text.splitlines()
+            # The overview is opt-in; it no longer crowds the single-prompt view.
+            self.assertNotIn('conf near  continuation', text)
+            await pilot.press('p')
+            lines = plain(app.query_one('#strip').content).splitlines()
             head = next(i for i, ln in enumerate(lines) if 'conf near  continuation' in ln)
             prompts = app.state.prompts_of(key)
             for p, line in zip(prompts, lines[head + 1:head + 1 + len(prompts)]):
@@ -558,7 +560,9 @@ class TestApp(Cwd, unittest.IsolatedAsyncioTestCase):
                                  [app.state.labels[p], str(sum(x['flip'] == 'confident' for x in pos)),
                                   str(sum(x['flip'] == 'near_tie' for x in pos))])
                 self.assertIn(R.token_strip(pos).plain.strip()[:20], line)
-            await pilot.press('tab')
+            await pilot.press('p')
+            self.assertEqual(app.focused.id, 'strip')
+            await pilot.press('tab', 'tab')
             self.assertEqual(app.focused.id, 'strip')
             await pilot.press('right')
             self.assertNotEqual(app.strip_view()[1], prompt)
@@ -625,11 +629,17 @@ class TestApp(Cwd, unittest.IsolatedAsyncioTestCase):
             self.assertIn('REGRESSION', text)
             self.assertIn(f"{case['preset']} / {case['id']}", text)
             self.assertIn('"type": "exact"', text)                     # check spec from the workload
-            self.assertIn('first different character', text)
             lines = [line.strip() for line in text.splitlines()]
             self.assertIn('(recomputed from the event text)', lines)           # source on its own line
             self.assertIn(plain(R.divergence_line(case)).strip(), lines)
             self.assertNotIn(f"({case['divergenceKind']})", text)
+            self.assertEqual(app.screen.mode, 'judged')                # reference-judged answer first
+            self.assertIn('accepted by the reference', text)
+            await pilot.press('v')                                     # side-by-side
+            await pilot.press('v')                                     # inline diff
+            self.assertEqual(app.screen.mode, 'inline')
+            text = plain(app.screen.query_one('#detail').content)
+            self.assertIn('first different character', text)
             self.assertIn(case['quantText'], text)
             await pilot.press('q')
 

@@ -85,10 +85,50 @@ def _jsonable(obj):
     return str(obj)
 
 
+def _strip_local_paths(data, run_dir):
+    """Keep paths readable but drop the sharer's folders: run dir -> <run>, current
+    directory -> ., home -> ~ (both slash styles, before embedding)."""
+    prefixes = []
+    for base, label in ((Path(run_dir), '<run>'), (Path.cwd(), '.'), (Path.home(), '~')):
+        try:
+            text = str(base.resolve())
+        except OSError:
+            continue
+        for form in {text, text.replace('\\', '/')}:
+            prefixes.append((form, label))
+    prefixes.sort(key=lambda item: -len(item[0]))
+
+    def clean(value):
+        if isinstance(value, str):
+            for prefix, label in prefixes:
+                for variant in (prefix, prefix[0].lower() + prefix[1:]):
+                    value = value.replace(variant, label)
+            return value
+        if isinstance(value, dict):
+            return {k: clean(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [clean(v) for v in value]
+        return value
+    return clean(data)
+
+
 def _json_for_script(data):
     text = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
     return (text.replace('&', '\\u0026').replace('<', '\\u003c').replace('>', '\\u003e')
             .replace('\u2028', '\\u2028').replace('\u2029', '\\u2029'))
+
+
+def _public_model_name(text):
+    """Shared pages must not reveal local folders: keep the repo or file name only."""
+    path = Path(text.replace('\\', '/'))
+    if path.parent.name == 'snapshots' and path.parent.parent.name.startswith('models--'):
+        return path.parent.parent.name[len('models--'):].replace('--', '/')
+    parts = path.parts
+    for i, part in enumerate(parts):
+        if part.startswith('models--'):
+            return part[len('models--'):].replace('--', '/') + (f' · {path.name}' if path.suffix else '')
+    local = path.is_absolute() or len(parts) > 2 or path.suffix.lower() in ('.gguf', '.safetensors')
+    return path.name if local else text  # owner/name repo ids stay as they are
 
 
 def _engine_of(fidelity):
@@ -1014,8 +1054,11 @@ def build_page(run_dir, out_path=None, *, receipt_path=None):
         eng_parts.append(f"threads {engine['threads']}")
     if commit:
         eng_parts.append('llama.cpp ' + str(commit)[:12])
-    if tool:
-        eng_parts.append(str(tool))
+    flags = engine.get('buildFlags') if isinstance(engine.get('buildFlags'), dict) else {}
+    if flags.get('runtime'):
+        eng_parts.append(f"{flags['runtime']} {flags.get('version') or ''}".strip())
+    elif isinstance(tool, dict) and tool.get('version'):
+        eng_parts.append(str(tool['version']))
     engine_text = ', '.join(eng_parts) or '—'
     if devices is not None:
         devices_text = ', '.join(backends) + f' (primary {primary})'
@@ -1121,7 +1164,7 @@ def build_page(run_dir, out_path=None, *, receipt_path=None):
     run_cmd = run_doc.get('command') if isinstance(run_doc, dict) and isinstance(run_doc.get('command'), str) else None
 
     data = {
-        'model': model if isinstance(model, str) else None,
+        'model': _public_model_name(model) if isinstance(model, str) else None,
         'repo': prim['fidelity'].get('repo') if isinstance(prim['fidelity'].get('repo'), str) else None,
         'revision': prim['fidelity'].get('revision') if isinstance(prim['fidelity'].get('revision'), str) else None,
         'createdUtc': created if isinstance(created, str) else None,
@@ -1142,7 +1185,7 @@ def build_page(run_dir, out_path=None, *, receipt_path=None):
             'environment': _jsonable(receipt_info.get('environment')) if receipt_info else None,
         },
     }
-    data = _jsonable(data)
+    data = _strip_local_paths(_jsonable(data), run_dir)
     out_path = Path(out_path) if out_path is not None else run_dir / SHARE_FILE
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(_page(data, scatter_html), encoding='utf-8')

@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -487,8 +488,8 @@ class ShareFromRun(unittest.TestCase):
         self.assertEqual(len(data['backends']['cpu']['cases']), 1)
         self.assertIsNotNone(data['backends']['cpu']['cases'][0]['quants']['Q8_0']['judgement'])
         rc = data['provenance']['receipt']
-        self.assertEqual(rc['verifyCommand'],
-                         f'python -m quantcheck verify-receipt --receipt {self.out.as_posix()}/receipt.json')
+        # The sharer's folders are replaced by <run> so the page can be published.
+        self.assertEqual(rc['verifyCommand'], 'python -m quantcheck verify-receipt --receipt <run>/receipt.json')
 
         # TUI export also writes results.html next to report.html
         start = replay.load_events(self.out / 'events.jsonl')[0]
@@ -498,10 +499,25 @@ class ShareFromRun(unittest.TestCase):
         self.assertEqual(res[0]['files'][-1], dest / 'results.html')
         self.assertTrue((dest / 'results.html').is_file())
         edata = page_data((dest / 'results.html').read_text(encoding='utf-8'))
-        self.assertEqual(edata['provenance']['receipt']['verifyCommand'],
-                         f'python -m quantcheck verify-receipt --receipt '
-                         f'{(dest / "receipt.json").as_posix()}')
+        verify = edata['provenance']['receipt']['verifyCommand']
+        self.assertTrue(verify.endswith('/export/receipt.json'), verify)
+        self.assertNotIn(Path.home().as_posix(), verify)
         self.assertEqual(edata['verdict'], data['verdict'])
+
+
+class TestPrivacy(unittest.TestCase):
+    def test_shared_page_hides_local_folders(self):
+        run = Path(tempfile.mkdtemp(prefix='qc-share-private-'))
+        self.addCleanup(shutil.rmtree, run, ignore_errors=True)
+        doc = {'local': str(run / 'outputs.json'), 'home': str(Path.home() / 'models' / 'm.gguf'),
+               'nested': [str(Path.cwd() / 'cache' / 'm.gguf').replace('\\', '/')]}
+        clean = share._strip_local_paths(doc, run)
+        self.assertEqual(clean['local'].replace('\\', '/'), '<run>/outputs.json')
+        self.assertTrue(clean['home'].replace('\\', '/').startswith('~/'))
+        self.assertTrue(clean['nested'][0].startswith('./'))
+        self.assertEqual(share._public_model_name(
+            'G:/x/cache/hub/models--org--Model-1B/snapshots/' + 'a' * 40), 'org/Model-1B')
+        self.assertEqual(share._public_model_name('D:/models/llama-q4.gguf'), 'llama-q4.gguf')
 
 
 if __name__ == '__main__':

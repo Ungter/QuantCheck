@@ -264,6 +264,18 @@ class TestReport(TmpDir):
         self.assertFalse(row['passed'])
         self.assertEqual(rep['flagged']['regressions'][0]['refMargin'], 1.25)
 
+    def test_unknown_size_is_not_labelled_smallest_quant(self):
+        quants = {'Q8_0': ((0.001, 0, 1), 2000), 'Q4_K_M': ((0.01, 0, 1), None)}
+        rep = report.build_report(_fidelity(quants), _outcomes(quants, {}), self.thresholds)
+        v = rep['verdict']
+        self.assertTrue(v['passed'])
+        self.assertEqual(v['passingQuants'], ['Q8_0', 'Q4_K_M'])
+        self.assertIsNone(v['smallestQuant'])
+        self.assertIsNone(v['smallestQuantBytes'])
+        self.assertIn('unknown size for Q4_K_M', v['smallestQuantNote'])
+        html = report.report_with_html(rep, None)
+        self.assertIn('unknown size for Q4_K_M', html)
+
     def test_no_thresholds_and_bad_inputs_fail_closed(self):
         with self.assertRaises(report.ReportError) as ctx:
             report.build_report(_fidelity(self.quants), _outcomes(self.quants, {}),

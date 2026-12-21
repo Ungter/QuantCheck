@@ -1,11 +1,31 @@
 import { FidelityCurve } from './FidelityCurve.tsx'
 import {
+  MCNEMAR_ALPHA,
   fmtBytes,
   fmtKld,
   fmtPct,
+  type Failure,
   type FidelityRow,
+  type Interval,
   type QuantCheckFacts,
 } from '../lib/quantcheck.ts'
+
+const fmtCi = (ci: Interval | null | undefined, format = fmtKld): string =>
+  ci ? `[${format(ci.low)}, ${format(ci.high)}]` : '—'
+
+/** Why a recomputed failure failed: a point value over the limit, or a strict borderline check. */
+function failureReason(f: Failure): string {
+  if (f.value > f.threshold) {
+    return `value ${f.value} > threshold ${f.threshold}${f.confidence ? ` (${f.confidence})` : ''}`
+  }
+  if (f.mcnemarPValue !== undefined) {
+    return `value ${f.value} ≤ threshold ${f.threshold}, ${f.confidence ?? 'borderline'} (McNemar p = ${f.mcnemarPValue.toFixed(4)} ≤ ${MCNEMAR_ALPHA})`
+  }
+  if (f.ci) {
+    return `value ${f.value} ≤ threshold ${f.threshold}, ${f.confidence ?? 'borderline'} (95% CI [${fmtKld(f.ci.low)}, ${fmtKld(f.ci.high)}] must be strictly below ${f.threshold})`
+  }
+  return `value ${f.value} ≤ threshold ${f.threshold}, ${f.confidence ?? 'borderline'} (missing CI)`
+}
 
 const Mismatch = ({ notes }: { notes: readonly string[] }) =>
   notes.length === 0 ? null : (
@@ -49,7 +69,7 @@ export function FidelityTab({ facts }: { facts: QuantCheckFacts }) {
             KLD ≤ {fmtKld(thr.maxKld ?? NaN)}
           </div>
           <div className="sub">
-            conf. flips ≤ {fmtPct(thr.maxConfidentFlipRate ?? NaN)}, regressions ≤ preset limits
+            gate: <b>{thr.gate}</b> · conf. flips ≤ {fmtPct(thr.maxConfidentFlipRate ?? NaN)}, {thr.gate === 'strict' ? 'net regressions' : 'regressions'} ≤ preset limits
             {floor.kldMeanMax !== null ? ', gated above the measured noise floor' : ''}
           </div>
         </div>
@@ -75,11 +95,14 @@ export function FidelityTab({ facts }: { facts: QuantCheckFacts }) {
                 <th>quant</th>
                 <th className="num">GGUF</th>
                 <th className="num">mean KLD</th>
+                <th className="num">KLD 95% CI</th>
                 <th className="num">conf. flip rate</th>
+                <th className="num">flip rate 95% CI</th>
                 <th className="num">near-tie rate</th>
                 <th className="num">top-1 agreement</th>
                 <th className="num">flips conf / near</th>
                 <th>verdict</th>
+                <th>confidence</th>
                 <th>summary agrees</th>
               </tr>
             </thead>
@@ -92,12 +115,14 @@ export function FidelityTab({ facts }: { facts: QuantCheckFacts }) {
                     {fmtKld(r.kldMean)}
                     {r.kldMeanAboveFloor !== null && <div className="sub">above floor {fmtKld(r.kldMeanAboveFloor)}</div>}
                   </td>
+                  <td className="num">{fmtCi(r.uncertainty?.kldCi)}</td>
                   <td className="num" style={{ color: thr.maxConfidentFlipRate !== null && r.gatedConfidentFlipRate > thr.maxConfidentFlipRate ? 'var(--bad)' : undefined }}>
                     {fmtPct(r.confidentFlipRate)}
                     {r.confidentFlipRateAboveFloor !== null && (
                       <div className="sub">above floor {fmtPct(r.confidentFlipRateAboveFloor)}</div>
                     )}
                   </td>
+                  <td className="num">{fmtCi(r.uncertainty?.confidentFlipRateCi, fmtPct)}</td>
                   <td className="num">{fmtPct(r.nearTieRate)}</td>
                   <td className="num">
                     {r.agree}/{r.total} ({fmtPct(r.top1Rate, 1)})
@@ -107,6 +132,11 @@ export function FidelityTab({ facts }: { facts: QuantCheckFacts }) {
                   </td>
                   <td>
                     <span className={`chip ${r.passed ? 'ok' : 'bad'}`}>{r.passed ? 'pass' : 'fail'}</span>
+                  </td>
+                  <td>
+                    <span className={`chip ${r.confidence === 'clear pass' ? 'ok' : r.confidence === 'clear fail' ? 'bad' : ''}`}>
+                      {r.confidence ?? '—'}
+                    </span>
                   </td>
                   <td>
                     <span className={`chip ${agrees(r) ? 'ok' : 'bad'}`}>
@@ -124,7 +154,7 @@ export function FidelityTab({ facts }: { facts: QuantCheckFacts }) {
           {verdict.failures.map((f) => (
             <li key={`${f.quant}|${f.metric}|${f.preset ?? ''}`}>
               <b>{f.quant}</b> fails {f.metric}
-              {f.preset ? ` on ${f.preset}` : ''}: value {f.value} &gt; threshold {f.threshold}
+              {f.preset ? ` on ${f.preset}` : ''}: {failureReason(f)}
             </li>
           ))}
         </ul>

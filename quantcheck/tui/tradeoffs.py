@@ -14,6 +14,7 @@ from textual.containers import VerticalScroll
 from textual.screen import Screen
 from textual.widgets import DataTable, Footer, Input, Static
 
+from ..summary import recommend_detail
 from . import render as R
 
 PASS_STYLE = R.GREEN
@@ -21,7 +22,7 @@ FAIL_STYLE = R.RED
 PENDING_STYLE = R.MUTED
 MARK = '●'
 TABLE_COLUMNS = ('Quant', 'Device', 'Size', 'Tokens/s', 'Speedup', 'Peak memory',
-                 'KLD', 'Implausible', 'Regressions', 'Gate')
+                 'KLD', 'KLD 95% CI', 'Confidence', 'Implausible', 'Regressions', 'Gate')
 GB = 1e9
 
 
@@ -249,6 +250,14 @@ def row_info(state, key):
     ref_tps = ref.get('tokensPerSecond')
     speedup = tps / ref_tps if tps is not None and ref_tps else None
     judge = _call(state, 'judgement_summary', key) or {}
+    uncertainty = _call(state, 'uncertainty_for', key) or {}
+    confidence = None
+    conf_fn = getattr(state, 'confidence_for', None)
+    if conf_fn is not None:
+        try:
+            confidence = conf_fn(key)
+        except (KeyError, TypeError, ValueError, AttributeError):
+            confidence = None
     passed = getattr(row, 'passed', None) if row is not None else None
     kld = getattr(row, 'mean_kld', None) if row is not None else None
     regs = getattr(row, 'regressions', None) if row is not None else None
@@ -258,7 +267,8 @@ def row_info(state, key):
         'tokensPerSecond': tps, 'speedup': speedup,
         'peakMemoryBytes': perf.get('peakMemoryBytes'),
         'memoryKind': perf.get('memoryKind'),
-        'meanKld': kld, 'implausibleRate': judge.get('implausibleRate'),
+        'meanKld': kld, 'kldCi': uncertainty.get('kldCi'), 'confidence': confidence,
+        'implausibleRate': judge.get('implausibleRate'),
         'regressions': sum(regs.values()) if isinstance(regs, dict) else 0,
         'passed': passed, 'hasPerformance': bool(perf),
     }
@@ -290,6 +300,14 @@ def row_cells(r):
         mem = Text(label)
     kld = r.get('meanKld')
     kld_cell = Text(R.fmt_kld(kld), style=FAIL_STYLE if kld is None else None)
+    ci = r.get('kldCi')
+    if isinstance(ci, dict) and ci.get('low') is not None and ci.get('high') is not None:
+        ci_cell = Text(f"[{R.fmt_kld(ci['low'])}\u2013{R.fmt_kld(ci['high'])}]", style=R.MUTED)
+    else:
+        ci_cell = Text('\u2014', style=PENDING_STYLE)
+    label = r.get('confidence')
+    conf_style = {'clear pass': PASS_STYLE, 'borderline': R.AMBER, 'clear fail': FAIL_STYLE}.get(label)
+    conf_cell = Text(label if label else '\u2014', style=conf_style or PENDING_STYLE)
     rate = r.get('implausibleRate')
     rate_cell = Text(R.fmt_pct(rate) if rate is not None else '—')
     regs = r.get('regressions') or 0
@@ -297,54 +315,26 @@ def row_cells(r):
     return (
         Text(str(r['quant'])), Text(str(r['backend'])), Text(_fmt_gb(r.get('sizeBytes'))),
         Text(_fmt_rate(r.get('tokensPerSecond'))), Text(_fmt_x(r.get('speedup'))),
-        mem, kld_cell, rate_cell, reg_cell, _gate(r.get('passed')),
+        mem, kld_cell, ci_cell, conf_cell, rate_cell, reg_cell, _gate(r.get('passed')),
     )
 
 
 # ------------------------------------------------------------ recommendation
 def recommend(rows, budget_bytes):
-    """Best-quality passing quant whose peak memory (fallback: size) fits the
-    budget; equal quality is broken by speed. Returns (key, reason)."""
-    passing = [r for r in rows or () if r.get('passed') is True]
-    if not passing:
-        return None, 'no passing quant yet'
-    sized = [r for r in passing if (r.get('peakMemoryBytes') if r.get('peakMemoryBytes') is not None
-                                    else r.get('sizeBytes')) is not None]
-
-    def mem(r):
-        peak = r.get('peakMemoryBytes')
-        return peak if peak is not None else r.get('sizeBytes')
-
-    fits = [r for r in sized if budget_bytes is None or mem(r) <= budget_bytes]
-    if not fits:
-        if not sized:
-            return None, 'no size known for the passing quants'
-        smallest = min(sized, key=mem)
-        return None, (f'no passing quant fits {_fmt_gb(budget_bytes)} '
-                      f'(smallest: {smallest["quant"]} at {_fmt_gb(mem(smallest))})')
-
-    def rank(r):
-        kld = r.get('meanKld')
-        tps = r.get('tokensPerSecond')
-        return (kld is None, kld if kld is not None else 0.0, -(tps or 0.0))
-
-    best = min(fits, key=rank)
-    parts = [f'KLD {R.fmt_kld(best.get("meanKld"))}']
-    if best.get('tokensPerSecond') is not None:
-        parts.append(f'{_fmt_rate(best["tokensPerSecond"])} tok/s')
-    kind = best.get('memoryKind')
-    parts.append(f'peak {R.fmt_bytes(mem(best))}' + (f' {kind}' if kind else ''))
-    where = f'fits {_fmt_gb(budget_bytes)}' if budget_bytes is not None else 'best passing quant'
-    reason = (f'{best["quant"]} on {best["backend"]} {where}: '
-              + ', '.join(parts))
-    return best['key'], reason
+    """The same pure recommendation as `quantcheck summary` (summary.recommend):
+    a quant must pass on every backend; a budget filters by peak memory, else
+    file size; quality is the lowest KLD. Returns (key, reason)."""
+    rec, _, note = recommend_detail(rows, budget_bytes)
+    if rec is None:
+        return None, note
+    return (rec['quant'], rec['backend']), f"{rec['quant']} on {rec['backend']}: {rec['reason']}"
 
 
 # ---------------------------------------------------------------- plot data
-def scatter_points(state, y_mode='kld'):
+def scatter_points(state, y_mode='kld', rows=None):
     """Plot points: x = size in GB, y = mean KLD or implausible rate."""
     pts = []
-    for r in table_rows(state):
+    for r in (table_rows(state) if rows is None else rows):
         size = r.get('sizeBytes')
         y = r.get('meanKld') if y_mode == 'kld' else r.get('implausibleRate')
         status = r.get('passed')
@@ -355,8 +345,9 @@ def scatter_points(state, y_mode='kld'):
     return pts
 
 
-def has_judgements(state):
-    return any(r.get('implausibleRate') is not None for r in table_rows(state))
+def has_judgements(state, rows=None):
+    return any(r.get('implausibleRate') is not None
+               for r in (table_rows(state) if rows is None else rows))
 
 
 # --------------------------------------------------------------------- screen
@@ -380,6 +371,8 @@ class TradeoffsScreen(Screen):
         super().__init__()
         self.metric = 'kld'
         self._budget_gb = '' if budget_gb is None else str(budget_gb)
+        self._rows = None
+        self._rows_stamp = None
 
     def compose(self) -> ComposeResult:
         yield Static(id='title', classes='title')
@@ -418,28 +411,55 @@ class TradeoffsScreen(Screen):
             return None
         return value * GB if value >= 0 and math.isfinite(value) else None
 
-    def _refresh_recommendation(self):
+    def _state_stamp(self, state):
+        """Changes when any input of the table rows can change."""
+        rows = getattr(state, 'rows', None) or {}
+        return (getattr(state, 'structure', None), len(getattr(state, 'events', ()) or ()),
+                getattr(state, 'finished', None),
+                tuple((k, getattr(r, 'passed', None)) for k, r in rows.items()),
+                repr(getattr(state, 'thresholds', None)),
+                repr(getattr(state, 'noise_floor', None)))
+
+    def table_rows(self):
+        """The table rows, recomputed only when the state changed (a budget
+        keystroke reuses them, so no bootstrap runs again)."""
         state = self.app.state
-        rows = table_rows(state)
+        stamp = self._state_stamp(state)
+        if self._rows is None or stamp != self._rows_stamp:
+            self._rows = table_rows(state)
+            self._rows_stamp = stamp
+        return self._rows
+
+    def _refresh_recommendation(self, rows=None):
+        if rows is None:
+            rows = self.table_rows()
         text = self._budget_gb.strip() if isinstance(self._budget_gb, str) else ''
         box = self.query_one('#recommend', Static)
         if text and self.budget_bytes() is None:
             box.update(Text('Recommendation: enter a memory budget in GB, e.g. 8', style=R.AMBER))
             return
-        key, reason = recommend(rows, self.budget_bytes())
-        line = Text()
-        line.append('Recommendation: ', style='bold')
-        if key is None:
-            line.append(reason, style=PENDING_STYLE)
+        rec, _, note = recommend_detail(rows, self.budget_bytes())
+        if rec is None:
+            box.update(Text(f'Recommendation: {note}', style=PENDING_STYLE))
+            return
+        first = Text()
+        first.append('Recommendation: ', style='bold')
+        first.append(f"{rec['quant']} on {rec['backend']}: ", style=PASS_STYLE)
+        first.append(rec['reason'], style=PENDING_STYLE)
+        best = rec.get('bestQuality')
+        if best and best['quant'] != rec['quant']:
+            second = Text('\nBest quality: ', style='bold')
+            second.append(f"{best['quant']} on {best['backend']}: ", style=PASS_STYLE)
+            second.append(best['reason'], style=PENDING_STYLE)
+            box.update(Text('\n').join([first, second]))
         else:
-            line.append(reason, style=PASS_STYLE)
-        box.update(line)
+            box.update(first)
 
     def refresh_data(self):
         from .screens import fill_table
         state = self.app.state
-        rows = table_rows(state)
-        perf = has_performance(state)
+        rows = self.table_rows()
+        perf = any(r.get('hasPerformance') for r in rows)
         implausible = self.metric == 'implausible'
         y_label = 'implausible rate' if implausible else 'mean KLD (log)'
         y_fmt = (lambda v: f'{v * 100:.1f}%') if implausible else R.fmt_kld
@@ -447,15 +467,15 @@ class TradeoffsScreen(Screen):
         title.append('x: size (GB)   y: ' + y_label, style=R.MUTED)
         self.query_one('#title', Static).update(title)
         size = self.app.size
-        plot = scatter(scatter_points(state, self.metric), width=max(size.width - 4, 28),
+        plot = scatter(scatter_points(state, self.metric, rows=rows), width=max(size.width - 4, 28),
                        height=14, x_label='size (GB)', y_label=y_label,
                        log_y=not implausible, x_fmt=lambda v: f'{v:.2f}', y_fmt=y_fmt)
         self.query_one('#plot', Static).update(plot)
         fill_table(self.query_one('#tradeoffs', DataTable), TABLE_COLUMNS,
                    [row_cells(r) for r in rows])
-        self._refresh_recommendation()
+        self._refresh_recommendation(rows)
         if perf:
-            note = ('m  toggle KLD / implausible rate' if has_judgements(state)
+            note = ('m  toggle KLD / implausible rate' if has_judgements(state, rows)
                     else 'Press m to switch the y axis when judgements are recorded')
             self.query_one('#note', Static).update(Text(note, style=R.MUTED))
         else:

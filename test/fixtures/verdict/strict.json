@@ -1,0 +1,749 @@
+{
+ "thresholds": {
+  "source": "strict.toml",
+  "marginThreshold": 0.6931471805599453,
+  "maxKld": 0.02,
+  "maxConfidentFlipRate": 0.005,
+  "maxOutcomeRegressions": {
+   "default": 2,
+   "presets": {}
+  },
+  "requireTemplateMatch": false,
+  "judgeUnusualRatio": 0.1,
+  "judgeImplausibleRatio": 0.01,
+  "maxImplausibleRate": null,
+  "gate": "strict"
+ },
+ "fidelity": {
+  "format": "quantcheck-fidelity/1",
+  "model": "Fake/Model",
+  "repo": "Fake/Repo",
+  "revision": "rev1",
+  "llamaCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "marginThreshold": 0.6931471805599453,
+  "kldMethod": "lower bound",
+  "expectedOrder": [
+   "Q8_0",
+   "Q4_K_M",
+   "Q3_K_M"
+  ],
+  "variants": [
+   {
+    "chat": false,
+    "referencePack": {
+     "dir": "packs/ref",
+     "model": {
+      "path": "ref.gguf",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "bytes": 1000
+     },
+     "workload": {
+      "promptsFile": "prompts.json",
+      "promptsSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "promptLabels": [
+       "p0"
+      ]
+     },
+     "engine": {
+      "llamaCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "buildFlags": {},
+      "backend": "CUDA",
+      "n_gpu_layers": 99,
+      "threads": 8,
+      "threadsBatch": 8,
+      "device": "GPU",
+      "gpu": "Fake GPU",
+      "driver": "1.0"
+     },
+     "data": {
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+     }
+    },
+    "quants": {
+     "Q8_0": {
+      "quant": {
+       "path": "Q8_0.gguf",
+       "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+       "bytes": 2000
+      },
+      "engine": {},
+      "metrics": {
+       "positions": 100,
+       "k": 8,
+       "marginThreshold": 0.6931471805599453,
+       "top1Agreement": {
+        "agree": 100,
+        "total": 100,
+        "rate": 1.0
+       },
+       "kld": {
+        "mean": 0.001
+       },
+       "flips": {
+        "total": 0,
+        "nearTie": 0,
+        "confident": 0,
+        "confidentRateOfPositions": 0.0
+       },
+       "flipExamples": [],
+       "perPrompt": [
+        {
+         "prompt": 0,
+         "label": "p0",
+         "positions": 25,
+         "meanKld": 0.001,
+         "flips": {
+          "total": 0,
+          "nearTie": 0,
+          "confident": 0
+         },
+         "top1Agreement": {
+          "agree": 25,
+          "total": 25,
+          "rate": 1.0
+         }
+        },
+        {
+         "prompt": 1,
+         "label": "p1",
+         "positions": 25,
+         "meanKld": 0.001,
+         "flips": {
+          "total": 0,
+          "nearTie": 0,
+          "confident": 0
+         },
+         "top1Agreement": {
+          "agree": 25,
+          "total": 25,
+          "rate": 1.0
+         }
+        },
+        {
+         "prompt": 2,
+         "label": "p2",
+         "positions": 25,
+         "meanKld": 0.001,
+         "flips": {
+          "total": 0,
+          "nearTie": 0,
+          "confident": 0
+         },
+         "top1Agreement": {
+          "agree": 25,
+          "total": 25,
+          "rate": 1.0
+         }
+        },
+        {
+         "prompt": 3,
+         "label": "p3",
+         "positions": 25,
+         "meanKld": 0.001,
+         "flips": {
+          "total": 0,
+          "nearTie": 0,
+          "confident": 0
+         },
+         "top1Agreement": {
+          "agree": 25,
+          "total": 25,
+          "rate": 1.0
+         }
+        }
+       ]
+      }
+     },
+     "Q4_K_M": {
+      "quant": {
+       "path": "Q4_K_M.gguf",
+       "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+       "bytes": 1000
+      },
+      "engine": {},
+      "metrics": {
+       "positions": 100,
+       "k": 8,
+       "marginThreshold": 0.6931471805599453,
+       "top1Agreement": {
+        "agree": 100,
+        "total": 100,
+        "rate": 1.0
+       },
+       "kld": {
+        "mean": 0.015
+       },
+       "flips": {
+        "total": 0,
+        "nearTie": 0,
+        "confident": 0,
+        "confidentRateOfPositions": 0.0
+       },
+       "flipExamples": [],
+       "perPrompt": [
+        {
+         "prompt": 0,
+         "label": "p0",
+         "positions": 50,
+         "meanKld": 0.001,
+         "flips": {
+          "total": 0,
+          "nearTie": 0,
+          "confident": 0
+         },
+         "top1Agreement": {
+          "agree": 50,
+          "total": 50,
+          "rate": 1.0
+         }
+        },
+        {
+         "prompt": 1,
+         "label": "p1",
+         "positions": 50,
+         "meanKld": 0.029,
+         "flips": {
+          "total": 0,
+          "nearTie": 0,
+          "confident": 0
+         },
+         "top1Agreement": {
+          "agree": 50,
+          "total": 50,
+          "rate": 1.0
+         }
+        }
+       ]
+      }
+     },
+     "Q3_K_M": {
+      "quant": {
+       "path": "Q3_K_M.gguf",
+       "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+       "bytes": 800
+      },
+      "engine": {},
+      "metrics": {
+       "positions": 100,
+       "k": 8,
+       "marginThreshold": 0.6931471805599453,
+       "top1Agreement": {
+        "agree": 100,
+        "total": 100,
+        "rate": 1.0
+       },
+       "kld": {
+        "mean": 0.03
+       },
+       "flips": {
+        "total": 0,
+        "nearTie": 0,
+        "confident": 0,
+        "confidentRateOfPositions": 0.0
+       },
+       "flipExamples": [],
+       "perPrompt": [
+        {
+         "prompt": 0,
+         "label": "p0",
+         "positions": 50,
+         "meanKld": 0.03,
+         "flips": {
+          "total": 0,
+          "nearTie": 0,
+          "confident": 0
+         },
+         "top1Agreement": {
+          "agree": 50,
+          "total": 50,
+          "rate": 1.0
+         }
+        },
+        {
+         "prompt": 1,
+         "label": "p1",
+         "positions": 50,
+         "meanKld": 0.03,
+         "flips": {
+          "total": 0,
+          "nearTie": 0,
+          "confident": 0
+         },
+         "top1Agreement": {
+          "agree": 50,
+          "total": 50,
+          "rate": 1.0
+         }
+        }
+       ]
+      }
+     }
+    }
+   }
+  ]
+ },
+ "outcomes": {
+  "format": "quantcheck-outcomes/1",
+  "model": "Fake/Model",
+  "engine": {},
+  "weights": {
+   "Q8_0": {
+    "path": "Q8_0.gguf",
+    "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "bytes": 0
+   },
+   "Q4_K_M": {
+    "path": "Q4_K_M.gguf",
+    "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "bytes": 0
+   },
+   "Q3_K_M": {
+    "path": "Q3_K_M.gguf",
+    "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "bytes": 0
+   }
+  },
+  "presets": [
+   {
+    "file": "workloads/qa.jsonl",
+    "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "caseCount": 10,
+    "promptsSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "quants": {
+     "Q8_0": {
+      "summary": {
+       "cases": 10,
+       "outcomes": {
+        "unchanged_pass": 10,
+        "unchanged_fail": 0,
+        "regression": 0,
+        "improvement": 0
+       },
+       "divergence": {
+        "identical": 5,
+        "medianFirstPosition": 2
+       }
+      },
+      "regressions": []
+     },
+     "Q4_K_M": {
+      "summary": {
+       "cases": 10,
+       "outcomes": {
+        "unchanged_pass": 10,
+        "unchanged_fail": 0,
+        "regression": 0,
+        "improvement": 0
+       },
+       "divergence": {
+        "identical": 5,
+        "medianFirstPosition": 2
+       }
+      },
+      "regressions": []
+     },
+     "Q3_K_M": {
+      "summary": {
+       "cases": 10,
+       "outcomes": {
+        "unchanged_pass": 0,
+        "unchanged_fail": 0,
+        "regression": 5,
+        "improvement": 5
+       },
+       "divergence": {
+        "identical": 5,
+        "medianFirstPosition": 2
+       }
+      },
+      "regressions": [
+       {
+        "id": "case-1",
+        "refMargin": 1.25,
+        "firstDivergence": {
+         "position": 1,
+         "kind": "token"
+        },
+        "refText": "7",
+        "quantText": "70",
+        "refReason": "exact match",
+        "quantReason": "not accepted"
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ "report": {
+  "format": "quantcheck-report/1",
+  "createdUtc": "2026-01-01T00:00:00Z",
+  "model": "Fake/Model",
+  "repo": "Fake/Repo",
+  "revision": "rev1",
+  "run": {
+   "backend": "CUDA",
+   "threads": 8,
+   "n_gpu_layers": 99,
+   "device": "GPU",
+   "gpu": "Fake GPU",
+   "driver": "1.0",
+   "llamaCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "buildFlags": {},
+   "variants": [
+    "plain"
+   ]
+  },
+  "thresholds": {
+   "source": "strict.toml",
+   "marginThreshold": 0.6931471805599453,
+   "maxKld": 0.02,
+   "maxConfidentFlipRate": 0.005,
+   "maxOutcomeRegressions": {
+    "default": 2,
+    "presets": {}
+   },
+   "requireTemplateMatch": false,
+   "judgeUnusualRatio": 0.1,
+   "judgeImplausibleRatio": 0.01,
+   "maxImplausibleRate": null,
+   "gate": "strict"
+  },
+  "fidelity": {
+   "positions": 100,
+   "k": 8,
+   "marginThreshold": 0.6931471805599453,
+   "effectiveMarginThreshold": 0.6931471805599453,
+   "kldMethod": "lower bound",
+   "perQuant": [
+    {
+     "quant": "Q8_0",
+     "bytes": 2000,
+     "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "positions": 100,
+     "k": 8,
+     "kldMean": 0.001,
+     "kldByVariant": [
+      0.001
+     ],
+     "confidentFlipRate": 0.0,
+     "confidentFlipRateByVariant": [
+      0.0
+     ],
+     "top1Agreement": {
+      "agree": 100,
+      "total": 100,
+      "rate": 1.0
+     },
+     "confidentFlips": 0,
+     "nearTieFlips": 0,
+     "flipsTotal": 0,
+     "chatTemplate": null,
+     "judgement": null,
+     "implausibleRate": null,
+     "engine": {},
+     "failures": [],
+     "checks": [
+      {
+       "metric": "kld",
+       "value": 0.001,
+       "threshold": 0.02,
+       "confidence": "clear pass",
+       "ci": {
+        "low": 0.001,
+        "high": 0.001
+       }
+      },
+      {
+       "metric": "confident_flip_rate",
+       "value": 0.0,
+       "threshold": 0.005,
+       "confidence": "clear pass",
+       "ci": {
+        "low": 0.0,
+        "high": 0.0
+       }
+      }
+     ],
+     "uncertainty": {
+      "method": "prompt bootstrap percentile",
+      "unit": "prompt",
+      "resamples": 2000,
+      "seed": 20260101,
+      "level": 0.95,
+      "kldCi": {
+       "low": 0.001,
+       "high": 0.001
+      },
+      "confidentFlipRateCi": {
+       "low": 0.0,
+       "high": 0.0
+      }
+     },
+     "passed": true
+    },
+    {
+     "quant": "Q4_K_M",
+     "bytes": 1000,
+     "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "positions": 100,
+     "k": 8,
+     "kldMean": 0.015,
+     "kldByVariant": [
+      0.015
+     ],
+     "confidentFlipRate": 0.0,
+     "confidentFlipRateByVariant": [
+      0.0
+     ],
+     "top1Agreement": {
+      "agree": 100,
+      "total": 100,
+      "rate": 1.0
+     },
+     "confidentFlips": 0,
+     "nearTieFlips": 0,
+     "flipsTotal": 0,
+     "chatTemplate": null,
+     "judgement": null,
+     "implausibleRate": null,
+     "engine": {},
+     "failures": [
+      {
+       "quant": "Q4_K_M",
+       "metric": "kld",
+       "value": 0.015,
+       "threshold": 0.02,
+       "confidence": "borderline",
+       "ci": {
+        "low": 0.001,
+        "high": 0.029000000000000005
+       }
+      }
+     ],
+     "checks": [
+      {
+       "metric": "kld",
+       "value": 0.015,
+       "threshold": 0.02,
+       "confidence": "borderline",
+       "ci": {
+        "low": 0.001,
+        "high": 0.029000000000000005
+       }
+      },
+      {
+       "metric": "confident_flip_rate",
+       "value": 0.0,
+       "threshold": 0.005,
+       "confidence": "clear pass",
+       "ci": {
+        "low": 0.0,
+        "high": 0.0
+       }
+      }
+     ],
+     "uncertainty": {
+      "method": "prompt bootstrap percentile",
+      "unit": "prompt",
+      "resamples": 2000,
+      "seed": 20260101,
+      "level": 0.95,
+      "kldCi": {
+       "low": 0.001,
+       "high": 0.029000000000000005
+      },
+      "confidentFlipRateCi": {
+       "low": 0.0,
+       "high": 0.0
+      }
+     },
+     "passed": false
+    },
+    {
+     "quant": "Q3_K_M",
+     "bytes": 800,
+     "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "positions": 100,
+     "k": 8,
+     "kldMean": 0.03,
+     "kldByVariant": [
+      0.03
+     ],
+     "confidentFlipRate": 0.0,
+     "confidentFlipRateByVariant": [
+      0.0
+     ],
+     "top1Agreement": {
+      "agree": 100,
+      "total": 100,
+      "rate": 1.0
+     },
+     "confidentFlips": 0,
+     "nearTieFlips": 0,
+     "flipsTotal": 0,
+     "chatTemplate": null,
+     "judgement": null,
+     "implausibleRate": null,
+     "engine": {},
+     "failures": [
+      {
+       "quant": "Q3_K_M",
+       "metric": "kld",
+       "value": 0.03,
+       "threshold": 0.02
+      }
+     ],
+     "checks": [
+      {
+       "metric": "kld",
+       "value": 0.03,
+       "threshold": 0.02,
+       "confidence": "clear fail",
+       "ci": {
+        "low": 0.03,
+        "high": 0.03
+       }
+      },
+      {
+       "metric": "confident_flip_rate",
+       "value": 0.0,
+       "threshold": 0.005,
+       "confidence": "clear pass",
+       "ci": {
+        "low": 0.0,
+        "high": 0.0
+       }
+      }
+     ],
+     "uncertainty": {
+      "method": "prompt bootstrap percentile",
+      "unit": "prompt",
+      "resamples": 2000,
+      "seed": 20260101,
+      "level": 0.95,
+      "kldCi": {
+       "low": 0.03,
+       "high": 0.03
+      },
+      "confidentFlipRateCi": {
+       "low": 0.0,
+       "high": 0.0
+      }
+     },
+     "passed": false
+    }
+   ]
+  },
+  "outcomes": {
+   "presets": [
+    {
+     "preset": "qa",
+     "file": "workloads/qa.jsonl",
+     "caseCount": 10,
+     "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+     "promptsSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+     "perQuant": [
+      {
+       "quant": "Q8_0",
+       "cases": 10,
+       "unchangedPass": 10,
+       "unchangedFail": 0,
+       "regression": 0,
+       "improvement": 0,
+       "netRegression": 0,
+       "mcnemarPValue": 1.0,
+       "identical": 5,
+       "medianFirstDivergence": 2,
+       "regressionThreshold": 2,
+       "confidence": "clear pass",
+       "passed": true
+      },
+      {
+       "quant": "Q4_K_M",
+       "cases": 10,
+       "unchangedPass": 10,
+       "unchangedFail": 0,
+       "regression": 0,
+       "improvement": 0,
+       "netRegression": 0,
+       "mcnemarPValue": 1.0,
+       "identical": 5,
+       "medianFirstDivergence": 2,
+       "regressionThreshold": 2,
+       "confidence": "clear pass",
+       "passed": true
+      },
+      {
+       "quant": "Q3_K_M",
+       "cases": 10,
+       "unchangedPass": 0,
+       "unchangedFail": 0,
+       "regression": 5,
+       "improvement": 5,
+       "netRegression": 0,
+       "mcnemarPValue": 0.623046875,
+       "identical": 5,
+       "medianFirstDivergence": 2,
+       "regressionThreshold": 2,
+       "confidence": "clear pass",
+       "passed": true
+      }
+     ]
+    }
+   ]
+  },
+  "noiseFloor": {
+   "status": "not measured",
+   "note": "reference-vs-reference noise floor across threads and backends is measured in phase 5; until then flips above the margin threshold are reported without subtracting a floor"
+  },
+  "flagged": {
+   "confidentFlips": [],
+   "regressions": [
+    {
+     "quant": "Q3_K_M",
+     "preset": "qa",
+     "id": "case-1",
+     "refMargin": 1.25,
+     "firstDivergence": {
+      "position": 1,
+      "kind": "token"
+     },
+     "refText": "7",
+     "quantText": "70",
+     "refReason": "exact match",
+     "quantReason": "not accepted"
+    }
+   ]
+  },
+  "verdict": {
+   "passed": true,
+   "gate": "strict",
+   "smallestQuant": "Q8_0",
+   "smallestQuantBytes": 2000,
+   "smallestQuantNote": null,
+   "passingQuants": [
+    "Q8_0"
+   ],
+   "failures": [
+    {
+     "quant": "Q4_K_M",
+     "metric": "kld",
+     "value": 0.015,
+     "threshold": 0.02,
+     "confidence": "borderline",
+     "ci": {
+      "low": 0.001,
+      "high": 0.029000000000000005
+     }
+    },
+    {
+     "quant": "Q3_K_M",
+     "metric": "kld",
+     "value": 0.03,
+     "threshold": 0.02
+    }
+   ]
+  }
+ }
+}

@@ -114,17 +114,24 @@ are applied to the above-floor values (`kld_above_floor`,
 `confident_flip_rate_above_floor`), and flagged confident flips are limited to
 margins above the floor. Without the option the raw values are gated as before.
 
+Each prompt records all `flipMargins`, including near ties, so a new effective
+cutoff applies to the point rate and its interval alike. If a variant lacks
+complete prompts or a metric cannot be reconciled with its totals, its interval
+is unavailable rather than estimated from partial data.
+
 The report contains:
 
 - verdict: pass/fail, the **smallest quant (by GGUF bytes) meeting every
-  threshold**, the passing quants and every failing (quant, metric, value,
-  threshold);
+  threshold** (null, with a note, when any quant size is unknown), the passing
+  quants and every failing (quant, metric, value, threshold);
 - thresholds (source + values);
 - fidelity per quant: mean KLD (log-scale bar chart inline SVG), top-1
   agreement, confident / near-tie flips and the confident flip rate (second
-  inline SVG panel);
-- outcomes per preset: unchanged pass, regressions, cases, per-preset
-  threshold;
+  inline SVG panel), the 95% prompt-bootstrap intervals and the worst confidence
+  label across gated fidelity and outcome checks (`clear pass` / `borderline` / `clear fail`);
+- outcomes per preset: unchanged pass, regressions, improvements, net
+  regressions, the exact McNemar p-value, cases, per-preset threshold and the
+  check's confidence label;
 - flagged examples: top confident flips (decoded reference/quant token text,
   reference margin, prompt label, reference continuation) and top outcome
   regressions (reference vs quant text, reason, reference margin at the first
@@ -204,6 +211,14 @@ quantcheck summary --run DIR [--budget-gb N]
 `run` also accepts `--prompt TEXT` (repeatable) and `--workloads preset:<name>`.
 `hub download`, `models download` and `dataset import` return `runArgs` to pass to `run`.
 
+`summary` and the TUI tradeoffs screen consider quants with known size and KLD.
+With thresholds, a quant must pass on every backend. For a memory budget, use
+each backend's positive peak memory sample (file size if missing or zero) and
+compare the largest footprint to the budget. The best quality is the lowest
+KLD that fits, with speed breaking ties. Without a budget the primary pick is
+the smallest eligible quant; its footprint accompanies it in the JSON, and the
+best-quality pick is reported separately.
+
 ### `tui` — interactive terminal UI
 
 ```
@@ -239,6 +254,7 @@ max_kld = 0.02                          # mean KLD lower bound per quant, averag
 max_confident_flip_rate = 0.005         # confident flips / positions per quant
 max_outcome_regressions = 0             # default max regressions per quant and preset
 require_template_match = false          # fail a quant whose GGUF chat template differs from the reference's
+gate = "default"                        # "default" (point values) or "strict" (see below)
 
 [preset_regressions]                    # per-preset override (preset = workload file stem)
 qa-exact = 8
@@ -248,9 +264,27 @@ tool-calls = 0
 
 Flags override the file: `--max-kld`, `--max-confident-flip-rate`,
 `--max-outcome-regressions N` (default for all presets), `--preset-regressions
-NAME=N` (repeatable), `--margin-threshold`. Unknown keys, wrong types and
-out-of-range values are exit 2. A report with no `max_*` threshold at all is
-exit 2 (fail closed).
+NAME=N` (repeatable), `--margin-threshold`, `--strict-gate`. Unknown keys,
+wrong types and out-of-range values are exit 2. A report with no `max_*`
+threshold at all is exit 2 (fail closed).
+
+The **default gate** compares point values: KLD and confident flip rate against
+their thresholds, outcome regressions against the preset limit. Every report
+also records uncertainty: a 95% prompt-bootstrap interval for the gated mean KLD
+and confident flip rate (prompts are resampled with replacement, fixed seed,
+2000 resamples; above-floor values when a noise floor is measured), a confidence
+label per check (`clear pass` when the interval's upper bound is under the
+threshold, `clear fail` when its lower bound is over it, else `borderline`; a
+check without an interval is `borderline`), and per outcome row the net
+regressions (regressions − improvements) with an exact one-sided McNemar
+p-value. The **strict gate** (`gate = "strict"` or `--strict-gate`) passes a
+quant only when every check is `clear pass`; outcome rows are then judged on net
+regressions, and an outcome check with significantly more regressions than
+improvements (p ≤ 0.05) stays `borderline`. Strict borderline failures explain
+which interval or p-value blocked a pass, or why evidence is unavailable.
+The verdict records `"gate": "strict"`. The report commands recorded by `run`
+and by TUI export include the effective threshold overrides and `--strict-gate`
+when active, including when a flag overrode the config file.
 
 A quant passes when every configured criterion holds (including
 `chat_template_mismatch` when `require_template_match = true`). The gate passes

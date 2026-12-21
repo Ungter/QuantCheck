@@ -30,7 +30,9 @@ from . import metrics
 
 CONFIG_KEYS = ('margin_threshold', 'max_kld', 'max_confident_flip_rate',
                'max_outcome_regressions', 'preset_regressions', 'require_template_match',
-               'judge_unusual_ratio', 'judge_implausible_ratio', 'max_implausible_rate')
+               'judge_unusual_ratio', 'judge_implausible_ratio', 'max_implausible_rate',
+               'gate')
+GATE_MODES = ('default', 'strict')
 
 
 class ConfigError(RuntimeError):
@@ -58,7 +60,7 @@ def default_config():
             'maxOutcomeRegressions': {'default': None, 'presets': {}},
             'requireTemplateMatch': False,
             'judgeUnusualRatio': 0.1, 'judgeImplausibleRatio': 0.01,
-            'maxImplausibleRate': None}
+            'maxImplausibleRate': None, 'gate': 'default'}
 
 
 def parse_config(obj, source='<config>'):
@@ -106,6 +108,11 @@ def parse_config(obj, source='<config>'):
     if 'max_implausible_rate' in obj:
         cfg['maxImplausibleRate'] = _check_number(obj['max_implausible_rate'], 'max_implausible_rate',
                                                   source, lo=0.0, hi=1.0)
+    if 'gate' in obj:
+        if not isinstance(obj['gate'], str) or obj['gate'] not in GATE_MODES:
+            raise ConfigError(f"{source}: gate must be one of {list(GATE_MODES)}, "
+                              f"got {obj['gate']!r}")
+        cfg['gate'] = obj['gate']
     return cfg
 
 
@@ -159,7 +166,7 @@ def parse_preset_regressions(items):
 
 def merge_config(base, *, max_kld=None, max_confident_flip_rate=None, max_outcome_regressions=None,
                  preset_regressions=None, margin_threshold=None, max_implausible_rate=None,
-                 source_note=None):
+                 strict_gate=False, source_note=None):
     """Return a copy of `base` with the given flag values applied."""
     cfg = {'source': base.get('source'), 'marginThreshold': base['marginThreshold'],
            'maxKld': base['maxKld'], 'maxConfidentFlipRate': base['maxConfidentFlipRate'],
@@ -168,7 +175,8 @@ def merge_config(base, *, max_kld=None, max_confident_flip_rate=None, max_outcom
            'requireTemplateMatch': bool(base.get('requireTemplateMatch')),
            'judgeUnusualRatio': base.get('judgeUnusualRatio', 0.1),
            'judgeImplausibleRatio': base.get('judgeImplausibleRatio', 0.01),
-           'maxImplausibleRate': base.get('maxImplausibleRate')}
+           'maxImplausibleRate': base.get('maxImplausibleRate'),
+           'gate': base.get('gate', 'default')}
     where = 'flag'
     if max_kld is not None:
         cfg['maxKld'] = _check_number(max_kld, '--max-kld', where, lo=0.0)
@@ -185,6 +193,8 @@ def merge_config(base, *, max_kld=None, max_confident_flip_rate=None, max_outcom
     if max_implausible_rate is not None:
         cfg['maxImplausibleRate'] = _check_number(max_implausible_rate, '--max-implausible-rate',
                                                   where, lo=0.0, hi=1.0)
+    if strict_gate:
+        cfg['gate'] = 'strict'
     _check_judge_ratios(cfg, where)
     if source_note:
         cfg['source'] = source_note

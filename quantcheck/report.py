@@ -6,6 +6,11 @@ from config.py and returns the report dict:
 
   verdict      pass/fail, the smallest quant (by GGUF bytes) meeting every
                threshold, the list of failing (quant, metric, value, threshold)
+               and the gate mode ('default' or opt-in 'strict')
+  uncertainty  per quant: 95% prompt-bootstrap intervals for the gated mean KLD
+               and confident flip rate, and per check a confidence label
+               ('clear pass' / 'borderline' / 'clear fail'); per outcome row
+               net regressions and the exact one-sided McNemar p-value
   fidelity     per quant: mean KLD, top-1 agreement, confident / near-tie flips
   outcomes     per preset and quant: outcome classes and regressions
   flagged      top confident flips (decoded text + reference margin) and top
@@ -74,7 +79,80 @@ def _fmt_bytes(n):
     return f'{n} B'
 
 
-def summarize_fidelity(fidelity):
+def _finite_number(value):
+    return isinstance(value, (float, int)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _prompt_stats(m, margin_floor):
+    """Validate coverage of one variant and count flips at the report's cutoff.
+
+    A missing prompt invalidates both intervals. If only the KLD or flip data
+    disagree with the variant totals, keep the other metric's interval.
+    """
+    prompts = m.get('perPrompt')
+    if not isinstance(prompts, list) or not prompts:
+        return []
+    examples = {}
+    if margin_floor is not None:
+        for ex in m.get('flipExamples') or []:
+            if isinstance(ex, dict) and type(ex.get('prompt')) is int:
+                examples.setdefault(ex['prompt'], []).append(ex.get('refMargin'))
+    seen = set()
+    stats = []
+    kld_ok = flips_ok = True
+    raw_confident = total_flips = 0
+    for pp in prompts:
+        if not isinstance(pp, dict):
+            return []
+        pi, n = pp.get('prompt'), pp.get('positions')
+        if (type(pi) is not int or pi < 0 or pi in seen or type(n) is not int or n <= 0):
+            return []
+        seen.add(pi)
+        mean = pp.get('meanKld')
+        kld_ok = kld_ok and _finite_number(mean)
+        flips = pp.get('flips') if isinstance(pp.get('flips'), dict) else {}
+        count, total = flips.get('confident'), flips.get('total')
+        if type(count) is not int or type(total) is not int or not 0 <= count <= total <= n:
+            flips_ok = False
+        else:
+            raw_confident += count
+            total_flips += total
+            if margin_floor is not None:
+                # Old runs may only have confident margins or capped examples.
+                # They are usable only if they cover every flip needed at this cutoff.
+                margins = pp.get('flipMargins', examples.get(pi, []))
+                if 'flipMargins' not in pp and 'confidentMargins' in pp:
+                    margins = pp['confidentMargins']
+                    total = count
+                if not isinstance(margins, list) or len(margins) != total or not all(
+                        _finite_number(x) for x in margins):
+                    flips_ok = False
+                else:
+                    count = sum(x > margin_floor for x in margins)
+        stats.append({'prompt': pi, 'positions': n, 'meanKld': mean, 'confident': count})
+    positions = sum(s['positions'] for s in stats)
+    if positions != m['positions']:
+        return []
+    if kld_ok:
+        mean = math.fsum(s['positions'] * s['meanKld'] for s in stats) / positions
+        kld_ok = math.isclose(mean, m['kld']['mean'], abs_tol=1e-12)
+    flips = m['flips']
+    flips_ok = (flips_ok and raw_confident == flips['confident']
+                and total_flips == flips['confident'] + flips['nearTie']
+                and math.isclose(raw_confident / positions, flips['confidentRateOfPositions']))
+    if flips_ok and margin_floor is not None:
+        margins = flips.get('refMargins') or []
+        flips_ok = (len(margins) == total_flips and sum(x > margin_floor for x in margins)
+                    == sum(s['confident'] for s in stats))
+    for s in stats:
+        if not kld_ok:
+            s['meanKld'] = None
+        if not flips_ok:
+            s['confident'] = None
+    return stats
+
+
+def summarize_fidelity(fidelity, *, flip_margin_floor=None):
     """quantcheck-fidelity/1 -> per-quant aggregates across variants."""
     if not isinstance(fidelity, dict) or fidelity.get('format') != 'quantcheck-fidelity/1':
         raise ReportError('fidelity result: expected format quantcheck-fidelity/1')
@@ -95,6 +173,7 @@ def summarize_fidelity(fidelity):
         klds, flip_rates, agree, total, conf, near, positions, k = [], [], 0, 0, 0, 0, 0, None
         bytes_, sha, engine = None, None, None
         flip_margins = []
+        prompt_stats = []
         chat_template = None
         judgements = []
         for v in variants:
@@ -112,6 +191,13 @@ def summarize_fidelity(fidelity):
             near += int(m['flips']['nearTie'])
             positions += int(m['positions'])
             flip_margins.extend(float(x) for x in m['flips'].get('refMargins') or [])
+            # Every variant must contribute. Never bootstrap just the surviving subset.
+            if prompt_stats is not None:
+                stats = _prompt_stats(m, flip_margin_floor)
+                if stats:
+                    prompt_stats.extend(stats)
+                else:
+                    prompt_stats = None
             tmpl = q.get('chatTemplate')
             if isinstance(tmpl, dict):
                 if chat_template is None:
@@ -142,6 +228,7 @@ def summarize_fidelity(fidelity):
             'nearTieFlips': near,
             'flipsTotal': conf + near,
             'flipMargins': flip_margins,
+            'promptStats': prompt_stats,
             'chatTemplate': chat_template,
             'judgement': judgement,
             'implausibleRate': judgement['implausibleRate'] if judgement else None,
@@ -239,52 +326,87 @@ def build_report(fidelity, outcomes, thresholds, *, receipt_ref=None, created=No
     if not qconfig.has_thresholds(thresholds):
         raise ReportError('no thresholds configured: give a config file (quantcheck.toml) or '
                           '--max-kld / --max-confident-flip-rate / --max-outcome-regressions')
-    per_quant = summarize_fidelity(fidelity)
     noise_block = _noise_block(noise_floor, noise_ref)
     measured = noise_block['status'] == 'measured'
     effective_margin = (max(float(thresholds['marginThreshold']), float(noise_block['flipMaxMargin']))
                         if measured else float(thresholds['marginThreshold']))
+    per_quant = summarize_fidelity(fidelity, flip_margin_floor=effective_margin if measured else None)
     quant_names = [q['quant'] for q in per_quant]
+    strict = thresholds.get('gate', 'default') == 'strict'
     failures = []
     for q in per_quant:
         q['failures'] = []
+        q['checks'] = []
         margins = [float(m) for m in q.pop('flipMargins', None) or []]
+        prompt_stats = q.pop('promptStats', None) or []
         if measured:
             above = [m for m in margins if m > effective_margin]
             q['flipsAboveFloor'] = len(above)
             q['confidentFlipRateAboveFloor'] = (len(above) / q['positions']) if q['positions'] else None
             q['kldMeanAboveFloor'] = max(0.0, float(q['kldMean']) - float(noise_block['kldMeanMax']))
+        # 95% prompt-bootstrap intervals for the gated values (above the floor when measured)
+        q['uncertainty'] = metrics.prompt_uncertainty(
+            prompt_stats, kld_floor=float(noise_block['kldMeanMax']) if measured else 0.0)
+
+        def gate_check(check, failed_default, failure_fields):
+            """Record one check; append a failure when the active gate fails it."""
+            q['checks'].append(check)
+            failure = None
+            if failed_default:
+                failure = dict(failure_fields)
+            elif strict and check['confidence'] != metrics.CLEAR_PASS:
+                failure = dict(failure_fields, confidence=check['confidence'])
+                if check.get('ci') is not None:
+                    failure['ci'] = check['ci']
+            if failure is not None:
+                q['failures'].append(failure)
+                failures.append(failure)
+
         max_kld = thresholds.get('maxKld')
         kld_value = q['kldMeanAboveFloor'] if measured else q['kldMean']
         kld_metric = 'kld_above_floor' if measured else 'kld'
-        if max_kld is not None and kld_value > max_kld:
-            failure = {'quant': q['quant'], 'metric': kld_metric, 'value': kld_value,
-                       'threshold': max_kld}
-            q['failures'].append(failure)
-            failures.append(failure)
+        if max_kld is not None:
+            kld_ci = q['uncertainty']['kldCi']
+            check = {'metric': kld_metric, 'value': kld_value, 'threshold': max_kld,
+                     'confidence': metrics.check_confidence(kld_value, max_kld, kld_ci)}
+            if kld_ci is not None:
+                check['ci'] = kld_ci
+            gate_check(check, kld_value > max_kld,
+                       {'quant': q['quant'], 'metric': kld_metric, 'value': kld_value,
+                        'threshold': max_kld})
         max_flip = thresholds.get('maxConfidentFlipRate')
         flip_value = q['confidentFlipRateAboveFloor'] if measured else q['confidentFlipRate']
         flip_metric = 'confident_flip_rate_above_floor' if measured else 'confident_flip_rate'
-        if max_flip is not None and flip_value > max_flip:
-            failure = {'quant': q['quant'], 'metric': flip_metric, 'value': flip_value,
-                       'threshold': max_flip}
-            q['failures'].append(failure)
-            failures.append(failure)
+        if max_flip is not None:
+            flip_ci = q['uncertainty']['confidentFlipRateCi']
+            check = {'metric': flip_metric, 'value': flip_value, 'threshold': max_flip,
+                     'confidence': metrics.check_confidence(flip_value, max_flip, flip_ci)}
+            if flip_ci is not None:
+                check['ci'] = flip_ci
+            gate_check(check, flip_value > max_flip,
+                       {'quant': q['quant'], 'metric': flip_metric, 'value': flip_value,
+                        'threshold': max_flip})
         max_impl = thresholds.get('maxImplausibleRate')
         if max_impl is not None:
             impl_rate = q.get('implausibleRate')
-            if impl_rate is None or impl_rate > max_impl:
-                failure = {'quant': q['quant'], 'metric': 'implausible_rate', 'value': impl_rate,
-                           'threshold': max_impl}
-                q['failures'].append(failure)
-                failures.append(failure)
+            impl_failed = impl_rate is None or impl_rate > max_impl
+            # a count ratio without per-prompt data: its label is the point comparison
+            check = {'metric': 'implausible_rate', 'value': impl_rate, 'threshold': max_impl,
+                     'confidence': metrics.CLEAR_FAIL if impl_failed else metrics.CLEAR_PASS}
+            gate_check(check, impl_failed,
+                       {'quant': q['quant'], 'metric': 'implausible_rate', 'value': impl_rate,
+                        'threshold': max_impl})
         if thresholds.get('requireTemplateMatch') and isinstance(q.get('chatTemplate'), dict) \
                 and not q['chatTemplate'].get('matches', True):
-            failure = {'quant': q['quant'], 'metric': 'chat_template_mismatch',
-                       'value': (q['chatTemplate'].get('sha256') or 'missing')[:16],
-                       'threshold': (q['chatTemplate'].get('referenceSha256') or 'reference')[:16]}
-            q['failures'].append(failure)
-            failures.append(failure)
+            tmpl_value = (q['chatTemplate'].get('sha256') or 'missing')[:16]
+            tmpl_thr = (q['chatTemplate'].get('referenceSha256') or 'reference')[:16]
+            gate_check({'metric': 'chat_template_mismatch', 'value': tmpl_value,
+                        'threshold': tmpl_thr, 'confidence': metrics.CLEAR_FAIL}, True,
+                       {'quant': q['quant'], 'metric': 'chat_template_mismatch',
+                        'value': tmpl_value, 'threshold': tmpl_thr})
+        elif thresholds.get('requireTemplateMatch'):
+            q['checks'].append({'metric': 'chat_template_mismatch', 'value': 'match',
+                                'threshold': 'match', 'confidence': metrics.CLEAR_PASS})
     reg_cfg = thresholds['maxOutcomeRegressions']
     presets_out = []
     for preset in outcomes.get('presets') or []:
@@ -300,23 +422,37 @@ def build_report(fidelity, outcomes, thresholds, *, receipt_ref=None, created=No
             summary = q.get('summary') or {}
             oc = summary.get('outcomes') or {}
             regressions = int(oc.get('regression', 0))
-            failed = thr is not None and regressions > thr
+            improvements = int(oc.get('improvement', 0))
+            net = regressions - improvements
+            p_value = metrics.mcnemar_exact_p(regressions, improvements)
+            value = net if strict else regressions
+            confidence = (metrics.outcome_confidence(value, thr, p_value)
+                          if thr is not None else None)
+            failed_default = thr is not None and regressions > thr
+            # strict: outcomes are judged on net regressions (and must be a clear pass)
+            failed = (confidence != metrics.CLEAR_PASS) if strict and thr is not None else failed_default
             row = {
                 'quant': name,
                 'cases': int(summary.get('cases', 0)),
                 'unchangedPass': int(oc.get('unchanged_pass', 0)),
                 'unchangedFail': int(oc.get('unchanged_fail', 0)),
                 'regression': regressions,
-                'improvement': int(oc.get('improvement', 0)),
+                'improvement': improvements,
+                'netRegression': net,
+                'mcnemarPValue': p_value,
                 'identical': int((summary.get('divergence') or {}).get('identical', 0)),
                 'medianFirstDivergence': (summary.get('divergence') or {}).get('medianFirstPosition'),
                 'regressionThreshold': thr,
+                'confidence': confidence,
                 'passed': not failed,
             }
             rows.append(row)
             if failed:
                 failure = {'quant': name, 'metric': 'outcome_regressions', 'preset': stem,
-                           'value': regressions, 'threshold': thr}
+                           'value': value if strict else regressions, 'threshold': thr}
+                if strict:
+                    failure['confidence'] = confidence
+                    failure['mcnemarPValue'] = p_value
                 failures.append(failure)
                 per_quant[quant_names.index(name)]['failures'].append(failure)
         presets_out.append({'preset': stem, 'file': preset['file'],
@@ -327,8 +463,12 @@ def build_report(fidelity, outcomes, thresholds, *, receipt_ref=None, created=No
     for q in per_quant:
         q['passed'] = not q['failures']
     passing = [q for q in per_quant if q['passed']]
+    smallest, smallest_note = None, None
     if passing and all(q['bytes'] is not None for q in per_quant):
         smallest = min(passing, key=lambda q: (q['bytes'], quant_names.index(q['quant'])))
+    elif passing:
+        unknown = ', '.join(q['quant'] for q in per_quant if q['bytes'] is None)
+        smallest_note = ('cannot label a smallest quant: unknown size for ' + unknown)
     else:
         smallest = passing[0] if passing else None
     flagged_flips, flagged_regs = _collect_flagged(fidelity, outcomes, quant_names,
@@ -369,8 +509,10 @@ def build_report(fidelity, outcomes, thresholds, *, receipt_ref=None, created=No
         'flagged': {'confidentFlips': flagged_flips, 'regressions': flagged_regs},
         'verdict': {
             'passed': bool(passing),
+            'gate': 'strict' if strict else 'default',
             'smallestQuant': smallest['quant'] if smallest else None,
             'smallestQuantBytes': smallest['bytes'] if smallest else None,
+            'smallestQuantNote': smallest_note,
             'passingQuants': [q['quant'] for q in passing],
             'failures': failures,
         },
@@ -507,6 +649,7 @@ def _threshold_rows(thresholds):
     rows.append(('judge unusual ratio', _fmt_float(thresholds.get('judgeUnusualRatio'), 4)))
     rows.append(('judge implausible ratio', _fmt_float(thresholds.get('judgeImplausibleRatio'), 4)))
     rows.append(('margin threshold (nats)', _fmt_float(thresholds.get('marginThreshold'), 4)))
+    rows.append(('gate', thresholds.get('gate', 'default')))
     return ''.join(f'<tr><th>{_esc(k)}</th><td class="num">{_esc(v)}</td></tr>' for k, v in rows)
 
 
@@ -517,38 +660,84 @@ def _runtime_text(info):
     return f"llama.cpp <code>{_esc(info.get('llamaCommit'))}</code>"
 
 
+def _fmt_ci(ci, digits=6):
+    """'[low, high]' of a confidence interval, or 'n/a'."""
+    if not isinstance(ci, dict):
+        return 'n/a'
+    return f"[{_fmt_float(ci.get('low'), digits)}, {_fmt_float(ci.get('high'), digits)}]"
+
+
+def quant_confidence(q, presets):
+    """Worst label across the quant's gated fidelity and outcome checks."""
+    labels = [c.get('confidence') for c in q.get('checks') or [] if isinstance(c, dict)]
+    labels.extend(row.get('confidence') for p in presets for row in p.get('perQuant') or []
+                  if row.get('quant') == q.get('quant'))
+    return metrics.worst_confidence(labels)
+
+
+def _confidence_cell(q, presets):
+    label = quant_confidence(q, presets)
+    cls = {metrics.CLEAR_PASS: 'good', metrics.CLEAR_FAIL: 'bad'}.get(label, 'muted')
+    return f"<td class='{cls}'>{_esc(label or 'n/a')}</td>"
+
+
+def failure_text(f):
+    """Plain-text failure reason shared by the CLI and the escaped HTML list."""
+    preset = f" [{f['preset']}]" if f.get('preset') else ''
+    metric = f['metric']
+    if metric == 'outcome_regressions' and 'mcnemarPValue' in f:
+        metric = 'net outcome_regressions'
+    value, limit = f['value'], f['threshold']
+    name = f"{f['quant']}: {metric}{preset}"
+    if value is None:
+        return f'{name}: unavailable (limit {limit})'
+    if f.get('confidence') == metrics.BORDERLINE:
+        if f.get('mcnemarPValue') is not None:
+            reason = f"McNemar p = {f['mcnemarPValue']:.6g} must exceed {metrics.MCNEMAR_ALPHA}"
+        elif f.get('ci') is not None:
+            reason = f"95% CI {_fmt_ci(f['ci'])} must be strictly below {limit}"
+        else:
+            reason = f'95% CI unavailable (limit {limit})'
+        return f'{name} = {value} (borderline: {reason})'
+    op = '!=' if metric == 'chat_template_mismatch' else '>'
+    return f'{name} = {value} {op} {limit}'
+
+
 def render_html(report, receipt=None):
     """Report dict (+ receipt) -> one self-contained HTML document."""
     v = report['verdict']
     verdict_cls = 'pass' if v['passed'] else 'fail'
     verdict_text = ('PASS' if v['passed'] else 'FAIL')
-    if v['passed']:
+    if v.get('gate') == 'strict':
+        verdict_text += ' (strict gate)'
+    if v['passed'] and v['smallestQuant']:
         detail = (f"smallest quant meeting all thresholds: <b>{_esc(v['smallestQuant'])}</b> "
                   f"({_esc(_fmt_bytes(v['smallestQuantBytes']))})")
+    elif v['passed']:
+        detail = _esc(v.get('smallestQuantNote') or 'smallest quant unknown')
     else:
         detail = 'no quant meets all thresholds'
     failures = ''
     if v['failures']:
-        items = ''.join(
-            f"<li>{_esc(f['quant'])}: {_esc(f['metric'])}"
-            f"{(' [' + _esc(f['preset']) + ']') if f.get('preset') else ''} = "
-            f"{_esc(_fmt_float(f['value'], 6) if isinstance(f['value'], float) else f['value'])} "
-            f"&gt; {_esc(f['threshold'])}</li>" for f in v['failures'])
+        items = ''.join(f'<li>{_esc(failure_text(f))}</li>' for f in v['failures'])
         failures = f'<ul>{items}</ul>'
 
+    presets = report['outcomes']['presets']
     noise = report.get('noiseFloor', {})
     measured = noise.get('status') == 'measured'
     fid_head = ('<tr><th>quant</th><th>size</th><th>mean KLD</th>'
                 + ('<th>KLD above floor</th>' if measured else '')
-                + '<th>top-1</th><th>confident flips</th>'
+                + '<th>KLD 95% CI</th><th>top-1</th><th>confident flips</th>'
                 + ('<th>above floor</th>' if measured else '')
                 + '<th>near-tie flips</th><th>confident flip rate</th>'
                 + ('<th>above floor</th>' if measured else '')
-                + '<th>implausible tokens</th><th>thresholds</th></tr>')
+                + '<th>flip rate 95% CI</th>'
+                + '<th>implausible tokens</th><th>thresholds</th><th>confidence</th></tr>')
     fid_rows = ''.join(
         f"<tr><td>{_esc(q['quant'])}</td><td class='num'>{_esc(_fmt_bytes(q['bytes']))}</td>"
         f"<td class='num'>{_esc(_fmt_float(q['kldMean']))}</td>"
         + (f"<td class='num'>{_esc(_fmt_float(q.get('kldMeanAboveFloor')))}</td>" if measured else '')
+        + f"<td class='num'>{_esc(_fmt_ci((q.get('uncertainty') or {}).get('kldCi')))}</td>"
         + f"<td class='num'>{_esc(q['top1Agreement']['agree'])}/{_esc(q['top1Agreement']['total'])}</td>"
         f"<td class='num'>{_esc(q['confidentFlips'])}</td>"
         + (f"<td class='num'>{_esc(q.get('flipsAboveFloor'))}</td>" if measured else '')
@@ -556,11 +745,12 @@ def render_html(report, receipt=None):
         f"<td class='num'>{_esc(_fmt_float(q['confidentFlipRate'], 5))}</td>"
         + (f"<td class='num'>{_esc(_fmt_float(q.get('confidentFlipRateAboveFloor'), 5))}</td>"
            if measured else '')
+        + f"<td class='num'>{_esc(_fmt_ci((q.get('uncertainty') or {}).get('confidentFlipRateCi'), 5))}</td>"
         + f"<td class='num'>{_esc(_implausible_cell(q.get('judgement')))}</td>"
-        + f"<td class='{'good' if q['passed'] else 'bad'}'>{'pass' if q['passed'] else 'fail'}</td></tr>"
+        + f"<td class='{'good' if q['passed'] else 'bad'}'>{'pass' if q['passed'] else 'fail'}</td>"
+        + _confidence_cell(q, presets) + '</tr>'
         for q in report['fidelity']['perQuant'])
 
-    presets = report['outcomes']['presets']
     out_head = ''.join(f'<th>{_esc(p["preset"])} ({_esc(p["caseCount"])})</th>' for p in presets)
     out_rows = ''
     for i, q in enumerate(report['fidelity']['perQuant']):
@@ -572,8 +762,11 @@ def render_html(report, receipt=None):
                 continue
             cls = 'good' if row['passed'] else 'bad'
             cells += (f"<td class='{cls}'>{_esc(row['unchangedPass'])} pass · "
-                      f"{_esc(row['regression'])} regression / {_esc(row['cases'])}"
+                      f"{_esc(row['regression'])} regression · {_esc(row['improvement'])} improvement / {_esc(row['cases'])}"
+                      f"{' · net ' + _esc(row['netRegression']) if 'netRegression' in row else ''}"
+                      f"{' · McNemar p ' + _esc(_fmt_float(row['mcnemarPValue'], 4)) if row.get('mcnemarPValue') is not None else ''}"
                       f"{' · max ' + _esc(row['regressionThreshold']) if row['regressionThreshold'] is not None else ''}"
+                      f"{' · ' + _esc(row['confidence']) if row.get('confidence') else ''}"
                       f"</td>")
         out_rows += f"<tr><td>{_esc(q['quant'])}</td>{cells}</tr>"
 

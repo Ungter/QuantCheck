@@ -42,20 +42,34 @@ class State:
     """Stub state implementing the performance contract."""
 
     def __init__(self, with_perf=True, with_judgements=True):
-        self.order = [('Q4_K_M', 'cpu'), ('Q8_0', 'cpu'), ('Q2_K', 'cuda')]
+        self.order = [('Q4_K_M', 'cpu'), ('Q4_K_M', 'cuda'),
+                      ('Q8_0', 'cpu'), ('Q8_0', 'cuda'),
+                      ('Q2_K', 'cpu'), ('Q2_K', 'cuda')]
         self.rows = {
             ('Q4_K_M', 'cpu'): Row(True, 0.004, {'chat': 1}),
+            ('Q4_K_M', 'cuda'): Row(True, 0.005, {'chat': 1}),
             ('Q8_0', 'cpu'): Row(True, 0.002, {}),
-            ('Q2_K', 'cuda'): Row(False, 0.05, {'chat': 3}),
+            ('Q8_0', 'cuda'): Row(True, 0.002, {}),
+            ('Q2_K', 'cpu'): Row(False, 0.05, {'chat': 3}),
+            ('Q2_K', 'cuda'): Row(False, 0.055, {'chat': 3}),
         }
         self.backends = ['cpu', 'cuda']
         self._perf = {
             ('Q4_K_M', 'cpu'): {'tokensPerSecond': 40.0, 'decodeTokens': 100,
                                 'decodeSeconds': 2.5, 'peakMemoryBytes': 4 * GB,
                                 'memoryKind': 'rss', 'sizeBytes': 4 * GB},
+            ('Q4_K_M', 'cuda'): {'tokensPerSecond': 80.0, 'decodeTokens': 100,
+                                 'decodeSeconds': 1.25, 'peakMemoryBytes': 4 * GB,
+                                 'memoryKind': 'vram', 'sizeBytes': 4 * GB},
             ('Q8_0', 'cpu'): {'tokensPerSecond': 20.0, 'decodeTokens': 100,
                               'decodeSeconds': 5.0, 'peakMemoryBytes': 8 * GB,
                               'memoryKind': 'rss', 'sizeBytes': 8 * GB},
+            ('Q8_0', 'cuda'): {'tokensPerSecond': 40.0, 'decodeTokens': 100,
+                               'decodeSeconds': 2.5, 'peakMemoryBytes': 8 * GB,
+                               'memoryKind': 'vram', 'sizeBytes': 8 * GB},
+            ('Q2_K', 'cpu'): {'tokensPerSecond': 80.0, 'decodeTokens': 100,
+                              'decodeSeconds': 1.25, 'peakMemoryBytes': 2 * GB,
+                              'memoryKind': 'rss', 'sizeBytes': 2 * GB},
             ('Q2_K', 'cuda'): {'tokensPerSecond': 80.0, 'decodeTokens': 100,
                                'decodeSeconds': 1.25, 'peakMemoryBytes': 2 * GB,
                                'memoryKind': 'vram', 'sizeBytes': 2 * GB},
@@ -63,7 +77,9 @@ class State:
         self._ref = {'cpu': {'tokensPerSecond': 20.0}, 'cuda': {'tokensPerSecond': 40.0}} \
             if with_perf else {}
         self._judge = ({('Q4_K_M', 'cpu'): {'implausibleRate': 0.01},
+                        ('Q4_K_M', 'cuda'): {'implausibleRate': 0.01},
                         ('Q8_0', 'cpu'): {'implausibleRate': 0.0},
+                        ('Q8_0', 'cuda'): {'implausibleRate': 0.0},
                         ('Q2_K', 'cuda'): {'implausibleRate': 0.2}}
                        if with_judgements else {})
 
@@ -78,6 +94,17 @@ class State:
 
     def judgement_summary(self, key):
         return self._judge.get(key)
+
+    def uncertainty_for(self, key):
+        if not self._perf or key not in self.rows:
+            return None
+        kld = self.rows[key].mean_kld or 0.0
+        return {'kldCi': {'low': kld * 0.9, 'high': kld * 1.1}}
+
+    def confidence_for(self, key):
+        if not self._perf or key not in self.rows:
+            return None
+        return 'clear pass' if self.rows[key].passed else 'clear fail'
 
 
 class NoPerfState(State):
@@ -148,10 +175,15 @@ class RecommendTest(unittest.TestCase):
     def rows(self):
         return T.table_rows(State())
 
-    def test_best_quality_without_budget(self):
+    def test_smallest_and_best_quality_without_budget(self):
         key, reason = T.recommend(self.rows(), None)
-        self.assertEqual(key, ('Q8_0', 'cpu'))
-        self.assertIn('Q8_0 on cpu', reason)
+        self.assertEqual(key, ('Q4_K_M', 'cpu'))            # smallest passing quant
+        self.assertIn('Q4_K_M on cpu', reason)
+        from quantcheck import summary
+        rec = summary.recommend(self.rows())
+        self.assertEqual(rec['quant'], 'Q4_K_M')
+        self.assertEqual(rec['smallest']['quant'], 'Q4_K_M')
+        self.assertEqual(rec['bestQuality']['quant'], 'Q8_0')
 
     def test_budget_falls_back_to_smaller_passing_quant(self):
         key, reason = T.recommend(self.rows(), 5 * GB)
@@ -166,7 +198,15 @@ class RecommendTest(unittest.TestCase):
 
     def test_no_passing_quant(self):
         rows = [dict(r, passed=False) for r in self.rows()]
-        self.assertEqual(T.recommend(rows, None), (None, 'no passing quant yet'))
+        key, reason = T.recommend(rows, None)
+        self.assertIsNone(key)
+        self.assertIn('no quant passes on every backend', reason)
+
+    def test_quant_failing_on_one_backend_is_excluded(self):
+        rows = [dict(r, passed=False) if r['key'] == ('Q8_0', 'cuda') else r for r in self.rows()]
+        key, reason = T.recommend(rows, None)
+        self.assertEqual(key, ('Q4_K_M', 'cpu'))            # Q8_0 is the better quant, but fails on cuda
+        self.assertIn('Q8_0 (does not pass on every backend (cuda))', reason)
 
     def test_tie_broken_by_speed_and_peak_preferred_over_size(self):
         rows = [
@@ -186,7 +226,7 @@ class RecommendTest(unittest.TestCase):
         rows = [dict(r, peakMemoryBytes=None, sizeBytes=None) for r in rows]
         key, reason = T.recommend(rows, 3 * GB)
         self.assertIsNone(key)
-        self.assertIn('no size known', reason)
+        self.assertIn('no passing quant with a known size and KLD', reason)
 
 
 class TableTest(unittest.TestCase):
@@ -208,10 +248,13 @@ class TableTest(unittest.TestCase):
         self.assertEqual(texts[3], '40.0')
         self.assertEqual(texts[4], '2.00x')
         self.assertIn('rss', texts[5])
-        self.assertEqual(texts[7], '1.0%')
-        self.assertEqual(texts[8], '1')
-        self.assertEqual(texts[9], 'PASS')
-        self.assertEqual(plain(T.row_cells(by[('Q2_K', 'cuda')])[9]), 'FAIL')
+        self.assertEqual(texts[7], '[0.0036–0.0044]')      # KLD 95% CI
+        self.assertEqual(texts[8], 'clear pass')
+        self.assertEqual(texts[9], '1.0%')
+        self.assertEqual(texts[10], '1')
+        self.assertEqual(texts[11], 'PASS')
+        self.assertEqual(plain(T.row_cells(by[('Q2_K', 'cuda')])[11]), 'FAIL')
+        self.assertEqual(plain(T.row_cells(by[('Q2_K', 'cuda')])[8]), 'clear fail')
 
     def test_size_only_state(self):
         rows = T.table_rows(NoPerfState())
@@ -221,15 +264,18 @@ class TableTest(unittest.TestCase):
         self.assertEqual(r['sizeBytes'], 4 * GB)
         self.assertEqual(plain(T.row_cells(r)[3]), '—')
         self.assertEqual(plain(T.row_cells(r)[4]), '—')
+        self.assertEqual(plain(T.row_cells(r)[7]), '—')   # no CI without position data
+        self.assertEqual(plain(T.row_cells(r)[8]), '—')
 
     def test_plot_points(self):
         pts = T.scatter_points(State(), 'kld')
-        self.assertEqual(len(pts), 3)
+        self.assertEqual(len(pts), 6)
         self.assertAlmostEqual(pts[0]['x'], 4.0)
         self.assertEqual(pts[0]['status'], True)
-        self.assertEqual(pts[2]['status'], False)
+        self.assertEqual(pts[4]['status'], False)
+        self.assertEqual(pts[5]['status'], False)
         pts = T.scatter_points(State(), 'implausible')
-        self.assertAlmostEqual(pts[2]['y'], 0.2)
+        self.assertAlmostEqual(pts[5]['y'], 0.2)
         self.assertTrue(T.has_judgements(State()))
         self.assertFalse(T.has_judgements(NoPerfState()))
 
@@ -255,12 +301,13 @@ class ScreenTest(unittest.IsolatedAsyncioTestCase):
             screen = app.screen
             self.assertIsInstance(screen, T.TradeoffsScreen)
             table = screen.query_one('#tradeoffs', DataTable)
-            self.assertEqual(table.row_count, 3)
+            self.assertEqual(table.row_count, 6)
             self.assertEqual([str(c.label) for c in table.ordered_columns],
                              list(T.TABLE_COLUMNS))
             plot = self.content(screen, '#plot')
             self.assertIn('Q4_K_M', plot)
             self.assertIn('mean KLD (log)', plot)
+            self.assertIn('Recommendation: Q4_K_M on cpu', self.content(screen, '#recommend'))
             self.assertIn('Q8_0 on cpu', self.content(screen, '#recommend'))
             screen.query_one('#budget', Input).value = '5'
             await pilot.pause()
@@ -299,7 +346,7 @@ class ScreenTest(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             screen = app.screen
             self.assertIn('No performance data recorded', self.content(screen, '#note'))
-            self.assertEqual(screen.query_one('#tradeoffs', DataTable).row_count, 3)
+            self.assertEqual(screen.query_one('#tradeoffs', DataTable).row_count, 6)
             self.assertIn('Q8_0 on cpu', self.content(screen, '#recommend'))
 
     def test_app_binding(self):

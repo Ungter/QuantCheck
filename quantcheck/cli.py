@@ -115,6 +115,9 @@ def _add_threshold_flags(p):
                    help='max outcome regressions for one preset (repeatable)')
     p.add_argument('--max-implausible-rate', type=float, default=None,
                    help='max implausible judged answer tokens / judged tokens per quant (0..1)')
+    p.add_argument('--strict-gate', action='store_true',
+                   help='pass a quant only when every check is a clear pass (95%% interval '
+                        'under the threshold) and outcomes are judged on net regressions')
 
 
 def _resolve_thresholds(args):
@@ -130,12 +133,45 @@ def _resolve_thresholds(args):
             cfg, max_kld=args.max_kld, max_confident_flip_rate=args.max_confident_flip_rate,
             max_outcome_regressions=args.max_outcome_regressions, preset_regressions=presets,
             margin_threshold=args.margin_threshold,
-            max_implausible_rate=getattr(args, 'max_implausible_rate', None))
+            max_implausible_rate=getattr(args, 'max_implausible_rate', None),
+            strict_gate=getattr(args, 'strict_gate', False))
     except qconfig.ConfigError as exc:
         raise CliError(str(exc)) from None
     if args.config and not qconfig.has_thresholds(cfg):
         raise CliError(f'{args.config}: no max_* threshold set')
     return cfg
+
+
+def report_command(run_dir, out_json, out_html, out_receipt, thresholds, *, noise_floor_path=None,
+                   binary=None, checkpoint=False):
+    """Shell-quoted `python -m quantcheck report ...` reproducing this report: the config
+    source, every effective threshold override, gate, noise floor, outputs and binary."""
+    parts = ['python', '-m', 'quantcheck', 'report', '--run', Path(run_dir).as_posix()]
+    if thresholds.get('source'):
+        parts += ['--config', str(thresholds['source'])]
+    for key, flag in (('maxKld', '--max-kld'),
+                      ('maxConfidentFlipRate', '--max-confident-flip-rate'),
+                      ('maxImplausibleRate', '--max-implausible-rate')):
+        if thresholds.get(key) is not None:
+            parts += [flag, repr(thresholds[key])]
+    reg = thresholds['maxOutcomeRegressions']
+    if reg['default'] is not None:
+        parts += ['--max-outcome-regressions', str(reg['default'])]
+    for name, n in reg['presets'].items():
+        parts += ['--preset-regressions', f'{name}={n}']
+    parts += ['--margin-threshold', repr(thresholds['marginThreshold'])]
+    if thresholds.get('gate') == 'strict':
+        parts += ['--strict-gate']
+    if noise_floor_path:
+        parts += ['--noise-floor', Path(noise_floor_path).as_posix()]
+    parts += ['--out', Path(out_json).as_posix(), '--html', Path(out_html).as_posix(),
+              '--receipt', Path(out_receipt).as_posix()]
+    tokens = [str(t) for t in binary] if binary else []
+    if tokens and not checkpoint and tokens != checkpoints.command() \
+            and tokens != [engine.DEFAULT_BIN]:
+        for token in tokens:
+            parts += ['--bin', token]
+    return shlex.join(parts)
 
 
 # ------------------------------------------------------------------- refpack
@@ -946,12 +982,10 @@ def _run_backend(ctx, backend, out_dir, emitter):
               'fidelity': fidelity, 'outcomes': outcomes_doc, 'pack': pack}
 
     if qconfig.has_thresholds(thresholds):
-        report_cmd = (f'python -m quantcheck report --run {out_dir.as_posix()} '
-                      + (f'--config {args.config} ' if args.config else '')
-                      + (f'--noise-floor {noise_floor_path} ' if noise_floor_path else '')
-                      + f'--out {out_dir.as_posix()}/report.json '
-                        f'--html {out_dir.as_posix()}/report.html '
-                        f'--receipt {out_dir.as_posix()}/receipt.json')
+        report_cmd = report_command(
+            out_dir, out_dir / 'report.json', out_dir / 'report.html', out_dir / 'receipt.json',
+            thresholds, noise_floor_path=noise_floor_path, binary=binary,
+            checkpoint=bool(ctx['runtimes']))
         commands = [{'label': 'run', 'command': run_cmd}]
         commands += [{'label': 'tool: ' + c['label'], 'env': c['env'], 'argv': c['argv']}
                      for c in tool_cmds]
@@ -1056,9 +1090,7 @@ def _write_report(fidelity, outcomes_doc, thresholds, *, out_json, out_html, out
     else:
         print(f"report: FAIL, no quant meets all thresholds ({len(v['failures'])} failures)")
         for f in v['failures']:
-            preset = f' [{f["preset"]}]' if f.get('preset') else ''
-            op = '!=' if f['metric'] == 'chat_template_mismatch' else '>'
-            print(f"  {f['quant']}: {f['metric']}{preset} = {f['value']} {op} {f['threshold']}")
+            print('  ' + report.failure_text(f))
     print(f'wrote {out_json}, {out_html}, {out_receipt}')
     return report_doc
 

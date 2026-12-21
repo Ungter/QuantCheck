@@ -8,7 +8,6 @@ run layout. Fails closed (ExportError) without thresholds, without the run's
 result files or when the receipt cannot hash a recorded file.
 """
 import math
-import shlex
 from pathlib import Path
 
 from .. import cli
@@ -41,6 +40,11 @@ def checked_thresholds(thr):
             max_outcome_regressions=reg['default'], preset_regressions=presets,
             margin_threshold=margin, max_implausible_rate=thr.get('maxImplausibleRate'))
         cfg['source'] = thr.get('source')
+        gate = thr['gate'] if 'gate' in thr else 'default'
+        if not isinstance(gate, str) or gate not in qconfig.GATE_MODES:
+            raise ExportError(f'recorded gate {gate!r} is invalid '
+                              f'(expected one of {list(qconfig.GATE_MODES)})')
+        cfg['gate'] = gate
         if not isinstance(thr.get('requireTemplateMatch', False), bool):
             raise ExportError('recorded require_template_match is not a boolean')
         cfg['requireTemplateMatch'] = bool(thr.get('requireTemplateMatch', False))
@@ -61,28 +65,10 @@ def backend_dirs(run_dir, backends):
     return [(b, run_dir if i == 0 else run_dir / 'backends' / b) for i, b in enumerate(backends)]
 
 
-def _report_command(run_dir, out_json, out_html, out_receipt, thresholds, noise_floor_path):
-    parts = ['python -m quantcheck report', '--run', run_dir.as_posix()]
-    if thresholds.get('source'):
-        parts += ['--config', str(thresholds['source'])]
-    else:
-        if thresholds.get('maxKld') is not None:
-            parts += ['--max-kld', repr(thresholds['maxKld'])]
-        if thresholds.get('maxConfidentFlipRate') is not None:
-            parts += ['--max-confident-flip-rate', repr(thresholds['maxConfidentFlipRate'])]
-        if thresholds.get('maxImplausibleRate') is not None:
-            parts += ['--max-implausible-rate', repr(thresholds['maxImplausibleRate'])]
-        reg = thresholds['maxOutcomeRegressions']
-        if reg['default'] is not None:
-            parts += ['--max-outcome-regressions', str(reg['default'])]
-        for name, n in reg['presets'].items():
-            parts += ['--preset-regressions', f'{name}={n}']
-        parts += ['--margin-threshold', repr(thresholds['marginThreshold'])]
-    if noise_floor_path:
-        parts += ['--noise-floor', Path(noise_floor_path).as_posix()]
-    parts += ['--out', out_json.as_posix(), '--html', out_html.as_posix(),
-              '--receipt', out_receipt.as_posix()]
-    return ' '.join(shlex.quote(p) if i else p for i, p in enumerate(parts))
+def _report_command(run_dir, out_json, out_html, out_receipt, thresholds, noise_floor_path,
+                    binary=None):
+    return cli.report_command(run_dir, out_json, out_html, out_receipt, thresholds,
+                              noise_floor_path=noise_floor_path, binary=binary)
 
 
 def export_run(run_dir, backends, out_dir, thresholds, *, binary, noise_floor=None,
@@ -106,7 +92,8 @@ def export_run(run_dir, backends, out_dir, thresholds, *, binary, noise_floor=No
         out_results = edir / 'results.html'
         commands = cli.run_commands(bdir)
         commands.append({'label': 'report', 'command': _report_command(
-            bdir, out_json, out_html, out_receipt, thresholds, noise_floor_path)})
+            bdir, out_json, out_html, out_receipt, thresholds, noise_floor_path,
+            binary=list(binary))})
         commands.append({'label': 'verify-receipt',
                          'command': f'python -m quantcheck verify-receipt --receipt {out_receipt.as_posix()}'})
         try:

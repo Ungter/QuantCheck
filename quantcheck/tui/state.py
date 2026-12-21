@@ -7,6 +7,7 @@ from position/case events; once a quant_summary arrives its numbers are shown.
 """
 from pathlib import Path
 
+from .. import metrics
 from ..events import EventError
 
 FILTERS = ('all', 'confident', 'near_tie')
@@ -126,9 +127,12 @@ class RunState:
         self.reference_perf = {}  # backend -> reference performance event
         self.stage = None         # latest stage event
         self.verdict = None
+        self.noise_floor = None   # floor block of a measured noise floor, when given
         self.error = None
         self.t = 0.0
         self.structure = 0        # bumped when rows or columns change
+        self._unc_cache = {}      # only positions and the effective floor affect intervals
+        self._checks_cache = {}   # row key -> (stamp, checks_for result)
 
     # ------------------------------------------------------------ properties
     @property
@@ -255,6 +259,8 @@ class RunState:
     def _on_position(self, ev):
         key = (ev['quant'], ev['backend'])
         row = self._row(*key)
+        self._unc_cache.pop(key, None)
+        self._checks_cache.pop(key, None)
         row.positions += 1
         if ev['flip'] is None:
             row.agree += 1
@@ -281,6 +287,7 @@ class RunState:
     def _on_quant_summary(self, ev):
         key = (ev['quant'], ev['backend'])
         self._row(*key).summary = ev
+        self._checks_cache.pop(key, None)
         return key
 
     def _on_generation(self, ev):
@@ -302,6 +309,7 @@ class RunState:
             if ev['preset'] is not None:
                 self._preset(ev['preset'])
         self.judgements.setdefault(key, {})[(ev['kind'], ident)] = ev
+        self._checks_cache.pop(key, None)
         return key
 
     def _on_performance(self, ev):
@@ -323,10 +331,12 @@ class RunState:
         if ev['class'] == 'regression':
             row.regressions[ev['preset']] += 1
         self.cases.setdefault(key, []).append(ev)
+        self._checks_cache.pop(key, None)
         return key
 
     def _on_verdict(self, ev):
         self.verdict = ev
+        self._checks_cache.clear()
         multi = ev['backends'] is not None
         for (q, b), row in self.rows.items():
             row.stage = 'done'
@@ -398,10 +408,10 @@ class RunState:
         return {'texts': ev['texts'], 'classes': ev['classes'], 'flags': ev['flags'],
                 'summary': ev['summary'], 'truncated': ev['truncated']}
 
-    def judgement_summary(self, key):
-        """Aggregate of every judgement event of a row (prompts + cases) ->
-        {tokens, implausible, unusual, implausibleRate, acceptance} or None."""
-        items = list(self.judgements.get(key, {}).values())
+    def judgement_summary(self, key, *, prompts_only=False):
+        """Aggregate a row's judgement events, optionally limiting to fidelity prompts."""
+        items = [ev for ev in self.judgements.get(key, {}).values()
+                 if not prompts_only or ev['kind'] == 'prompt']
         if not items:
             return None
         tokens = sum(e['summary']['tokens'] for e in items)
@@ -417,6 +427,188 @@ class RunState:
     def performance_for(self, key):
         """Decode speed and peak memory of one quant row -> event dict or None."""
         return self.performance.get(tuple(key))
+
+    # ------------------------------------------------------------ uncertainty
+    def prompt_stats(self, key):
+        """Per-prompt bootstrap inputs of one row from its streamed positions:
+        [{'positions', 'meanKld', 'confident', 'margins'}] (empty before scoring)."""
+        prompts = self.tokens.get(tuple(key)) or {}
+        stats = []
+        for pi in sorted(prompts):
+            ps = [prompts[pi][i] for i in sorted(prompts[pi])]
+            if not ps:
+                continue
+            klds = [p.get('kld') for p in ps]
+            mean_kld = None if any(k is None for k in klds) else sum(klds) / len(klds)
+            conf = [p for p in ps if p.get('flip') == metrics.CONFIDENT]
+            stats.append({'prompt': pi, 'positions': len(ps), 'meanKld': mean_kld,
+                          'confident': len(conf),
+                          'margins': [float(p.get('refMargin') or 0.0) for p in conf]})
+        return stats
+
+    @staticmethod
+    def _effective_floor(floor, thr):
+        """(kld_floor, flip_margin_floor) of a measured noise floor, else (None, None)."""
+        if floor is None or floor.get('kldMeanMax') is None:
+            return None, None
+        return (float(floor['kldMeanMax']),
+                max(float(thr.get('marginThreshold') or 0.0),
+                    float(floor.get('flipMaxMargin') or 0.0)))
+
+    @staticmethod
+    def _threshold_stamp(thr):
+        reg = thr.get('maxOutcomeRegressions') or {}
+        return (thr.get('maxKld'), thr.get('maxConfidentFlipRate'), thr.get('maxImplausibleRate'),
+                thr.get('requireTemplateMatch'), thr.get('gate'), thr.get('marginThreshold'),
+                reg.get('default'), tuple(sorted((reg.get('presets') or {}).items())))
+
+    def uncertainty_for(self, key):
+        """95% prompt-bootstrap intervals for a row's gated mean KLD and confident
+        flip rate, from its position events; None while nothing is scored. Cached
+        per row until its positions or the effective threshold/floor change."""
+        key = tuple(key)
+        floor = self.noise_floor if isinstance(self.noise_floor, dict) else None
+        kld_floor, margin_floor = self._effective_floor(floor, self.thresholds or {})
+        stamp = (kld_floor, margin_floor)
+        cached = self._unc_cache.get(key)
+        if cached is not None and cached[0] == stamp:
+            return cached[1]
+        stats = self.prompt_stats(key)
+        result = (metrics.prompt_uncertainty(stats, kld_floor=kld_floor or 0.0,
+                                             flip_margin_floor=margin_floor)
+                  if stats else None)
+        self._unc_cache[key] = (stamp, result)
+        return result
+
+    def _outcome_checks(self, key, row, thr):
+        """Outcome confidence checks per preset from the case events: a strict
+        gate judges net regressions, the default gate raw regressions. A preset
+        the verdict failed without case events is borderline (evidence missing)."""
+        strict = thr.get('gate') == 'strict'
+        counts = {}
+        for c in self.cases.get(key, []):
+            pair = counts.setdefault(c['preset'], [0, 0])
+            if c['class'] == 'regression':
+                pair[0] += 1
+            elif c['class'] == 'improvement':
+                pair[1] += 1
+        failed = [f.get('preset') for f in row.failures
+                  if f.get('metric') == 'outcome_regressions']
+        checks, covered = [], set()
+        for preset in dict.fromkeys(list(counts) + failed):
+            limit = self.preset_limit(preset)
+            if preset in counts:
+                if limit is None:
+                    continue                         # not gated: no check
+                regs, imps = counts[preset]
+                value = regs - imps if strict else regs
+                p_value = metrics.mcnemar_exact_p(regs, imps)
+                checks.append({'metric': 'outcome_regressions', 'preset': preset, 'value': value,
+                               'threshold': limit,
+                               'confidence': metrics.outcome_confidence(value, limit, p_value),
+                               'mcnemarPValue': p_value})
+            else:
+                checks.append({'metric': 'outcome_regressions', 'preset': preset, 'value': None,
+                               'threshold': limit, 'confidence': metrics.BORDERLINE})
+            covered.add(preset)
+        return checks, covered
+
+    @staticmethod
+    def _failed(row, metric):
+        return any(f.get('metric') == metric for f in row.failures)
+
+    def checks_for(self, key):
+        """Per-check confidence labels of one row from its positions, outcome cases,
+        judgements and the thresholds -> [{'metric', 'value', 'threshold', 'confidence',
+        'ci', ...}] or None while the row is pending. Cached per row until its data
+        or the effective thresholds/floor change."""
+        key = tuple(key)
+        row = self.rows.get(key)
+        if row is None or row.passed is None:
+            return None
+        thr = self.thresholds or {}
+        floor = self.noise_floor if isinstance(self.noise_floor, dict) else None
+        kld_floor, margin_floor = self._effective_floor(floor, thr)
+        stamp = (kld_floor, margin_floor, self._threshold_stamp(thr), row.passed)
+        cached = self._checks_cache.get(key)
+        if cached is not None and cached[0] == stamp:
+            return [dict(c) for c in cached[1]]
+        checks = self._compute_checks(key, row, thr, kld_floor, margin_floor)
+        self._checks_cache[key] = (stamp, checks)
+        return [dict(c) for c in checks]
+
+    def _compute_checks(self, key, row, thr, kld_floor, margin_floor):
+        measured = kld_floor is not None
+        unc = self.uncertainty_for(key) or {}
+        checks, covered = [], set()
+        if thr.get('maxKld') is not None:
+            kld = row.mean_kld
+            value = max(0.0, float(kld) - kld_floor) if measured and kld is not None else kld
+            ci = unc.get('kldCi')
+            checks.append({'metric': 'kld_above_floor' if measured else 'kld', 'value': value,
+                           'threshold': thr['maxKld'],
+                           'confidence': metrics.check_confidence(value, thr['maxKld'], ci), 'ci': ci})
+            covered.update(('kld', 'kld_above_floor'))
+        if thr.get('maxConfidentFlipRate') is not None:
+            if measured:
+                flips = self.flips_for(key, 'confident')
+                above = sum(1 for f in flips if float(f.get('refMargin') or 0.0) > margin_floor)
+                scored = row.scored
+                value = (above / scored) if scored else None
+            else:
+                value = row.confident_rate
+            ci = unc.get('confidentFlipRateCi')
+            checks.append({'metric': 'confident_flip_rate_above_floor' if measured
+                           else 'confident_flip_rate', 'value': value,
+                           'threshold': thr['maxConfidentFlipRate'],
+                           'confidence': metrics.check_confidence(value, thr['maxConfidentFlipRate'], ci),
+                           'ci': ci})
+            covered.update(('confident_flip_rate', 'confident_flip_rate_above_floor'))
+        outcome, covered_outcomes = self._outcome_checks(key, row, thr)
+        checks.extend(outcome)
+        max_impl = thr.get('maxImplausibleRate')
+        if max_impl is not None:
+            # The report gates fidelity prompts only, not the separately judged cases.
+            judge = self.judgement_summary(key, prompts_only=True)
+            rate = judge.get('implausibleRate') if judge else None
+            if rate is None:
+                # no judgement events: a failure is a clear fail, a pass is unevidenced
+                conf = (metrics.CLEAR_FAIL if self._failed(row, 'implausible_rate')
+                        else metrics.BORDERLINE)
+            else:
+                conf = metrics.CLEAR_FAIL if rate > max_impl else metrics.CLEAR_PASS
+            checks.append({'metric': 'implausible_rate', 'value': rate, 'threshold': max_impl,
+                           'confidence': conf})
+            covered.add('implausible_rate')
+        # any gate failure without a derived check above (e.g. a chat template
+        # mismatch) must still rule out a clear pass
+        for f in row.failures:
+            metric = f.get('metric')
+            if metric == 'outcome_regressions':
+                if f.get('preset') in covered_outcomes:
+                    continue
+            elif metric in covered:
+                continue
+            label = f.get('confidence')
+            checks.append({'metric': metric, 'value': f.get('value'), 'threshold': f.get('threshold'),
+                           'confidence': label if label in metrics.CONFIDENCE_ORDER
+                           else metrics.CLEAR_FAIL})
+            if metric == 'outcome_regressions':
+                covered_outcomes.add(f.get('preset'))
+            else:
+                covered.add(metric)
+        if row.passed is False and metrics.worst_confidence(c['confidence'] for c in checks) in (
+                None, metrics.CLEAR_PASS):
+            checks.append({'metric': 'gate', 'value': None, 'threshold': None,
+                           'confidence': metrics.CLEAR_FAIL})
+        return checks
+
+    def confidence_for(self, key):
+        """Worst confidence label of a row's checks, or None."""
+        checks = self.checks_for(key)
+        if not checks:
+            return None
+        return metrics.worst_confidence(c['confidence'] for c in checks)
 
     def reference_performance(self, backend):
         """Decode speed and peak memory of the reference on `backend` -> dict or None."""

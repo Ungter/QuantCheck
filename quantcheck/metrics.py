@@ -71,34 +71,27 @@ def position_kld(ref_ids, ref_lps, quant_ids, quant_lps, ref_logprob=None, ref_t
         raise ValueError('ids and log-probabilities differ in length')
     if len(set(ref_ids)) != len(ref_ids) or len(set(quant_ids)) != len(quant_ids):
         raise ValueError('duplicate token ids in a top-k row')
-    ref_p = {int(i): math.exp(float(lp)) for i, lp in zip(ref_ids, ref_lps)}
-    quant_p = {int(i): math.exp(float(lp)) for i, lp in zip(quant_ids, quant_lps)}
-    target = int(ref_token) if ref_token is not None else (int(ref_ids[0]) if len(ref_ids) else None)
+    quant_lp = {int(i): float(lp) for i, lp in zip(quant_ids, quant_lps)}
     if ref_logprob is not None:
         ref_logprob = float(ref_logprob)
         if not math.isfinite(ref_logprob):
             raise ValueError(f'non-finite ref_logprob {ref_logprob!r}')
+        if len(ref_ids):
+            target = int(ref_token) if ref_token is not None else int(ref_ids[0])
+            quant_lp.setdefault(target, ref_logprob)
     kl = 0.0
     sum_p = sum_q = 0.0
-    for tok in ref_p:
-        p = ref_p[tok]
-        if tok not in quant_p:
-            if ref_logprob is not None and tok == target:
-                q = math.exp(ref_logprob)
-                if p > 0.0:
-                    if q <= 0.0:
-                        return math.inf
-                    kl += p * math.log(p / q)
-                sum_p += p
-                sum_q += q
+    for tok, lp in zip(ref_ids, ref_lps):
+        lp_q = quant_lp.get(int(tok))
+        if lp_q is None:
             continue
-        q = quant_p[tok]
+        lp_p = float(lp)
+        p = math.exp(lp_p)
         if p > 0.0:
-            if q <= 0.0:
-                return math.inf
-            kl += p * math.log(p / q)
+            # Subtract in log space even when exp(lp_q) underflows or p / q overflows.
+            kl += p * (lp_p - lp_q)
         sum_p += p
-        sum_q += q
+        sum_q += math.exp(lp_q)
     p_miss = 1.0 - sum_p
     q_miss = 1.0 - sum_q
     if p_miss < 0.0:
@@ -215,8 +208,7 @@ def compute(ref, quant, *, margin_threshold=DEFAULT_MARGIN_THRESHOLD, prompt_lab
         sel = prompt_index == pi
         p_flips = [c for i, c in zip(flips, classes) if prompt_index[i] == pi]
         p_near = sum(1 for c in p_flips if c == NEAR_TIE)
-        p_confident_margins = [float(ref_margins[i]) for i, c in zip(flips, classes)
-                               if prompt_index[i] == pi and c == CONFIDENT]
+        p_flip_margins = [float(ref_margins[i]) for i in flips if prompt_index[i] == pi]
         p_kld = kld[sel]
         p_agree = agree[sel]
         per_prompt.append({
@@ -228,7 +220,7 @@ def compute(ref, quant, *, margin_threshold=DEFAULT_MARGIN_THRESHOLD, prompt_lab
             'meanKld': float(np.mean(p_kld)),
             'maxKld': float(np.max(p_kld)),
             'flips': {'total': len(p_flips), 'nearTie': p_near, 'confident': len(p_flips) - p_near},
-            'confidentMargins': p_confident_margins,
+            'flipMargins': p_flip_margins,
             'meanRefLogprob': float(np.mean(ref_lp_quant[sel])),
             'meanRefTop1Logprob': float(np.mean(ref_own_lp[sel])),
             'firstFlip': int(np.flatnonzero(~p_agree)[0]) if (~p_agree).any() else None,
@@ -345,7 +337,10 @@ def prompt_uncertainty(stats, *, kld_floor=0.0, flip_margin_floor=None,
             kld_ok = False
         else:
             kld_vals.append(float(kld))
-        confident = int(s.get('confident') or 0)
+        if s.get('confident') is None:
+            flips_ok = above_ok = False
+            continue
+        confident = int(s['confident'])
         margins = s.get('margins')
         rate_vals.append(confident / positions)
         if not isinstance(margins, list) or len(margins) != confident:

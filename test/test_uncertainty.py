@@ -1,6 +1,8 @@
 ﻿"""Uncertainty in the verdict: prompt bootstrap, exact McNemar, strict gate."""
+import copy
 import json
 import math
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -178,6 +180,46 @@ class TestReportUncertainty(unittest.TestCase):
         self.assertIn("borderline", html)
         self.assertIn("95% CI", html)
 
+    def test_partial_and_inconsistent_prompt_evidence_never_clears_strict(self):
+        quants = {"Q8_0": (0.015, 0, 0, 2000, [(50, 0.001, 0, []), (50, 0.029, 0, [])])}
+        for problem in ("missing", "duplicate", "variant", "mean", "flips"):
+            with self.subTest(problem=problem):
+                fid = fidelity_with_prompts(quants)
+                variant = fid["variants"][0]
+                prompts = variant["quants"]["Q8_0"]["metrics"]["perPrompt"]
+                if problem == "missing":
+                    prompts.pop()
+                elif problem == "duplicate":
+                    prompts[1]["prompt"] = prompts[0]["prompt"]
+                elif problem == "variant":
+                    fid["variants"].append(copy.deepcopy(variant))
+                    del variant["quants"]["Q8_0"]["metrics"]["perPrompt"]
+                elif problem == "mean":
+                    prompts[1]["meanKld"] = 0.001
+                else:
+                    prompts[1]["flips"]["confident"] = 1
+                rep = report.build_report(fid, outcomes_with(quants, {}), self.strict)
+                unc = rep["fidelity"]["perQuant"][0]["uncertainty"]
+                self.assertEqual(unc["kldCi"] is None, problem != "flips")
+                self.assertEqual(unc["confidentFlipRateCi"] is None, problem != "mean")
+                self.assertFalse(rep["verdict"]["passed"])
+
+    def test_html_fidelity_columns_and_strict_failure_reasons(self):
+        quants = {"Q8_0": (0.015, 0, 0, 2000, [(50, 0.001, 0, []), (50, 0.029, 0, [])])}
+        for floor in (None, NOISE_DOC):
+            rep = report.build_report(fidelity_with_prompts(quants), outcomes_with(quants, {}),
+                                      self.strict, noise_floor=floor)
+            html = report.report_with_html(rep)
+            table = html.split("<h2>Fidelity per quant</h2>")[1].split("</table>")[0]
+            headers = re.findall(r"<th>(.*?)</th>", table)
+            values = re.findall(r"<td[^>]*>(.*?)</td>", table)
+            self.assertEqual(len(headers), len(values))
+            self.assertEqual(headers[headers.index("top-1") - 1], "KLD 95% CI")
+            self.assertEqual(values[headers.index("top-1")], "100/100")
+            self.assertEqual(values[headers.index("confidence")], "borderline")
+            self.assertIn("borderline: 95% CI", html)
+            self.assertNotIn("&gt; 0.02", html)
+
     def test_strict_passes_when_every_check_is_clear(self):
         quants = {"Q8_0": (0.001, 0, 0, 2000, [(25, 0.001, 0, []), (25, 0.001, 0, []),
                                               (25, 0.001, 0, []), (25, 0.001, 0, [])])}
@@ -193,8 +235,8 @@ class TestReportUncertainty(unittest.TestCase):
         self.assertEqual(row["confidence"], "clear pass")
 
     def test_outcome_rows_carry_net_regressions_and_mcnemar(self):
-        quants = {"Q8_0": (0.001, 0, 0, 2000, [(50, 0.001, 0, [])]),
-                  "Q4_K_M": (0.001, 0, 0, 1000, [(50, 0.001, 0, [])])}
+        quants = {"Q8_0": (0.001, 0, 0, 2000, [(100, 0.001, 0, [])]),
+                  "Q4_K_M": (0.001, 0, 0, 1000, [(100, 0.001, 0, [])])}
         out = outcomes_with(quants, {"Q4_K_M": 5}, {"Q4_K_M": 5})
         rep = report.build_report(fidelity_with_prompts(quants), out, self.default)
         rows = {r["quant"]: r for r in rep["outcomes"]["presets"][0]["perQuant"]}
@@ -219,6 +261,10 @@ class TestReportUncertainty(unittest.TestCase):
         self.assertAlmostEqual(r2["mcnemarPValue"], 10 / 512, places=12)
         self.assertEqual(r2["confidence"], "borderline")
         self.assertFalse(r2["passed"])
+        self.assertIn("borderline: McNemar p", report.report_with_html(rep2))
+        self.assertNotIn("7 &gt; 7", report.report_with_html(rep2))
+        self.assertEqual(report.quant_confidence(rep2["fidelity"]["perQuant"][1],
+                                                 rep2["outcomes"]["presets"]), "borderline")
         fail = [f for f in rep2["verdict"]["failures"] if f["quant"] == "Q4_K_M"][0]
         self.assertEqual((fail["metric"], fail["preset"], fail["value"], fail["threshold"],
                           fail["confidence"]), ("outcome_regressions", "qa", 7, 7, "borderline"))
@@ -233,6 +279,7 @@ class TestReportUncertainty(unittest.TestCase):
         self.assertTrue(rep["verdict"]["passed"])                 # default verdict unchanged
         strict_rep = report.build_report(tc._fidelity(quants), tc._outcomes(quants, {}), self.strict)
         self.assertFalse(strict_rep["verdict"]["passed"])         # strict cannot confirm without intervals
+        self.assertIn("95% CI unavailable", report.report_with_html(strict_rep))
 
 
 NOISE_DOC = {
@@ -267,6 +314,28 @@ class TestMeasuredFloorUncertainty(unittest.TestCase):
         if margins_value is not ...:
             m["perPrompt"][0]["confidentMargins"] = margins_value
         return report.build_report(fid, outcomes_with(quants, {}), cfg, noise_floor=NOISE_DOC)
+
+    def test_lower_report_cutoff_counts_near_ties_in_the_interval(self):
+        quants = {"Q8_0": (0.001, 0, 1, 2000, [(50, 0.001, 0, []), (50, 0.001, 0, [])])}
+        fid = fidelity_with_prompts(quants)
+        m = fid["variants"][0]["quants"]["Q8_0"]["metrics"]
+        m["flips"]["refMargins"] = [0.5]
+        first, second = m["perPrompt"]
+        first["flips"].update(total=1, nearTie=1)
+        first["flipMargins"], second["flipMargins"] = [0.5], []
+        cfg = config.parse_config({"margin_threshold": 0.3, "max_confident_flip_rate": 0.015,
+                                   "gate": "strict"})
+        for legacy in (False, True):
+            if legacy:
+                for pp in m["perPrompt"]:
+                    del pp["flipMargins"]
+                    pp["confidentMargins"] = []
+            rep = report.build_report(fid, outcomes_with(quants, {}), cfg, noise_floor=NOISE_DOC)
+            q = rep["fidelity"]["perQuant"][0]
+            self.assertEqual(q["confidentFlipRateAboveFloor"], 0.01)
+            self.assertEqual(q["uncertainty"]["confidentFlipRateCi"],
+                             None if legacy else {"low": 0.0, "high": 0.02})
+            self.assertFalse(q["passed"])
 
     def test_per_prompt_margins_survive_capped_flip_examples(self):
         rep = self._report([1.0] * 12)

@@ -246,7 +246,7 @@
         {
          "prompt": 0,
          "label": "p0",
-         "positions": 25,
+         "positions": 50,
          "meanKld": 0.03,
          "flips": {
           "total": 0,
@@ -254,15 +254,15 @@
           "confident": 0
          },
          "top1Agreement": {
-          "agree": 25,
-          "total": 25,
+          "agree": 50,
+          "total": 50,
           "rate": 1.0
          }
         },
         {
          "prompt": 1,
          "label": "p1",
-         "positions": 25,
+         "positions": 50,
          "meanKld": 0.03,
          "flips": {
           "total": 0,
@@ -270,8 +270,8 @@
           "confident": 0
          },
          "top1Agreement": {
-          "agree": 25,
-          "total": 25,
+          "agree": 50,
+          "total": 50,
           "rate": 1.0
          }
         }

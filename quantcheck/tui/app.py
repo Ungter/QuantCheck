@@ -34,6 +34,7 @@ POLL_SECONDS = 0.05
 MAX_BATCH = 5000
 SCREEN_REFRESH_SECONDS = 0.5
 WIDE_COLUMNS = 130
+VERDICT_FULL_COLUMNS = 150      # below this the verdict bar drops its long details
 EXIT_USAGE = 2
 
 CSS = """
@@ -281,7 +282,8 @@ class QuantCheckApp(App):
         if not self._finished:
             activity.update(R.activity(state, self.mode_note(), False))
         self.query_one('#verdict', Static).update(
-            R.verdict_bar(state, self._finished, self.stream_failure, compact=True))
+            R.verdict_bar(state, self._finished, self.stream_failure,
+                          compact=self.size.width < VERDICT_FULL_COLUMNS))
         if self.selected is None or self.selected in dirty or force_screen:
             self._render_strip()
         now = time.monotonic()

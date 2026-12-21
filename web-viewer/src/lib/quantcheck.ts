@@ -696,7 +696,8 @@ export function mcnemarExactP(regressions: number, improvements: number): number
     throw new ReportError('mcnemarExactP: counts must be non-negative integers')
   }
   const n = regressions + improvements
-  if (n === 0) return 1
+  if (regressions === 0) return 1
+  if (improvements === 0) return 2 ** -n
   const logs: number[] = []
   let maxLog = -Infinity
   for (let k = regressions; k <= n; k++) {
@@ -837,7 +838,7 @@ export interface VerdictFacts {
 }
 
 /** Threshold verdict recomputed from thresholds + fidelity + outcomes (report.build_report). */
-export function verdictFacts(report: Report, rows: FidelityRow[]): VerdictFacts {
+export function verdictFacts(report: Report, rows: FidelityRow[], outcomes = outcomeRows(report)): VerdictFacts {
   const notes: string[] = []
   const failures: Failure[] = []
   const perQuantPassed = new Map<string, boolean>()
@@ -878,25 +879,22 @@ export function verdictFacts(report: Report, rows: FidelityRow[]): VerdictFacts 
     perQuantFailures.set(row.quant, qf)
     failures.push(...qf)
   }
-  for (const preset of report.outcomes.presets) {
-    const thr = report.thresholds.maxOutcomeRegressions.presets[preset.preset] ?? report.thresholds.maxOutcomeRegressions.default
-    for (const row of preset.perQuant) {
-      if (thr === null) continue
-      const net = row.netRegression ?? row.regression - row.improvement
-      const pValue = row.mcnemarPValue ?? mcnemarExactP(row.regression, row.improvement)
-      const value = strict ? net : row.regression
-      const label = outcomeConfidence(value, thr, pValue)
-      const failed = strict ? label !== 'clear pass' : row.regression > thr
-      if (failed) {
-        const failure: Failure = { quant: row.quant, metric: 'outcome_regressions', preset: preset.preset, value, threshold: thr }
-        if (strict) {
-          failure.confidence = label
-          failure.mcnemarPValue = pValue
-        }
-        failures.push(failure)
-        perQuantFailures.set(row.quant, [...(perQuantFailures.get(row.quant) ?? []), failure])
-      }
+  const byQuant = new Map(rows.map((r) => [r.quant, r]))
+  for (const outcome of outcomes) {
+    const threshold = outcome.regressionThresholdRecomputed
+    if (threshold === null) continue
+    const { quant, preset, confidenceRecomputed: label } = outcome
+    const row = byQuant.get(quant)
+    if (row) row.confidence = worstConfidence([row.confidence, label])
+    if (outcome.passed) continue
+    const value = strict ? outcome.netRegressionRecomputed : outcome.regression
+    const failure: Failure = { quant, metric: 'outcome_regressions', preset, value, threshold }
+    if (strict) {
+      failure.confidence = label ?? 'borderline'
+      failure.mcnemarPValue = outcome.mcnemarPValueRecomputed
     }
+    failures.push(failure)
+    perQuantFailures.get(quant)?.push(failure)
   }
   const passingQuants: string[] = []
   for (const row of rows) {
@@ -1018,6 +1016,11 @@ export function outcomeRows(report: Report): OutcomeFacts[] {
       }
       out.push({
         ...row,
+        // display the recomputed values, never the stored derived fields
+        netRegression: net,
+        mcnemarPValue: pValue,
+        confidence: label,
+        passed,
         preset: preset.preset,
         file: preset.file,
         caseCount: preset.caseCount,
@@ -1112,9 +1115,9 @@ export interface QuantCheckFacts {
 /** Recompute everything the viewer displays from one report. */
 export function recompute(report: Report): QuantCheckFacts {
   const rows = fidelityRows(report)
-  const verdict = verdictFacts(report, rows)
-  for (const row of rows) row.passed = verdict.perQuantPassed.get(row.quant) ?? false
   const outcomes = outcomeRows(report)
+  const verdict = verdictFacts(report, rows, outcomes)
+  for (const row of rows) row.passed = verdict.perQuantPassed.get(row.quant) ?? false
   const outcomeNotes = outcomes.flatMap((o) => o.notes)
   const flips = flipFacts(report)
   const notes = [

@@ -114,6 +114,11 @@ are applied to the above-floor values (`kld_above_floor`,
 `confident_flip_rate_above_floor`), and flagged confident flips are limited to
 margins above the floor. Without the option the raw values are gated as before.
 
+Each prompt records all `flipMargins`, including near ties, so a new effective
+cutoff applies to the point rate and its interval alike. If a variant lacks
+complete prompts or a metric cannot be reconciled with its totals, its interval
+is unavailable rather than estimated from partial data.
+
 The report contains:
 
 - verdict: pass/fail, the **smallest quant (by GGUF bytes) meeting every
@@ -122,8 +127,8 @@ The report contains:
 - thresholds (source + values);
 - fidelity per quant: mean KLD (log-scale bar chart inline SVG), top-1
   agreement, confident / near-tie flips and the confident flip rate (second
-  inline SVG panel), the 95% prompt-bootstrap intervals and a worst-case
-  confidence label over the checks (`clear pass` / `borderline` / `clear fail`);
+  inline SVG panel), the 95% prompt-bootstrap intervals and the worst confidence
+  label across gated fidelity and outcome checks (`clear pass` / `borderline` / `clear fail`);
 - outcomes per preset: unchanged pass, regressions, improvements, net
   regressions, the exact McNemar p-value, cases, per-preset threshold and the
   check's confidence label;
@@ -206,12 +211,13 @@ quantcheck summary --run DIR [--budget-gb N]
 `run` also accepts `--prompt TEXT` (repeatable) and `--workloads preset:<name>`.
 `hub download`, `models download` and `dataset import` return `runArgs` to pass to `run`.
 
-`summary` and the TUI tradeoffs screen share one recommendation rule: only
-quants that pass on every backend are eligible (unknown sizes, memory or KLD
-are excluded and named in the reason), a budget filters by peak memory and
-else by file size, and within the eligible set quality is the lowest KLD with
-speed breaking ties. Without a budget the summary reports both the smallest
-eligible quant and that best-quality one.
+`summary` and the TUI tradeoffs screen consider quants with known size and KLD.
+With thresholds, a quant must pass on every backend. For a memory budget, use
+each backend's positive peak memory sample (file size if missing or zero) and
+compare the largest footprint to the budget. The best quality is the lowest
+KLD that fits, with speed breaking ties. Without a budget the primary pick is
+the smallest eligible quant; its footprint accompanies it in the JSON, and the
+best-quality pick is reported separately.
 
 ### `tui` — interactive terminal UI
 
@@ -274,8 +280,11 @@ regressions (regressions − improvements) with an exact one-sided McNemar
 p-value. The **strict gate** (`gate = "strict"` or `--strict-gate`) passes a
 quant only when every check is `clear pass`; outcome rows are then judged on net
 regressions, and an outcome check with significantly more regressions than
-improvements (p ≤ 0.05) stays `borderline`. Strict failures carry their
-`confidence`, interval or p-value; the verdict records `"gate": "strict"`.
+improvements (p ≤ 0.05) stays `borderline`. Strict borderline failures explain
+which interval or p-value blocked a pass, or why evidence is unavailable.
+The verdict records `"gate": "strict"`. The report commands recorded by `run`
+and by TUI export include the effective threshold overrides and `--strict-gate`
+when active, including when a flag overrode the config file.
 
 A quant passes when every configured criterion holds (including
 `chat_template_mismatch` when `require_template_match = true`). The gate passes

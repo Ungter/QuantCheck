@@ -4,6 +4,7 @@ import { fmtPct, type OutcomeFacts, type QuantCheckFacts } from '../lib/quantche
 export function OutcomesTab({ facts }: { facts: QuantCheckFacts }) {
   const presets = [...new Set(facts.outcomes.map((o) => o.preset))]
   const regressions = facts.report.flagged.regressions
+  const strict = facts.report.thresholds.gate === 'strict'
   if (presets.length === 0) return <p className="note">No outcome presets in this report.</p>
   return (
     <div className="gg">
@@ -27,9 +28,12 @@ export function OutcomesTab({ facts }: { facts: QuantCheckFacts }) {
                     <th className="num">unchanged fail</th>
                     <th className="num">regressions</th>
                     <th className="num">improvements</th>
+                    <th className="num">net</th>
+                    <th className="num">McNemar p</th>
                     <th className="num">identical</th>
                     <th className="num">median 1st divergence</th>
-                    <th className="num">regression limit</th>
+                    <th className="num">{strict ? 'net limit' : 'regression limit'}</th>
+                    <th>confidence</th>
                     <th>verdict</th>
                     <th>summary agrees</th>
                   </tr>
@@ -41,13 +45,22 @@ export function OutcomesTab({ facts }: { facts: QuantCheckFacts }) {
                       <td className="num">{r.cases}</td>
                       <td className="num">{r.unchangedPass}</td>
                       <td className="num">{r.unchangedFail}</td>
-                      <td className="num" style={{ color: r.regressionThresholdRecomputed !== null && r.regression > r.regressionThresholdRecomputed ? 'var(--bad)' : undefined }}>
+                      <td className="num" style={{ color: !strict && !r.passed ? 'var(--bad)' : undefined }}>
                         {r.regression} ({fmtPct(r.regressionRate, 1)})
                       </td>
                       <td className="num">{r.improvement}</td>
+                      <td className="num" style={{ color: strict && !r.passed ? 'var(--bad)' : undefined }}>
+                        {r.netRegressionRecomputed}
+                      </td>
+                      <td className="num">{r.mcnemarPValueRecomputed.toFixed(4)}</td>
                       <td className="num">{r.identical} ({fmtPct(r.identicalRate, 0)})</td>
                       <td className="num">{r.medianFirstDivergence === null ? '—' : r.medianFirstDivergence}</td>
                       <td className="num">{r.regressionThresholdRecomputed ?? '—'}</td>
+                      <td>
+                        <span className={`chip ${r.confidenceRecomputed === 'clear pass' ? 'ok' : r.confidenceRecomputed === 'clear fail' ? 'bad' : ''}`}>
+                          {r.confidenceRecomputed ?? '—'}
+                        </span>
+                      </td>
                       <td>
                         <span className={`chip ${r.passed ? 'ok' : 'bad'}`}>{r.passed ? 'pass' : 'fail'}</span>
                       </td>

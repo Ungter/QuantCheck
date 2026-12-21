@@ -177,5 +177,92 @@ class TestCommittedRuns(unittest.TestCase):
         self.assertIn(rec['quant'], reason)
 
 
+class TestRowsConfidence(unittest.TestCase):
+    def report(self, outcome_confidence):
+        return {
+            'fidelity': {'perQuant': [{'quant': 'Q4_K_M', 'bytes': 1e9, 'kldMean': 0.01,
+                                       'checks': [{'metric': 'kld', 'confidence': 'clear pass'}]}]},
+            'outcomes': {'presets': [{'preset': 'p1', 'perQuant': [
+                {'quant': 'Q4_K_M', 'confidence': outcome_confidence, 'regression': 0}]}]},
+            'verdict': {'passingQuants': ['Q4_K_M'], 'failures': []},
+        }
+
+    def fidelity(self):
+        return {'variants': [{'quants': {'Q4_K_M': {
+            'quant': {'bytes': 1e9}, 'metrics': {'kld': {'mean': 0.01}},
+            'performance': {'peakMemoryBytes': 0, 'tokensPerSecond': 5.0}}}}]}
+
+    def test_fidelity_rows_include_gated_outcome_confidence(self):
+        rows = summary._quant_rows('cpu', self.fidelity(), None, self.report('borderline'))
+        self.assertEqual(rows[0]['confidence'], 'borderline')
+        rows = summary._quant_rows('cpu', self.fidelity(), None, self.report('clear fail'))
+        self.assertEqual(rows[0]['confidence'], 'clear fail')
+
+    def test_report_rows_include_gated_outcome_confidence(self):
+        rows = summary._report_quant_rows('cpu', self.report('clear fail'))
+        self.assertEqual(rows[0]['confidence'], 'clear fail')
+        rows = summary._report_quant_rows('cpu', self.report('clear pass'))
+        self.assertEqual(rows[0]['confidence'], 'clear pass')
+
+    def test_missing_report_or_outcomes_give_no_outcome_confidence(self):
+        rows = summary._quant_rows('cpu', self.fidelity(), None, None)
+        self.assertIsNone(rows[0]['confidence'])
+        doc = self.report('borderline')
+        del doc['outcomes']
+        self.assertEqual(summary._report_quant_rows('cpu', doc)[0]['confidence'], 'clear pass')
+        self.assertEqual(summary._quant_rows('cpu', self.fidelity(), None, doc)[0]['confidence'],
+                         'clear pass')                               # checks only, no outcome labels
+
+
+class TestRecommendFootprint(unittest.TestCase):
+    def row(self, name, backend='cpu', gate='pass', size=1e9, peak=None, kld=0.01, tps=10):
+        return {'name': name, 'backend': backend, 'gate': gate, 'sizeBytes': size,
+                'peakMemoryBytes': peak, 'meanKld': kld, 'tokensPerSecond': tps}
+
+    def test_zero_or_negative_peak_falls_back_to_file_size(self):
+        quants = [self.row('A', size=4e9, peak=0, kld=0.001),
+                  self.row('B', size=1e9, peak=-5, kld=0.01)]
+        rec = summary.recommend(quants, 2e9)
+        self.assertEqual(rec['quant'], 'B')                 # A's zero sample is 4 GB on disk
+        self.assertIsNone(summary.recommend(quants, 0))     # nothing fits 0 GB
+        rec = summary.recommend(quants, 4e9)
+        self.assertEqual((rec['quant'], rec['footprintBytes'], rec['footprintKind']),
+                         ('A', 4e9, 'file size'))
+        self.assertIn('file size 4.00 GB', rec['bestQuality']['reason'])
+
+    def test_zero_peak_on_one_backend_uses_that_backends_file_size(self):
+        quants = [self.row('A', 'cuda', size=1e9, peak=2e9, kld=0.001),
+                  self.row('A', 'cpu', size=5e9, peak=0, kld=0.001),
+                  self.row('B', 'cuda', size=1e9, peak=1e9, kld=0.01),
+                  self.row('B', 'cpu', size=1e9, peak=1e9, kld=0.01)]
+        self.assertEqual(summary.recommend(quants, 3e9)['quant'], 'B')
+        rec = summary.recommend(quants, 5.5e9)
+        self.assertEqual((rec['quant'], rec['footprintBytes'], rec['footprintKind']),
+                         ('A', 5e9, 'file size'))
+
+    def test_top_level_footprint_describes_primary_pick(self):
+        quants = [self.row('A', size=3e9, peak=4e9, kld=0.001),
+                  self.row('B', size=1e9, peak=1.5e9, kld=0.01)]
+        rec = summary.recommend(quants)
+        self.assertEqual(rec['quant'], 'B')                 # primary is the smallest
+        self.assertEqual((rec['footprintBytes'], rec['footprintKind']), (1.5e9, 'peak memory'))
+        self.assertIn('peak memory 4.00 GB', rec['bestQuality']['reason'])
+        rec = summary.recommend(quants, 5e9)
+        self.assertEqual((rec['quant'], rec['footprintBytes'], rec['footprintKind']),
+                         ('A', 4e9, 'peak memory'))
+
+    def test_ungated_recommendation_never_claims_every_backend_pass(self):
+        quants = [self.row('A', gate=None, size=2e9, peak=2e9, kld=0.01),
+                  self.row('B', gate=None, size=4e9, peak=4e9, kld=0.001)]
+        rec = summary.recommend(quants)
+        self.assertEqual(rec['quant'], 'A')
+        self.assertNotIn('passes on every backend', rec['reason'])
+        self.assertNotIn('passes on every backend', rec['bestQuality']['reason'])
+        self.assertIn('no thresholds set', rec['bestQuality']['reason'])
+        rec = summary.recommend(quants, 10e9)
+        self.assertEqual(rec['quant'], 'B')
+        self.assertNotIn('passes on every backend', rec['reason'])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -127,7 +127,9 @@ flips are exactly the positions where the reference token is missing from the
 quant's top-k, and the old bound pushed that token into the tail bucket. The
 quant already stores `ref_logprob`, its exact log-probability of the reference
 token. When that token is in the reference top-k but not the quant's, the
-matched set now includes it with `q = exp(ref_logprob)`. That is a finer
+matched set now includes it with `q = exp(ref_logprob)`. The contribution is
+computed as `p * (log p - ref_logprob)` to stay finite even when the exponential
+underflows; only the remaining bucket mass needs the exponential. This is a finer
 partition of the same two distributions, so the value can only rise, never
 exceeds the exact KLD, and equals it when `k == vocab` (property-tested on
 random full distributions with a fixed seed). `position_kld(..., ref_logprob,

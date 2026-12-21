@@ -177,6 +177,36 @@ class TestMetrics(unittest.TestCase):
                                    ref_logprob=math.log(0.05), ref_token=0)
         self.assertGreater(got, old)
 
+    def test_kld_ref_logprob_far_negative_stays_finite(self):
+        # reference top-1 (token 0) is outside the quant top-k and the quant's
+        # log-probability for it is -800 (finite, but exp(-800) underflows to 0):
+        # the matched term p (ln p - ref_logprob) stays finite in log space
+        p0, p1 = 0.6, 0.3
+        p_ids, p_lps = [0, 1], [math.log(p0), math.log(p1)]
+        q_ids, q_lps = [2, 3], [math.log(0.5), math.log(0.4)]
+        got = metrics.position_kld(p_ids, p_lps, q_ids, q_lps, ref_logprob=-800.0)
+        self.assertTrue(math.isfinite(got))
+        p_miss = 1.0 - p0
+        expect = p0 * (math.log(p0) - (-800.0)) + p_miss * math.log(p_miss / 1.0)
+        self.assertAlmostEqual(got, expect, places=9)
+        self.assertGreater(got, 100.0)
+
+    def test_kld_matched_token_tiny_quant_prob_stays_finite(self):
+        # matched token with q = exp(-740) ~ 4e-322: p / q overflows float64 to inf
+        # though p (ln p - ln q) is finite
+        p0, p1 = 0.5, 0.3
+        lp_q0 = -740.0
+        p_ids, p_lps = [0, 1], [math.log(p0), math.log(p1)]
+        q_ids, q_lps = [0, 1], [lp_q0, math.log(0.5)]
+        got = metrics.position_kld(p_ids, p_lps, q_ids, q_lps)
+        self.assertTrue(math.isfinite(got))
+        q_miss = 1.0 - (math.exp(lp_q0) + 0.5)
+        p_miss = 1.0 - (p0 + p1)
+        expect = (p0 * (math.log(p0) - lp_q0) + p1 * math.log(p1 / 0.5)
+                  + p_miss * math.log(p_miss / q_miss))
+        self.assertAlmostEqual(got, expect, places=9)
+        self.assertGreater(got, 100.0)
+
     def test_kld_duplicate_ids_and_length_mismatch_raise(self):
         with self.assertRaises(ValueError):
             metrics.position_kld([0, 0], [-0.1, -0.2], [0, 1], [-0.1, -0.2])
@@ -248,8 +278,10 @@ class TestMetrics(unittest.TestCase):
         self.assertEqual((p1['label'], p1['flips']['nearTie'], p1['flips']['confident']), ('b', 0, 1))
         self.assertEqual(p0['firstFlip'], 1)
         self.assertEqual(p1['firstFlip'], 0)
-        self.assertEqual(p0['confidentMargins'], [])
-        self.assertEqual(p1['confidentMargins'], [2.0])
+        self.assertEqual(p0['flipMargins'], [0.2])
+        self.assertEqual(p1['flipMargins'], [2.0])
+        self.assertNotIn('confidentMargins', p0)
+        self.assertEqual(out['flips']['refMargins'], [0.2, 2.0])
         classes = sorted(e['class'] for e in out['flipExamples'])
         self.assertEqual(classes, [metrics.CONFIDENT, metrics.NEAR_TIE])
         # agree positions have identical top-k -> 0; flip positions swap the top two
@@ -269,6 +301,26 @@ class TestMetrics(unittest.TestCase):
         self.assertAlmostEqual(out['refMargin']['fractionBelowThreshold'], 3 / 4)  # 1.0, 0.2, 2.0 < 2.5
         out = metrics.compute(ref, quant, margin_threshold=0.1)
         self.assertEqual(out['flips']['confident'], 2)
+
+    def test_compute_flip_margins_keep_both_classes_in_position_order(self):
+        ref_ids = np.array([[1, 2, 3, 4]] * 4)
+        q_ids = np.array([[2, 1, 3, 4], [1, 2, 3, 4], [2, 1, 3, 4], [2, 1, 3, 4]])
+        lps = np.log(np.array([[0.5, 0.2, 0.1, 0.05]] * 4))
+        ref_margin = np.array([3.0, 1.0, 0.1, 2.0])
+        prompt_index = np.array([0, 0, 0, 0], dtype=np.int32)
+        token = np.array([1, 1, 1, 1], dtype=np.int32)
+        ref = {'token': token, 'topk_ids': ref_ids, 'topk_logprobs': lps, 'margin': ref_margin,
+               'prompt_index': prompt_index, 'pos': np.arange(4, dtype=np.int32)}
+        quant = {'token': token, 'topk_ids': q_ids, 'topk_logprobs': lps, 'margin': ref_margin,
+                 'prompt_index': prompt_index, 'pos': np.arange(4, dtype=np.int32),
+                 'ref_logprob': np.log(np.array([0.4, 0.5, 0.4, 0.4]))}
+        out = metrics.compute(ref, quant)
+        p0 = out['perPrompt'][0]
+        self.assertEqual((p0['flips']['total'], p0['flips']['nearTie'], p0['flips']['confident']),
+                         (3, 1, 2))
+        self.assertEqual(p0['flipMargins'], [3.0, 0.1, 2.0])
+        self.assertNotIn('confidentMargins', p0)
+        self.assertEqual(out['flips']['refMargins'], [3.0, 0.1, 2.0])
 
     def test_compute_rejects_mismatches(self):
         ref, quant = self._two_prompt_case()

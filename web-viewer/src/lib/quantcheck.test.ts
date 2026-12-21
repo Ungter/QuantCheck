@@ -516,3 +516,83 @@ describe('uncertainty and strict gate', () => {
     expect(() => parse(badGate)).toThrow(/gate/)
   })
 })
+
+describe('outcome rows recomputed from raw counts', () => {
+  const strictRaw = (): any => structuredClone(strictFixture.report)
+
+  it('ignores stale net/p: 5 regressions, 0 improvements fails strict with limit 2', () => {
+    const raw = strictRaw()
+    const q4 = raw.outcomes.presets[0].perQuant.find((r: any) => r.quant === 'Q4_K_M')
+    Object.assign(q4, {
+      unchangedPass: 5,
+      unchangedFail: 0,
+      regression: 5,
+      improvement: 0,
+      netRegression: 0, // stale
+      mcnemarPValue: 1, // stale
+      confidence: 'clear pass',
+      passed: true,
+    })
+    const report = parse(raw)
+    const rows = fidelityRows(report)
+    const v = verdictFacts(report, rows)
+    expect(v.perQuantPassed.get('Q4_K_M')).toBe(false)
+    const f = v.failures.find((x) => x.quant === 'Q4_K_M' && x.metric === 'outcome_regressions')
+    expect(f).toBeDefined()
+    expect(f!.value).toBe(5)
+    expect(f!.threshold).toBe(2)
+    expect(f!.confidence).toBe('clear fail')
+    expect(f!.mcnemarPValue).toBeCloseTo(1 / 32, 14)
+    const row = outcomeRows(report).find((o) => o.preset === 'qa' && o.quant === 'Q4_K_M')!
+    expect(row.netRegressionRecomputed).toBe(5)
+    expect(row.mcnemarPValueRecomputed).toBeCloseTo(1 / 32, 14)
+    expect(row.netRegression).toBe(5) // displayed recomputed, not stored 0
+    expect(row.mcnemarPValue).toBeCloseTo(1 / 32, 14)
+    expect(row.passed).toBe(false) // displayed recomputed, not stored true
+    expect(noteHas(row.notes, 'netRegression')).toBe(true)
+    expect(noteHas(row.notes, 'mcnemarPValue')).toBe(true)
+    expect(noteHas(row.notes, 'Q4_K_M.passed')).toBe(true)
+    expect(rows.find((r) => r.quant === 'Q4_K_M')!.confidence).toBe('clear fail')
+  })
+
+  it('ignores a stale p-value when net passes (p-only stale)', () => {
+    const raw = strictRaw()
+    const q4 = raw.outcomes.presets[0].perQuant.find((r: any) => r.quant === 'Q4_K_M')
+    Object.assign(q4, { netRegression: 0, mcnemarPValue: 0.01, confidence: 'borderline', passed: false })
+    const report = parse(raw)
+    const v = verdictFacts(report, fidelityRows(report))
+    expect(v.failures.some((f) => f.quant === 'Q4_K_M' && f.metric === 'outcome_regressions')).toBe(false)
+    const row = outcomeRows(report).find((o) => o.preset === 'qa' && o.quant === 'Q4_K_M')!
+    expect(row.mcnemarPValueRecomputed).toBe(1)
+    expect(row.confidenceRecomputed).toBe('clear pass')
+    expect(row.passed).toBe(true)
+    expect(row.confidence).toBe('clear pass')
+    expect(noteHas(row.notes, 'mcnemarPValue')).toBe(true)
+    expect(noteHas(row.notes, 'confidence')).toBe(true)
+    expect(noteHas(row.notes, 'passed')).toBe(true)
+  })
+
+  it('reflects a borderline outcome in overall confidence under the strict gate', () => {
+    const raw = strictRaw()
+    raw.thresholds.maxOutcomeRegressions.default = 5
+    const q4 = raw.outcomes.presets[0].perQuant.find((r: any) => r.quant === 'Q4_K_M')
+    Object.assign(q4, {
+      unchangedPass: 5,
+      regression: 5,
+      improvement: 0,
+      netRegression: 5,
+      mcnemarPValue: 1 / 32,
+      regressionThreshold: 5,
+      confidence: 'borderline',
+      passed: false,
+    })
+    const report = parse(raw)
+    const rows = fidelityRows(report)
+    const v = verdictFacts(report, rows)
+    expect(v.perQuantPassed.get('Q4_K_M')).toBe(false)
+    const f = v.failures.find((x) => x.quant === 'Q4_K_M' && x.metric === 'outcome_regressions')!
+    expect(f.value).toBe(5)
+    expect(f.confidence).toBe('borderline')
+    expect(rows.find((r) => r.quant === 'Q4_K_M')!.confidence).toBe('borderline')
+  })
+})

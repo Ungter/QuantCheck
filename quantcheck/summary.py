@@ -5,9 +5,10 @@ fidelity.json, outcomes.json and report.json per backend (the first backend in
 <run>, others in <run>/backends/<name>), plus devices.json and run.json.
 """
 import json
+import math
 from pathlib import Path
 
-from . import metrics
+from .report import quant_confidence
 
 FILES = {'events': 'events.jsonl', 'fidelity': 'fidelity.json', 'outcomes': 'outcomes.json',
          'outputs': 'outputs.json', 'report': 'report.json', 'receipt': 'receipt.json',
@@ -82,6 +83,7 @@ def _quant_rows(backend, fidelity, outcomes, report):
         perf = q.get('performance') or {}
         flips = m.get('flips') or {}
         entry = reported.get(name) or {}
+        presets = ((report or {}).get('outcomes') or {}).get('presets') or []
         rows.append({
             'name': name, 'backend': backend,
             'sizeBytes': (q.get('quant') or {}).get('bytes'),
@@ -96,8 +98,7 @@ def _quant_rows(backend, fidelity, outcomes, report):
             'failures': failures.get(name, []),
             'uncertainty': entry.get('uncertainty'),
             'checks': entry.get('checks'),
-            'confidence': metrics.worst_confidence(
-                c.get('confidence') for c in entry.get('checks') or [] if isinstance(c, dict)),
+            'confidence': quant_confidence(entry, presets),
         })
     return rows
 
@@ -112,7 +113,8 @@ def _report_quant_rows(backend, report):
         if f.get('backend') in (None, backend):
             failures.setdefault(f.get('quant'), []).append(f)
     passing = set(verdict.get('passingQuants') or [])
-    regressions = {p.get('preset'): None for p in (report.get('outcomes') or {}).get('presets') or []}
+    presets = (report.get('outcomes') or {}).get('presets') or []
+    regressions = {p.get('preset'): None for p in presets}
     rows = []
     for q in (report.get('fidelity') or {}).get('perQuant') or []:
         name = q.get('quant')
@@ -130,14 +132,13 @@ def _report_quant_rows(backend, report):
             'gate': None if report is None else ('pass' if name in passing else 'fail'),
             'failures': failures.get(name, []),
         }
-        for preset in (report.get('outcomes') or {}).get('presets') or []:
+        for preset in presets:
             match = next((r for r in preset.get('perQuant') or [] if r.get('quant') == name), None)
             if match is not None:
                 row['regressions'][preset.get('preset')] = match.get('regression')
         row['uncertainty'] = q.get('uncertainty')
         row['checks'] = q.get('checks')
-        row['confidence'] = metrics.worst_confidence(
-            c.get('confidence') for c in q.get('checks') or [] if isinstance(c, dict))
+        row['confidence'] = quant_confidence(q, presets)
         rows.append(row)
     return rows
 
@@ -171,6 +172,28 @@ def _fmt_reason_bytes(n):
     return f'{n / 1e9:.2f} GB'
 
 
+def _positive_bytes(value):
+    """A positive finite byte count, else None (zero samples are unavailable)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return value if math.isfinite(value) and value > 0 else None
+
+
+def _group_footprint(group, size):
+    """Worst footprint across backends: peak memory when sampled (> 0), else that
+    backend's file size; returns (bytes, kind)."""
+    worst = None
+    for r in group:
+        peak = _positive_bytes(r['peakMemoryBytes'])
+        if peak is not None:
+            sample = (peak, 'peak memory')
+        else:
+            sample = (_positive_bytes(r['sizeBytes']) or size, 'file size')
+        if worst is None or sample[0] > worst[0]:
+            worst = sample
+    return worst
+
+
 def recommend_detail(quants, budget_bytes=None):
     """One recommendation for a whole run (every backend), as
     (recommendation-or-None, excluded quants, note).
@@ -196,18 +219,19 @@ def recommend_detail(quants, budget_bytes=None):
                 excluded.append({'quant': name, 'backend': group[0]['backend'],
                                  'reason': 'does not pass on every backend (' + ', '.join(bad) + ')'})
                 continue
-        size, kld = _first_known(group, 'sizeBytes'), _first_known(group, 'meanKld')
+        size = _positive_bytes(_first_known(group, 'sizeBytes'))
+        kld = _first_known(group, 'meanKld')
         if size is None:
             excluded.append({'quant': name, 'backend': group[0]['backend'], 'reason': 'unknown size'})
             continue
         if kld is None:
             excluded.append({'quant': name, 'backend': group[0]['backend'], 'reason': 'unknown KLD'})
             continue
-        peaks = [r['peakMemoryBytes'] for r in group if r['peakMemoryBytes'] is not None]
+        used, kind = _group_footprint(group, size)
         eligible.append({'name': name, 'backend': group[0]['backend'], 'order': i,
                          'sizeBytes': size, 'meanKld': kld,
                          'tokensPerSecond': _first_known(group, 'tokensPerSecond'),
-                         'peakMemoryBytes': max(peaks) if peaks else None})
+                         'footprintBytes': used, 'footprintKind': kind})
     passing = 'passing ' if gated else ''
     if not eligible:
         failed_backend = any('every backend' in e['reason'] for e in excluded)
@@ -216,8 +240,7 @@ def recommend_detail(quants, budget_bytes=None):
         return None, excluded, note
 
     def footprint(e):
-        return (e['peakMemoryBytes'] if e['peakMemoryBytes'] is not None else e['sizeBytes'],
-                'peak memory' if e['peakMemoryBytes'] is not None else 'file size')
+        return (e['footprintBytes'], e['footprintKind'])
 
     fits = eligible
     budget_note = ''
@@ -242,14 +265,16 @@ def recommend_detail(quants, budget_bytes=None):
         names = ', '.join(f"{e['quant']} ({e['reason']})" for e in excluded)
         excl_note = f'; excluded {names}'
     speed = (f", {best['tokensPerSecond']:.1f} tok/s" if best['tokensPerSecond'] is not None else '')
-    used, kind = footprint(best)
+    best_used, best_kind = footprint(best)
+    small_used, small_kind = footprint(smallest)
     no_gate = '' if gated else ' (no thresholds set)'
+    gate_note = '; passes on every backend' if gated else no_gate
     picks = {
         'bestQuality': {
             'quant': best['name'], 'backend': best['backend'],
             'reason': (f"lowest KLD ({best['meanKld']:.4g}) among {passing}quants{budget_note} "
-                       f"({kind} {_fmt_reason_bytes(used)}){speed}; passes on every backend"
-                       + excl_note),
+                       f"({best_kind} {_fmt_reason_bytes(best_used)}){speed}"
+                       + gate_note + excl_note),
         },
         'smallest': {
             'quant': smallest['name'], 'backend': smallest['backend'],
@@ -261,6 +286,7 @@ def recommend_detail(quants, budget_bytes=None):
         },
     }
     primary = picks['bestQuality'] if budget_bytes is not None else picks['smallest']
+    used, kind = (best_used, best_kind) if budget_bytes is not None else (small_used, small_kind)
     rec = {'quant': primary['quant'], 'backend': primary['backend'], 'reason': primary['reason'],
            'budgetBytes': budget_bytes, 'footprintBytes': used, 'footprintKind': kind,
            'excluded': excluded, **picks}

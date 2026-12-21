@@ -331,10 +331,10 @@ def recommend(rows, budget_bytes):
 
 
 # ---------------------------------------------------------------- plot data
-def scatter_points(state, y_mode='kld'):
+def scatter_points(state, y_mode='kld', rows=None):
     """Plot points: x = size in GB, y = mean KLD or implausible rate."""
     pts = []
-    for r in table_rows(state):
+    for r in (table_rows(state) if rows is None else rows):
         size = r.get('sizeBytes')
         y = r.get('meanKld') if y_mode == 'kld' else r.get('implausibleRate')
         status = r.get('passed')
@@ -345,8 +345,9 @@ def scatter_points(state, y_mode='kld'):
     return pts
 
 
-def has_judgements(state):
-    return any(r.get('implausibleRate') is not None for r in table_rows(state))
+def has_judgements(state, rows=None):
+    return any(r.get('implausibleRate') is not None
+               for r in (table_rows(state) if rows is None else rows))
 
 
 # --------------------------------------------------------------------- screen
@@ -370,6 +371,8 @@ class TradeoffsScreen(Screen):
         super().__init__()
         self.metric = 'kld'
         self._budget_gb = '' if budget_gb is None else str(budget_gb)
+        self._rows = None
+        self._rows_stamp = None
 
     def compose(self) -> ComposeResult:
         yield Static(id='title', classes='title')
@@ -408,9 +411,28 @@ class TradeoffsScreen(Screen):
             return None
         return value * GB if value >= 0 and math.isfinite(value) else None
 
-    def _refresh_recommendation(self):
+    def _state_stamp(self, state):
+        """Changes when any input of the table rows can change."""
+        rows = getattr(state, 'rows', None) or {}
+        return (getattr(state, 'structure', None), len(getattr(state, 'events', ()) or ()),
+                getattr(state, 'finished', None),
+                tuple((k, getattr(r, 'passed', None)) for k, r in rows.items()),
+                repr(getattr(state, 'thresholds', None)),
+                repr(getattr(state, 'noise_floor', None)))
+
+    def table_rows(self):
+        """The table rows, recomputed only when the state changed (a budget
+        keystroke reuses them, so no bootstrap runs again)."""
         state = self.app.state
-        rows = table_rows(state)
+        stamp = self._state_stamp(state)
+        if self._rows is None or stamp != self._rows_stamp:
+            self._rows = table_rows(state)
+            self._rows_stamp = stamp
+        return self._rows
+
+    def _refresh_recommendation(self, rows=None):
+        if rows is None:
+            rows = self.table_rows()
         text = self._budget_gb.strip() if isinstance(self._budget_gb, str) else ''
         box = self.query_one('#recommend', Static)
         if text and self.budget_bytes() is None:
@@ -436,8 +458,8 @@ class TradeoffsScreen(Screen):
     def refresh_data(self):
         from .screens import fill_table
         state = self.app.state
-        rows = table_rows(state)
-        perf = has_performance(state)
+        rows = self.table_rows()
+        perf = any(r.get('hasPerformance') for r in rows)
         implausible = self.metric == 'implausible'
         y_label = 'implausible rate' if implausible else 'mean KLD (log)'
         y_fmt = (lambda v: f'{v * 100:.1f}%') if implausible else R.fmt_kld
@@ -445,15 +467,15 @@ class TradeoffsScreen(Screen):
         title.append('x: size (GB)   y: ' + y_label, style=R.MUTED)
         self.query_one('#title', Static).update(title)
         size = self.app.size
-        plot = scatter(scatter_points(state, self.metric), width=max(size.width - 4, 28),
+        plot = scatter(scatter_points(state, self.metric, rows=rows), width=max(size.width - 4, 28),
                        height=14, x_label='size (GB)', y_label=y_label,
                        log_y=not implausible, x_fmt=lambda v: f'{v:.2f}', y_fmt=y_fmt)
         self.query_one('#plot', Static).update(plot)
         fill_table(self.query_one('#tradeoffs', DataTable), TABLE_COLUMNS,
                    [row_cells(r) for r in rows])
-        self._refresh_recommendation()
+        self._refresh_recommendation(rows)
         if perf:
-            note = ('m  toggle KLD / implausible rate' if has_judgements(state)
+            note = ('m  toggle KLD / implausible rate' if has_judgements(state, rows)
                     else 'Press m to switch the y axis when judgements are recorded')
             self.query_one('#note', Static).update(Text(note, style=R.MUTED))
         else:

@@ -446,8 +446,10 @@ def verdict_bar(state, finished, failure=None, *, compact=False):
             worst = metrics.worst_confidence(c['confidence'] for c in row_checks)
             if worst is None:
                 continue
-            borderline = [c['metric'].replace('_above_floor', '') for c in row_checks
-                          if c['confidence'] != metrics.CLEAR_PASS]
+            borderline = list(dict.fromkeys(
+                c['metric'].replace('_above_floor', '')
+                + (f" [{c['preset']}]" if c.get('preset') else '')
+                for c in row_checks if c['confidence'] != metrics.CLEAR_PASS))
             labels.append((q, worst, borderline))
     shown = labels if not compact else [x for x in labels if x[1] != metrics.CLEAR_PASS]
     if shown:
